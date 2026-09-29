@@ -137,13 +137,17 @@ Provider sandbox tests are **heavy**: they need a built Kaiden binary, Podman (o
 ```
 tests/playwright/src/specs/provider-specs/sandboxes/
 ├── helpers/
+│   ├── scenario-lifecycle-engine.ts   # Shared step-runner engine (sandbox + session)
 │   ├── sandbox-lifecycle-helper.ts    # Shared lifecycle: create → run → terminal → prompt → remove
-│   └── sandbox-policy-matrix.ts      # Matrix tags, mounts, scenario registration
+│   ├── sandbox-policy-matrix.ts      # Matrix tags, mounts, scenario registration
+│   ├── session-lifecycle-helper.ts    # ACP session lifecycle: provision sandbox → session steps → cleanup
+│   └── session-steps.ts               # Composable ACP session steps (create/attach/stop/permission/...)
 ├── sandbox-opencode-smoke.spec.ts     # OpenCode × multiple inference providers
 ├── sandbox-claude-smoke.spec.ts       # Claude Code × Anthropic
 ├── sandbox-goose-smoke.spec.ts        # Goose × providers
 ├── sandbox-openclaw-smoke.spec.ts     # OpenClaw × providers
-└── sandbox-filesystem-network-smoke.spec.ts  # Sandbox FS × network matrix (9 scenarios × 4 agents)
+├── sandbox-filesystem-network-smoke.spec.ts  # Sandbox FS × network matrix (9 scenarios × 4 agents)
+└── agent-sessions-smoke.spec.ts       # ACP session lifecycle on an OpenCode+Ollama sandbox
 ```
 
 ### Page objects
@@ -158,7 +162,10 @@ tests/playwright/src/specs/provider-specs/sandboxes/
 
 ### Lifecycle helper design
 
-`registerSandboxLifecycleTests(test, expect, config)` registers a **serial** describe block:
+`registerSandboxLifecycleTests(test, expect, config)` builds an ordered step list and runs it via
+the shared `registerScenarioLifecycleTests` engine (also used by ACP session lifecycle tests) — see
+[scenario-lifecycle-e2e.md](./scenario-lifecycle-e2e.md) for the engine itself. This helper's own
+config shape (below) is unchanged; the caller still wraps it in `test.describe.serial(...)`.
 
 | Step | Sandbox mode                                     | Default mode                |
 | ---- | ------------------------------------------------ | --------------------------- |

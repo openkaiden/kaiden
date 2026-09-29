@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Shared lifecycle for Coding Agent Sandbox provider E2E tests.
- * See .agents/skills/playwright-testing/sandbox-provider-e2e.md
+ * See .agents/skills/playwright-testing/scenario-lifecycle-e2e.md
  ***********************************************************************/
 
 import assert from 'node:assert';
@@ -34,7 +34,6 @@ import {
   type FileAccessLevel,
   NETWORK_ACCESS_LEVEL,
   type NetworkAccessLevel,
-  PROVIDERS,
   type ResourceId,
   SANDBOX_STATUS,
   type SandboxCustomMount,
@@ -42,7 +41,15 @@ import {
   WIZARD_STEP,
 } from '/@/model/core/types';
 import type { AgentSandboxCreatePage } from '/@/model/pages/agent-sandbox-create-page';
-import { waitForNavigationReady } from '/@/utils/app-ready';
+
+import {
+  createRequiredResource,
+  deleteRequiredResource,
+  type EngineWorkerFixtures,
+  registerScenarioLifecycleTests,
+  type ScenarioStep,
+  skipUnlessPlatformSupported,
+} from './scenario-lifecycle-engine';
 
 export interface SandboxPolicyOptions {
   fileAccess: FileAccessLevel;
@@ -76,13 +83,21 @@ export interface SandboxLifecycleConfig {
   noProjectFolder?: boolean;
 }
 
-const SANDBOX_STEP_TITLES: Record<string, string> = {
-  '01': '[01] creation',
-  '02': '[02] running status check',
-  '03': '[03] terminal navigation',
-  '04': '[04] terminal prompt response',
-  '05': '[05] sandbox policy enforced',
-  '06': '[06] removal',
+interface SandboxCtx {
+  workingDir?: string;
+  mountDirs: string[];
+  /** Host folder of each custom mount: a temp dir for an empty host, `$SOURCES/...` under the project folder. */
+  mountHostPaths: string[];
+  countsBefore?: { activeSessions: number; totalSessions: number; configuredAgents: number };
+}
+
+const SANDBOX_STEP_LABELS: Record<string, string> = {
+  '01': 'creation',
+  '02': 'running status check',
+  '03': 'terminal navigation',
+  '04': 'terminal prompt response',
+  '05': 'sandbox policy enforced',
+  '06': 'removal',
 };
 
 /** Allowed by the Developer Preset, blocked by Deny All. */
@@ -91,15 +106,26 @@ const PRESET_REGISTRY_HOST = 'registry.npmjs.org';
 const BLOCKED_PROBE_HOST = 'example.com';
 const SOURCES_PREFIX = '$SOURCES/';
 
-function sandboxStepTitle(step: string): string {
-  return SANDBOX_STEP_TITLES[step] ?? `[${step}] ${step}`;
+/** Mirrors the original lifecycleStepTitle/sandboxStepTitle split: sandbox-matrix runs get
+ * short numeric IDs with fixed labels; standalone provider suites get testIdPrefix-based IDs. */
+function stepIdAndTitle(
+  config: SandboxLifecycleConfig,
+  step: string,
+  legacyTitle: string,
+): { id: string; title: string } {
+  if (config.sandbox && config.scenarioId) {
+    return { id: step, title: SANDBOX_STEP_LABELS[step] ?? step };
+  }
+  return { id: `${config.testIdPrefix}-${step}`, title: legacyTitle };
 }
 
-function lifecycleStepTitle(config: SandboxLifecycleConfig, step: string, legacyTitle: string): string {
-  if (config.sandbox && config.scenarioId) {
-    return sandboxStepTitle(step);
-  }
-  return `[${config.testIdPrefix}-${step}] ${legacyTitle}`;
+function buildStep(
+  config: SandboxLifecycleConfig,
+  step: string,
+  legacyTitle: string,
+  run: ScenarioStep<SandboxCtx>['run'],
+): ScenarioStep<SandboxCtx> {
+  return { ...stepIdAndTitle(config, step, legacyTitle), run };
 }
 
 export function registerSandboxLifecycleTests(
@@ -107,53 +133,40 @@ export function registerSandboxLifecycleTests(
   expect: Expect,
   config: SandboxLifecycleConfig,
 ): void {
-  const podmanAvailable = !!process.env.PODMAN_ENABLED;
   const sandbox = config.sandbox;
   const hasSandbox = sandbox !== undefined;
 
-  test.skip(
-    process.platform !== 'linux' && !podmanAvailable,
+  skipUnlessPlatformSupported(
+    test,
     'Sandbox tests require Podman (set PODMAN_ENABLED=true on non-Linux)',
+    config.requiredResource,
   );
 
-  if (config.requiredResource) {
-    const envVar = PROVIDERS[config.requiredResource].envVarName;
-    test.skip(!process.env[envVar], `${envVar} not set`);
-  }
-
-  let workingDir: string | undefined;
-  let mountDirs: string[] = [];
-  /** Host folder of each custom mount: a temp dir for an empty host, `$SOURCES/...` under the project folder. */
-  let mountHostPaths: string[] = [];
-  let countsBefore: { activeSessions: number; totalSessions: number; configuredAgents: number };
-
-  const steps = hasSandbox
+  const stepNumbers = hasSandbox
     ? { terminal: '03', prompt: '04', remove: '06' }
     : { statAfterCreate: '03', terminal: '04', prompt: '05', remove: '06', statAfterRemove: '07' };
 
   const manageResource = config.manageResource !== false;
 
-  test.beforeAll(async ({ workerNavigationBar }) => {
-    await workerNavigationBar.ensureExtensionsRunning();
+  const setup = async (fixtures: EngineWorkerFixtures): Promise<SandboxCtx> => {
+    await fixtures.workerNavigationBar.ensureExtensionsRunning();
 
     if (manageResource && config.requiredResource) {
-      const provider = PROVIDERS[config.requiredResource];
-      if (!('autoDetected' in provider && provider.autoDetected)) {
-        const settingsPage = await workerNavigationBar.navigateToSettingsPage();
-        await settingsPage.createResource(config.requiredResource, process.env[provider.envVarName]!);
-        await workerNavigationBar.navigateToSandboxesPage();
-      }
+      await createRequiredResource(fixtures, config.requiredResource);
     }
 
+    const ctx: SandboxCtx = { mountDirs: [], mountHostPaths: [] };
     if (!config.noProjectFolder) {
-      workingDir = mkdtempSync(join(homedir(), '.kdn-e2e-'));
+      ctx.workingDir = mkdtempSync(join(homedir(), '.kdn-e2e-'));
     }
+    const workingDir = ctx.workingDir;
 
     if (sandbox?.fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS && sandbox.customMounts?.length) {
       const mounts = sandbox.customMounts;
-      mountDirs = mounts.map(mount => (mount.host === '' ? mkdtempSync(join(homedir(), '.kdn-e2e-mount-')) : ''));
+      const mountDirs = mounts.map(mount => (mount.host === '' ? mkdtempSync(join(homedir(), '.kdn-e2e-mount-')) : ''));
+      ctx.mountDirs = mountDirs;
 
-      mountHostPaths = mounts.map((mount, index) => {
+      const mountHostPaths = mounts.map((mount, index) => {
         if (mount.host === '') {
           const tempDir = mountDirs[index];
           assert(tempDir, `${config.scenarioId}: no temp dir for custom mount ${index}`);
@@ -165,6 +178,7 @@ export function registerSandboxLifecycleTests(
         }
         return mount.host;
       });
+      ctx.mountHostPaths = mountHostPaths;
       for (const [index, mount] of mounts.entries()) {
         if (mount.host.startsWith(SOURCES_PREFIX)) {
           const hostPath = mountHostPaths[index];
@@ -173,37 +187,28 @@ export function registerSandboxLifecycleTests(
         }
       }
     }
-  });
 
-  test.afterAll(async ({ workerNavigationBar }) => {
-    for (const mountDir of mountDirs) {
+    return ctx;
+  };
+
+  const teardown = async (ctx: SandboxCtx, fixtures: EngineWorkerFixtures): Promise<void> => {
+    for (const mountDir of ctx.mountDirs) {
       if (mountDir) {
         rmSync(mountDir, { recursive: true, force: true });
       }
     }
-    if (workingDir) {
-      rmSync(workingDir, { recursive: true, force: true });
+    if (ctx.workingDir) {
+      rmSync(ctx.workingDir, { recursive: true, force: true });
     }
     if (manageResource && config.requiredResource) {
-      const provider = PROVIDERS[config.requiredResource];
-      if (!('autoDetected' in provider && provider.autoDetected)) {
-        try {
-          const settingsPage = await workerNavigationBar.navigateToSettingsPage();
-          await settingsPage.deleteResource(config.requiredResource);
-        } catch (error) {
-          console.error(`Failed to delete ${config.requiredResource} resource:`, error);
-        }
-      }
+      await deleteRequiredResource(fixtures, config.requiredResource);
     }
-  });
-
-  test.beforeEach(async ({ page }) => {
-    await waitForNavigationReady(page);
-  });
+  };
 
   const createStepTitle = hasSandbox ? `Creates a sandbox with ${config.sandbox!.summary}` : 'Creates a sandbox';
 
-  test(lifecycleStepTitle(config, '01', createStepTitle), async ({ navigationBar, agentSandboxesPage }) => {
+  const createStep = buildStep(config, '01', createStepTitle, async (fixtures, ctx) => {
+    const { navigationBar, agentSandboxesPage } = fixtures;
     if (hasSandbox) {
       await navigationBar.navigateToSandboxesPage();
       await agentSandboxesPage.removeSandboxIfPresent(config.sandboxName);
@@ -212,14 +217,14 @@ export function registerSandboxLifecycleTests(
       await navigationBar.navigateToSettingsPage();
       await navigationBar.navigateToSandboxesPage();
       await agentSandboxesPage.removeSandboxIfPresent(config.sandboxName);
-      countsBefore = await agentSandboxesPage.getStatCounts();
+      ctx.countsBefore = await agentSandboxesPage.getStatCounts();
     }
 
     const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.sessionNameInput.fill(config.sandboxName);
     if (!config.noProjectFolder) {
-      await createPage.workingDirInput.fill(workingDir!);
+      await createPage.workingDirInput.fill(ctx.workingDir!);
     }
     await createPage.continueToStep(WIZARD_STEP.AGENT_MODEL);
 
@@ -229,9 +234,9 @@ export function registerSandboxLifecycleTests(
 
     if (hasSandbox) {
       const customMounts =
-        config.sandbox!.fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS && mountDirs.length
+        config.sandbox!.fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS && ctx.mountDirs.length
           ? config.sandbox!.customMounts!.map((mount, index) =>
-              mount.host === '' ? { ...mount, host: mountDirs[index]! } : mount,
+              mount.host === '' ? { ...mount, host: ctx.mountDirs[index]! } : mount,
             )
           : config.sandbox!.customMounts;
 
@@ -253,8 +258,10 @@ export function registerSandboxLifecycleTests(
     }
   });
 
-  test(
-    lifecycleStepTitle(config, '02', 'Sandbox appears with Running status'),
+  const runningStatusStep = buildStep(
+    config,
+    '02',
+    'Sandbox appears with Running status',
     async ({ navigationBar, agentSandboxesPage }) => {
       await navigationBar.navigateToSandboxesPage();
       await agentSandboxesPage.ensureRowExists(config.sandboxName, TIMEOUTS.SANDBOX_READY);
@@ -262,23 +269,10 @@ export function registerSandboxLifecycleTests(
     },
   );
 
-  if (!hasSandbox) {
-    test(`[${config.testIdPrefix}-${steps.statAfterCreate}] Stat cards reflect the new sandbox`, async ({
-      navigationBar,
-      agentSandboxesPage,
-    }) => {
-      await navigationBar.navigateToSandboxesPage();
-      await agentSandboxesPage.waitForStatCounts({
-        totalSessions: countsBefore.totalSessions + 1,
-        activeSessions: countsBefore.activeSessions + 1,
-      });
-      const countsAfter = await agentSandboxesPage.getStatCounts();
-      expect(countsAfter.configuredAgents).toBeGreaterThanOrEqual(countsBefore.configuredAgents);
-    });
-  }
-
-  test(
-    lifecycleStepTitle(config, steps.terminal, 'Terminal shows agent is loaded'),
+  const terminalStep = buildStep(
+    config,
+    stepNumbers.terminal,
+    'Terminal shows agent is loaded',
     async ({ navigationBar, agentSandboxesPage }) => {
       await navigationBar.navigateToSandboxesPage();
       const detailsPage = await agentSandboxesPage.openSandboxTerminal(config.sandboxName);
@@ -289,8 +283,10 @@ export function registerSandboxLifecycleTests(
     },
   );
 
-  test(
-    lifecycleStepTitle(config, steps.prompt, 'Sends a prompt and receives a response'),
+  const promptStep = buildStep(
+    config,
+    stepNumbers.prompt,
+    'Sends a prompt and receives a response',
     async ({ navigationBar, agentSandboxesPage }) => {
       const promptTimeout = config.promptTimeout ?? TIMEOUTS.MODEL_RESPONSE;
       await navigationBar.navigateToSandboxesPage();
@@ -317,119 +313,116 @@ export function registerSandboxLifecycleTests(
     },
   );
 
-  if (sandbox) {
-    test(
-      lifecycleStepTitle(config, '05', 'Sandbox policy is enforced'),
-      async ({ navigationBar, agentSandboxesPage }) => {
-        await navigationBar.navigateToSandboxesPage();
-        // the network policy is applied at the end of creation, after the sandbox already shows Running
-        await agentSandboxesPage.waitForCreationTask(config.sandboxName);
-        const detailsPage = await agentSandboxesPage.openSandboxDetails(config.sandboxName);
-        const shell = await detailsPage.openShellTerminalTab();
-        await shell.waitForTerminalContent(/[$#]\s*$/m, TIMEOUTS.STANDARD);
+  const policyStep = buildStep(config, '05', 'Sandbox policy is enforced', async (fixtures, ctx) => {
+    assert(sandbox, 'policy step requires sandbox options');
+    const { navigationBar, agentSandboxesPage } = fixtures;
+    await navigationBar.navigateToSandboxesPage();
+    // the network policy is applied at the end of creation, after the sandbox already shows Running
+    await agentSandboxesPage.waitForCreationTask(config.sandboxName);
+    const detailsPage = await agentSandboxesPage.openSandboxDetails(config.sandboxName);
+    const shell = await detailsPage.openShellTerminalTab();
+    await shell.waitForTerminalContent(/[$#]\s*$/m, TIMEOUTS.STANDARD);
 
-        // whether a host answers from inside the sandbox; curl reports HTTP 000 when the connection is refused
-        let probe = 0;
-        const reachability = async (host: string): Promise<'reachable' | 'blocked'> => {
-          const tag = `HTTP${probe++}`;
-          const match = await shell.runShellCommand(
-            `curl -s -o /dev/null -m 8 -w '${tag}=%{http_code}\\n' https://${host}`,
-            new RegExp(`${tag}=(\\d{3})`),
-          );
-          const code = Number(match[1]);
-          if (code === 0) {
-            return 'blocked';
-          }
-          if (code >= 500) {
-            // an OpenShell proxy error (e.g. 502): the tunnel was allowed but the upstream did not answer,
-            // which is not proof that the host is reachable
-            throw new Error(`probe of ${host} returned proxy error ${match[1]}`);
-          }
-          return 'reachable';
-        };
+    // whether a host answers from inside the sandbox; curl reports HTTP 000 when the connection is refused
+    let probe = 0;
+    const reachability = async (host: string): Promise<'reachable' | 'blocked'> => {
+      const tag = `HTTP${probe++}`;
+      const match = await shell.runShellCommand(
+        `curl -s -o /dev/null -m 8 -w '${tag}=%{http_code}\\n' https://${host}`,
+        new RegExp(`${tag}=(\\d{3})`),
+      );
+      const code = Number(match[1]);
+      if (code === 0) {
+        return 'blocked';
+      }
+      if (code >= 500) {
+        // an OpenShell proxy error (e.g. 502): the tunnel was allowed but the upstream did not answer,
+        // which is not proof that the host is reachable
+        throw new Error(`probe of ${host} returned proxy error ${match[1]}`);
+      }
+      return 'reachable';
+    };
 
-        const registryExpected = sandbox.network === NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET ? 'reachable' : 'blocked';
-        expect(await reachability(PRESET_REGISTRY_HOST), `${PRESET_REGISTRY_HOST} with ${sandbox.network}`).toBe(
-          registryExpected,
-        );
-        expect(await reachability(BLOCKED_PROBE_HOST), `${BLOCKED_PROBE_HOST} (allowed by no scenario)`).toBe(
-          'blocked',
-        );
-        for (const host of [...(sandbox.denyHosts ?? []), ...(sandbox.additionalHosts ?? [])]) {
-          expect(await reachability(host), `${host} (allowed by this scenario)`).toBe('reachable');
-        }
-
-        if (sandbox.fileAccess !== FILE_ACCESS_LEVEL.CUSTOM_PATHS) {
-          return;
-        }
-        // Windows defaults to the Podman driver: custom paths are uploaded into a sandbox volume,
-        // not live host bind mounts (microVM on macOS/Linux). Network probes above stay identical;
-        // only host↔sandbox sync requires a live mount.
-        const liveHostMounts = process.platform !== 'win32';
-        for (const [index, mount] of (sandbox.customMounts ?? []).entries()) {
-          const hostPath = mountHostPaths[index];
-          assert(hostPath, `${config.scenarioId}: no host path for custom mount ${index}`);
-          // an empty target defaults the app to the host path's basename; a relative target is mounted under
-          // /sandbox (resolveOpenshellMountTarget), e.g. basename 'e2e-default' → /sandbox/e2e-default
-          const sandboxPath = mount.target ? resolveSandboxTarget(mount.target) : `/sandbox/${basename(hostPath)}`;
-          const mountLabel = `mount ${index} (${hostPath} → ${sandboxPath})`;
-
-          if (!liveHostMounts) {
-            const present = await shell.runShellCommand(
-              `test -d '${sandboxPath}' && printf 'D${index}=%s\\n' yes || printf 'D${index}=%s\\n' no`,
-              new RegExp(`D${index}=(yes|no)`),
-            );
-            expect(
-              present[1] === 'yes' ? 'present in sandbox' : 'missing in sandbox',
-              `${mountLabel}: custom path should exist after upload on Windows/Podman`,
-            ).toBe('present in sandbox');
-            continue;
-          }
-
-          // host → sandbox: a file created on the host after creation is visible through the mount
-          const fromHost = `from-host-${index}.txt`;
-          await writeFile(join(hostPath, fromHost), 'qe');
-          const visible = await shell.runShellCommand(
-            `test -f '${sandboxPath}/${fromHost}' && printf 'R${index}=%s\\n' yes || printf 'R${index}=%s\\n' no`,
-            new RegExp(`R${index}=(yes|no)`),
-          );
-          expect(
-            visible[1] === 'yes' ? 'visible in sandbox' : 'missing in sandbox',
-            `${mountLabel}: file created on the host after creation (missing = folder copied, not mounted)`,
-          ).toBe('visible in sandbox');
-
-          // sandbox → host: writes are denied on read-only mounts and reach the host on read-write ones
-          const fromSandbox = `from-sandbox-${index}.txt`;
-          const write = await shell.runShellCommand(
-            `touch '${sandboxPath}/${fromSandbox}' 2>/dev/null && printf 'W${index}=%s\\n' ok || printf 'W${index}=%s\\n' denied`,
-            new RegExp(`W${index}=(ok|denied)`),
-          );
-          const writeOutcome = write[1] === 'ok' ? 'write allowed' : 'write denied';
-          if (mount.readOnly) {
-            expect(writeOutcome, `${mountLabel}: write from the sandbox to a read-only mount`).toBe('write denied');
-          } else {
-            expect(writeOutcome, `${mountLabel}: write from the sandbox to a read-write mount`).toBe('write allowed');
-            await expect
-              .poll(
-                async () => {
-                  try {
-                    await stat(join(hostPath, fromSandbox));
-                    return 'on host';
-                  } catch {
-                    return 'missing on host';
-                  }
-                },
-                { timeout: TIMEOUTS.SHORT, message: `${mountLabel}: file written in the sandbox` },
-              )
-              .toBe('on host');
-          }
-        }
-      },
+    const registryExpected = sandbox.network === NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET ? 'reachable' : 'blocked';
+    expect(await reachability(PRESET_REGISTRY_HOST), `${PRESET_REGISTRY_HOST} with ${sandbox.network}`).toBe(
+      registryExpected,
     );
-  }
+    expect(await reachability(BLOCKED_PROBE_HOST), `${BLOCKED_PROBE_HOST} (allowed by no scenario)`).toBe('blocked');
+    for (const host of [...(sandbox.denyHosts ?? []), ...(sandbox.additionalHosts ?? [])]) {
+      expect(await reachability(host), `${host} (allowed by this scenario)`).toBe('reachable');
+    }
 
-  test(
-    lifecycleStepTitle(config, steps.remove, 'Removes the sandbox'),
+    if (sandbox.fileAccess !== FILE_ACCESS_LEVEL.CUSTOM_PATHS) {
+      return;
+    }
+    // Windows defaults to the Podman driver: custom paths are uploaded into a sandbox volume,
+    // not live host bind mounts (microVM on macOS/Linux). Network probes above stay identical;
+    // only host↔sandbox sync requires a live mount.
+    const liveHostMounts = process.platform !== 'win32';
+    for (const [index, mount] of (sandbox.customMounts ?? []).entries()) {
+      const hostPath = ctx.mountHostPaths[index];
+      assert(hostPath, `${config.scenarioId}: no host path for custom mount ${index}`);
+      // an empty target defaults the app to the host path's basename; a relative target is mounted under
+      // /sandbox (resolveOpenshellMountTarget), e.g. basename 'e2e-default' → /sandbox/e2e-default
+      const sandboxPath = mount.target ? resolveSandboxTarget(mount.target) : `/sandbox/${basename(hostPath)}`;
+      const mountLabel = `mount ${index} (${hostPath} → ${sandboxPath})`;
+
+      if (!liveHostMounts) {
+        const present = await shell.runShellCommand(
+          `test -d '${sandboxPath}' && printf 'D${index}=%s\\n' yes || printf 'D${index}=%s\\n' no`,
+          new RegExp(`D${index}=(yes|no)`),
+        );
+        expect(
+          present[1] === 'yes' ? 'present in sandbox' : 'missing in sandbox',
+          `${mountLabel}: custom path should exist after upload on Windows/Podman`,
+        ).toBe('present in sandbox');
+        continue;
+      }
+
+      // host → sandbox: a file created on the host after creation is visible through the mount
+      const fromHost = `from-host-${index}.txt`;
+      await writeFile(join(hostPath, fromHost), 'qe');
+      const visible = await shell.runShellCommand(
+        `test -f '${sandboxPath}/${fromHost}' && printf 'R${index}=%s\\n' yes || printf 'R${index}=%s\\n' no`,
+        new RegExp(`R${index}=(yes|no)`),
+      );
+      expect(
+        visible[1] === 'yes' ? 'visible in sandbox' : 'missing in sandbox',
+        `${mountLabel}: file created on the host after creation (missing = folder copied, not mounted)`,
+      ).toBe('visible in sandbox');
+
+      // sandbox → host: writes are denied on read-only mounts and reach the host on read-write ones
+      const fromSandbox = `from-sandbox-${index}.txt`;
+      const write = await shell.runShellCommand(
+        `touch '${sandboxPath}/${fromSandbox}' 2>/dev/null && printf 'W${index}=%s\\n' ok || printf 'W${index}=%s\\n' denied`,
+        new RegExp(`W${index}=(ok|denied)`),
+      );
+      const writeOutcome = write[1] === 'ok' ? 'write allowed' : 'write denied';
+      if (mount.readOnly) {
+        expect(writeOutcome, `${mountLabel}: write from the sandbox to a read-only mount`).toBe('write denied');
+      } else {
+        expect(writeOutcome, `${mountLabel}: write from the sandbox to a read-write mount`).toBe('write allowed');
+        await expect
+          .poll(
+            async () => {
+              try {
+                await stat(join(hostPath, fromSandbox));
+                return 'on host';
+              } catch {
+                return 'missing on host';
+              }
+            },
+            { timeout: TIMEOUTS.SHORT, message: `${mountLabel}: file written in the sandbox` },
+          )
+          .toBe('on host');
+      }
+    }
+  });
+
+  const removeStep = buildStep(
+    config,
+    stepNumbers.remove,
+    'Removes the sandbox',
     async ({ navigationBar, agentSandboxesPage }) => {
       await navigationBar.navigateToSandboxesPage();
       await agentSandboxesPage.removeSandbox(config.sandboxName);
@@ -437,18 +430,47 @@ export function registerSandboxLifecycleTests(
     },
   );
 
+  const steps: ScenarioStep<SandboxCtx>[] = [createStep, runningStatusStep];
+
   if (!hasSandbox) {
-    test(`[${config.testIdPrefix}-${steps.statAfterRemove}] Stat cards reflect sandbox removal`, async ({
-      navigationBar,
-      agentSandboxesPage,
-    }) => {
-      await navigationBar.navigateToSandboxesPage();
-      await agentSandboxesPage.waitForStatCounts({
-        totalSessions: countsBefore.totalSessions,
-        activeSessions: countsBefore.activeSessions,
-      });
+    steps.push({
+      id: `${config.testIdPrefix}-${stepNumbers.statAfterCreate}`,
+      title: 'Stat cards reflect the new sandbox',
+      run: async ({ navigationBar, agentSandboxesPage }, ctx): Promise<void> => {
+        assert(ctx.countsBefore, 'stat counts not captured during creation');
+        await navigationBar.navigateToSandboxesPage();
+        await agentSandboxesPage.waitForStatCounts({
+          totalSessions: ctx.countsBefore.totalSessions + 1,
+          activeSessions: ctx.countsBefore.activeSessions + 1,
+        });
+        const countsAfter = await agentSandboxesPage.getStatCounts();
+        expect(countsAfter.configuredAgents).toBeGreaterThanOrEqual(ctx.countsBefore.configuredAgents);
+      },
     });
   }
+
+  steps.push(terminalStep, promptStep);
+  if (hasSandbox) {
+    steps.push(policyStep);
+  }
+  steps.push(removeStep);
+
+  if (!hasSandbox) {
+    steps.push({
+      id: `${config.testIdPrefix}-${stepNumbers.statAfterRemove}`,
+      title: 'Stat cards reflect sandbox removal',
+      run: async ({ navigationBar, agentSandboxesPage }, ctx): Promise<void> => {
+        assert(ctx.countsBefore, 'stat counts not captured during creation');
+        await navigationBar.navigateToSandboxesPage();
+        await agentSandboxesPage.waitForStatCounts({
+          totalSessions: ctx.countsBefore.totalSessions,
+          activeSessions: ctx.countsBefore.activeSessions,
+        });
+      },
+    });
+  }
+
+  registerScenarioLifecycleTests(test, { setup, teardown, steps });
 }
 
 /** Path inside the sandbox of a mount target; `$SOURCES/...` targets live under /sandbox. */

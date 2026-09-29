@@ -190,15 +190,26 @@ export class AgentSandboxesPage extends BaseTablePage {
     if (!row) {
       return;
     }
+    const removeButton = row.getByRole('button', { name: 'Remove sandbox' });
+    if (await removeButton.isDisabled()) {
+      return;
+    }
     await this.removeSandbox(name);
   }
 
   async waitForSandboxStatus(name: string, status: string, timeout: number = TIMEOUTS.SANDBOX_READY): Promise<void> {
     const displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
     const row = this.table.getByRole('row').filter({ hasText: name });
+    const errorDialog = this.page.getByText(/Error while creating sandbox/i);
     await expect
       .poll(
         async () => {
+          if (await errorDialog.isVisible()) {
+            const detail = (await errorDialog.textContent()) ?? 'unknown error';
+            const okButton = this.page.getByRole('button', { name: 'OK' });
+            if (await okButton.isVisible()) await okButton.click();
+            throw new Error(`Sandbox creation failed: ${detail}`);
+          }
           const statusText = await row.getByText(displayStatus, { exact: true }).count();
           return statusText > 0;
         },
