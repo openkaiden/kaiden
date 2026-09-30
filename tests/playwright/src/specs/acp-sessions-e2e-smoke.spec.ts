@@ -89,7 +89,7 @@ test.describe
       await navigationBar.navigateToAgentsPage();
       await expect(agentSessionsPage.createButton).toBeEnabled({ timeout: TIMEOUTS.SANDBOX_READY });
 
-      const prompt = 'Reply with exactly the single word "pong". Do not use any tools or read any files.';
+      const prompt = 'Compute 7 * 6 and reply with only the number. No tools, no files.';
       const createDialog = await agentSessionsPage.openCreateDialog();
       await createDialog.fillPrompt(prompt);
       await agentSessionDetailPage.installTurnObserver();
@@ -101,7 +101,7 @@ test.describe
 
       sessionLabel = prompt.slice(0, 40);
       await agentSessionDetailPage.waitForTurnCompletion(MODEL_RESPONSE_TIMEOUT);
-      await expect(agentSessionDetailPage.getFlowText(/pong/i)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText('42')).toBeVisible();
     });
 
     for (const [i, { file, label }] of ATTACHMENT_CASES.entries()) {
