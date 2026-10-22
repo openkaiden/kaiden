@@ -143,6 +143,18 @@ export function encodeWorkspaceLabels(value: string, labelKey = WORKSPACE_LABEL)
  */
 @injectable()
 export class AgentWorkspaceManager implements Disposable {
+  // Matches OpenShell's restrictive_default_policy() with /dev/pts and
+  // /dev/ptmx added so the workload can self-allocate PTYs (required by the
+  // node-pty relay used by Agentic dev environments).
+  private static readonly SANDBOX_FILESYSTEM_POLICY = {
+    filesystem: {
+      includeWorkdir: true,
+      readOnly: ['/bin', '/usr', '/lib', '/proc', '/dev/urandom', '/etc', '/var/log'],
+      readWrite: ['/tmp', '/dev/null', '/dev/pts', '/dev/ptmx'],
+    },
+    landlock: { compatibility: 'best_effort' },
+  };
+
   private readonly workspaceTerminals = new Map<string, WorkspaceTerminalSession>();
   private readonly startingAgentSessions = new Map<string, PendingAgentStart>();
   // renderer terminals by callback id; ids restart from zero on a renderer reload, so a stale entry is replaced on attach
@@ -340,6 +352,7 @@ export class AgentWorkspaceManager implements Disposable {
         ...(options.project ? encodeWorkspaceLabels(options.project, PROJECT_LABEL) : {}),
       },
       tty: true,
+      policy: AgentWorkspaceManager.SANDBOX_FILESYSTEM_POLICY,
       rawSpec:
         gateway.driver && mounts.length > 0
           ? {
