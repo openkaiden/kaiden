@@ -22,17 +22,17 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Info } from '/@/helper/podman-info';
 
-import { SocketHelper } from './socket-helper';
+import { MachineHelper } from './machine-helper';
 
-let socketHelper: SocketHelper;
+let socketHelper: MachineHelper;
 
 beforeEach(async () => {
   vi.resetAllMocks();
 
   const container = new Container();
-  container.bind(SocketHelper).toSelf();
+  container.bind(MachineHelper).toSelf();
 
-  socketHelper = await container.getAsync<SocketHelper>(SocketHelper);
+  socketHelper = await container.getAsync<MachineHelper>(MachineHelper);
 });
 
 function createMockDockerode(
@@ -117,7 +117,7 @@ const fakeInfo: Info = {
   },
 };
 
-describe('SocketHelper', () => {
+describe('MachineHelper', () => {
   test('should call modem.dial with correct options', async () => {
     const dockerode = createMockDockerode((_opts, callback) => {
       callback(null, fakeInfo);
@@ -188,5 +188,22 @@ describe('SocketHelper', () => {
     });
 
     await expect(socketHelper.getSocketPath(dockerode)).rejects.toThrow('socket not found');
+  });
+
+  test('should strip unix:// prefix from an already fetched info', () => {
+    const info = structuredClone(fakeInfo);
+    info.host.remoteSocket.path = 'unix:///run/user/1000/podman/podman.sock';
+
+    expect(socketHelper.getSocketPathFromInfo(info)).toBe('/run/user/1000/podman/podman.sock');
+  });
+
+  test.each([
+    { rootless: true, expected: '/home/user/.local' },
+    { rootless: false, expected: '/root/.local' },
+  ])('should return $expected as local data dir when rootless is $rootless', ({ rootless, expected }) => {
+    const info = structuredClone(fakeInfo);
+    info.host.security.rootless = rootless;
+
+    expect(socketHelper.getLocalDataDir(info)).toBe(expected);
   });
 });

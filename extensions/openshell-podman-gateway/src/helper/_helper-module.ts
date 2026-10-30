@@ -18,10 +18,12 @@
 
 import { ContainerModule } from 'inversify';
 
-import { SocketHelper } from '/@/helper/socket-helper';
+import { AdmissionHookHelper } from '/@/helper/admission-hook-helper';
+import { MachineHelper } from '/@/helper/machine-helper';
 
 const helpersModule = new ContainerModule(options => {
-  options.bind<SocketHelper>(SocketHelper).toSelf().inSingletonScope();
+  options.bind<AdmissionHookHelper>(AdmissionHookHelper).toSelf().inSingletonScope();
+  options.bind<MachineHelper>(MachineHelper).toSelf().inSingletonScope();
 });
 
 export { helpersModule };
