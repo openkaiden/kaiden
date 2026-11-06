@@ -20,12 +20,21 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import type { SemanticRouterFactory } from '@openkaiden/api';
-import { assert, beforeEach, expect, test, vi } from 'vitest';
+import type {
+  Configuration,
+  ConnectionFactoryDetails,
+  InferenceProviderConnection,
+  SemanticRouterFactory,
+} from '@openkaiden/api';
+import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
+import { parse } from 'yaml';
 
 import type { IPCHandle } from '/@/plugin/api.js';
 import type { Directories } from '/@/plugin/directories.js';
+import type { ProviderImpl } from '/@/plugin/provider-impl.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
+import type { SafeStorageRegistry } from '/@/plugin/safe-storage/safe-storage-registry.js';
+import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { SemanticRouterConfigInfo } from '/@api/semantic-router-info.js';
 
@@ -47,13 +56,42 @@ const directories = {
   getSemanticRoutersDirectory: vi.fn().mockReturnValue(ROUTERS_DIR),
 } as unknown as Directories;
 
+let onDidSetSemanticRouterConnectionFactoryListener: ((e: ConnectionFactoryDetails) => void) | undefined;
+
 const providerRegistry = {
   getSemanticRouterFactory: vi.fn().mockReturnValue(undefined),
+  getInferenceConnection: vi.fn().mockReturnValue({
+    endpoint: 'http://localhost:8000',
+    llmMetadata: { name: 'openai' },
+  }),
+  getProvider: vi.fn().mockReturnValue({ extensionId: 'test-ext' }),
   deleteInferenceConnectionBySemanticRouter: vi.fn().mockResolvedValue(undefined),
+  onDidSetConnectionFactory: vi.fn().mockImplementation((listener: (e: ConnectionFactoryDetails) => void) => {
+    onDidSetSemanticRouterConnectionFactoryListener = listener;
+    return { dispose: vi.fn() };
+  }),
 } as unknown as ProviderRegistry;
 
+const secretManager = {
+  getConnectionProperties: vi.fn().mockReturnValue({
+    config: { get: vi.fn().mockReturnValue(undefined) },
+    connectionProperties: [],
+  }),
+} as unknown as SecretManager;
+
+const safeStorageRegistry = {
+  getExtensionStorage: vi.fn().mockReturnValue({ get: vi.fn().mockReturnValue(undefined) }),
+} as unknown as SafeStorageRegistry;
+
 function createManager(): SemanticRouterManager {
-  return new SemanticRouterManager(apiSender, ipcHandle, directories, providerRegistry);
+  return new SemanticRouterManager(
+    apiSender,
+    ipcHandle,
+    directories,
+    providerRegistry,
+    secretManager,
+    safeStorageRegistry,
+  );
 }
 
 const sampleConfig: SemanticRouterConfigInfo = {
@@ -112,7 +150,30 @@ function mockDirWithConfigs(...configs: SemanticRouterConfigInfo[]): void {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  onDidSetSemanticRouterConnectionFactoryListener = undefined;
   vi.mocked(directories.getSemanticRoutersDirectory).mockReturnValue(ROUTERS_DIR);
+  vi.mocked(providerRegistry.getInferenceConnection).mockReturnValue({
+    id: 'conn-123',
+    name: 'conn-123,',
+    type: 'cloud',
+    sdk: {} as InferenceProviderConnection['sdk'],
+    endpoint: 'http://localhost:8000',
+    llmMetadata: { name: 'openai' },
+    status: () => 'started',
+    models: [{ label: 'model-1' }],
+    credentials: () => ({ token: 'secret-token' }),
+  });
+  vi.mocked(providerRegistry.getProvider).mockReturnValue({ extensionId: 'test-ext' } as ProviderImpl);
+  vi.mocked(secretManager.getConnectionProperties).mockReturnValue({
+    config: {} as Configuration,
+    connectionProperties: [],
+  });
+  vi.mocked(providerRegistry.onDidSetConnectionFactory).mockImplementation(
+    (listener: (e: ConnectionFactoryDetails) => void) => {
+      onDidSetSemanticRouterConnectionFactoryListener = listener;
+      return { dispose: vi.fn() };
+    },
+  );
 });
 
 test('init creates directory if it does not exist', async () => {
@@ -312,33 +373,6 @@ test('remove calls deleteInferenceConnectionBySemanticRouter with the router nam
   expect(providerRegistry.deleteInferenceConnectionBySemanticRouter).toHaveBeenCalledWith('my-router');
 });
 
-test('create calls semantic router factory when a provider has one', async () => {
-  mockEmptyDir();
-  const factory: SemanticRouterFactory = {
-    type: 'semantic-router',
-    create: vi.fn().mockResolvedValue({ connectionId: 'test-connection-id' }),
-  };
-  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
-
-  const manager = createManager();
-  await manager.init();
-
-  const result = await manager.create(sampleConfig);
-
-  expect(factory.create).toHaveBeenCalledWith({
-    name: 'my-router',
-    config: expect.any(String),
-  });
-  const callArgs = vi.mocked(factory.create).mock.calls[0];
-  assert(callArgs);
-  expect(JSON.parse(callArgs[0].config)).toMatchObject({ name: 'my-router' });
-  expect(result.connection).toEqual({ providerInternalId: 'provider-1', connectionId: 'test-connection-id' });
-  expect(manager.findByName('my-router')?.connection).toEqual({
-    providerInternalId: 'provider-1',
-    connectionId: 'test-connection-id',
-  });
-});
-
 test('create sends update event after factory.create succeeds', async () => {
   mockEmptyDir();
   const factory: SemanticRouterFactory = {
@@ -373,6 +407,164 @@ test('create rolls back on factory.create failure', async () => {
   expect(manager.findByName('my-router')).toBeUndefined();
   expect(rm).toHaveBeenCalledWith(join(ROUTERS_DIR, 'my-router.json'));
   expect(apiSender.send).not.toHaveBeenCalled();
+});
+
+test('create calls semantic router factory with YAML config', async () => {
+  mockEmptyDir();
+  const factory: SemanticRouterFactory = {
+    type: 'semantic-router',
+    create: vi.fn().mockResolvedValue({ connectionId: 'connId' }),
+  };
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
+
+  const manager = createManager();
+  await manager.init();
+
+  await manager.create(sampleConfig);
+
+  expect(factory.create).toHaveBeenCalledWith({
+    name: 'my-router',
+    config: expect.any(String),
+  });
+  const callArgs = vi.mocked(factory.create).mock.calls[0]!;
+  const yamlConfig = parse(callArgs[0].config) as Record<string, unknown>;
+  // the router configuration, with the model reference resolved
+  expect(yamlConfig).toEqual({
+    name: 'my-router',
+    description: 'A test router',
+    listeners: [{ address: '0.0.0.0', port: 8080 }],
+    routing: {
+      keywords: [
+        { name: 'code-keywords', operator: 'OR', keywords: ['function', 'class', 'import'], caseSensitive: false },
+      ],
+      decisions: [
+        {
+          name: 'code-decision',
+          description: 'Route code queries',
+          priority: 1,
+          rules: [
+            {
+              operator: 'AND',
+              conditions: [{ type: 'keyword', name: 'code-keywords' }],
+              modelRefs: [{ modelId: 'GPT-4', url: 'http://localhost:8000', useReasoning: true }],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  expect(providerRegistry.getInferenceConnection).toHaveBeenCalledWith('openai', 'conn-1');
+});
+
+describe('model references passed to the factory', () => {
+  let factory: SemanticRouterFactory;
+
+  beforeEach(() => {
+    mockEmptyDir();
+    factory = { type: 'semantic-router', create: vi.fn().mockResolvedValue({ connectionId: 'connId' }) };
+    vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
+  });
+
+  type FactoryRouting = { decisions?: unknown; defaultModelRef?: unknown };
+
+  // checks the routing of the YAML configuration passed to the factory
+  function expectFactoryRouting(check: (routing: FactoryRouting) => void): void {
+    expect(factory.create).toHaveBeenCalledWith({
+      name: 'my-router',
+      config: expect.toSatisfy((config: string) => {
+        check((parse(config) as { routing: FactoryRouting }).routing);
+        return true;
+      }),
+    });
+  }
+
+  // the routing of the sample configuration with the given resolved model reference
+  function withModelRef(modelRef: Record<string, unknown>): unknown {
+    return expect.objectContaining({
+      decisions: [expect.objectContaining({ rules: [expect.objectContaining({ modelRefs: [modelRef] })] })],
+    });
+  }
+
+  test('include the API token of the connection', async () => {
+    vi.mocked(secretManager.getConnectionProperties).mockReturnValue({
+      config: { get: vi.fn().mockReturnValue('secret-name') } as unknown as Configuration,
+      connectionProperties: [['openai.factory.apiKey', { format: 'password' }]] as never,
+    });
+    vi.mocked(safeStorageRegistry.getExtensionStorage).mockReturnValue({
+      get: vi.fn().mockResolvedValue('sk-secret'),
+    } as never);
+    const manager = createManager();
+    await manager.init();
+
+    await manager.create(sampleConfig);
+
+    expectFactoryRouting(routing =>
+      expect(routing).toEqual(
+        withModelRef({ modelId: 'GPT-4', url: 'http://localhost:8000', apiToken: 'sk-secret', useReasoning: true }),
+      ),
+    );
+  });
+
+  test('resolve the default model reference', async () => {
+    const manager = createManager();
+    await manager.init();
+
+    await manager.create({
+      ...sampleConfig,
+      routing: {
+        ...sampleConfig.routing,
+        defaultModelRef: { providerId: 'openai', connectionId: 'conn-1', label: 'GPT-4', useReasoning: false },
+      },
+    });
+
+    expectFactoryRouting(routing =>
+      expect(routing.defaultModelRef).toEqual({ modelId: 'GPT-4', url: 'http://localhost:8000', useReasoning: false }),
+    );
+  });
+
+  test('keep the original endpoint of the connection', async () => {
+    vi.mocked(providerRegistry.getInferenceConnection).mockReturnValue({
+      endpoint: 'https://generativelanguage.googleapis.com',
+      llmMetadata: { name: 'gemini' },
+    } as InferenceProviderConnection);
+    const manager = createManager();
+    await manager.init();
+
+    await manager.create(sampleConfig);
+
+    expectFactoryRouting(routing =>
+      expect(routing).toEqual(
+        withModelRef(expect.objectContaining({ url: 'https://generativelanguage.googleapis.com' })),
+      ),
+    );
+  });
+
+  test('fail the creation when the connection of a model reference is not found', async () => {
+    vi.mocked(providerRegistry.getInferenceConnection).mockImplementation(() => {
+      throw new Error('Connection not found');
+    });
+    const manager = createManager();
+    await manager.init();
+
+    await expect(manager.create(sampleConfig)).rejects.toThrow(
+      `Cannot resolve model 'GPT-4': connection 'conn-1' of provider 'openai' not found`,
+    );
+    expect(factory.create).not.toHaveBeenCalled();
+    expect(manager.findByName('my-router')).toBeUndefined();
+  });
+
+  test('fail the creation when the connection of a model reference has no endpoint', async () => {
+    vi.mocked(providerRegistry.getInferenceConnection).mockReturnValue({
+      llmMetadata: { name: 'openai' },
+    } as InferenceProviderConnection);
+    const manager = createManager();
+    await manager.init();
+
+    await expect(manager.create(sampleConfig)).rejects.toThrow(
+      `Cannot resolve model 'GPT-4': connection 'conn-1' has no endpoint`,
+    );
+    expect(factory.create).not.toHaveBeenCalled();
+  });
 });
 
 test('create succeeds when no provider has a semantic router factory', async () => {
@@ -443,4 +635,102 @@ test('loadFromDisk loads configs with defaultModelRef', async () => {
     label: 'GPT-4',
     useReasoning: false,
   });
+});
+
+test('init subscribes to semantic router factory events', async () => {
+  mockEmptyDir();
+  const manager = createManager();
+
+  await manager.init();
+
+  expect(providerRegistry.onDidSetConnectionFactory).toHaveBeenCalledWith(expect.any(Function));
+});
+
+test('processUninstantiatedConfigs creates instances for configs without factory at creation time', async () => {
+  mockEmptyDir();
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue(undefined);
+
+  const manager = createManager();
+  await manager.init();
+
+  await manager.create(sampleConfig);
+
+  const factory: SemanticRouterFactory = {
+    type: 'semantic-router',
+    create: vi.fn().mockResolvedValue({ connectionId: 'con-1' }),
+  };
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
+
+  await manager.processUninstantiatedConfigs();
+
+  expect(factory.create).toHaveBeenCalledWith({
+    name: 'my-router',
+    config: expect.any(String),
+  });
+});
+
+test('processUninstantiatedConfigs skips already instantiated configs', async () => {
+  mockEmptyDir();
+  const factory: SemanticRouterFactory = {
+    type: 'semantic-router',
+    create: vi.fn().mockResolvedValue({ connectionId: 'con-1' }),
+  };
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
+
+  const manager = createManager();
+  await manager.init();
+
+  await manager.create(sampleConfig);
+  expect(factory.create).toHaveBeenCalledTimes(1);
+
+  await manager.processUninstantiatedConfigs();
+
+  expect(factory.create).toHaveBeenCalledTimes(1);
+});
+
+test('factory event triggers processUninstantiatedConfigs for disk-loaded configs', async () => {
+  mockDirWithConfigs(sampleConfig);
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue(undefined);
+
+  const manager = createManager();
+  await manager.init();
+
+  const factory: SemanticRouterFactory = {
+    type: 'semantic-router',
+    create: vi.fn().mockResolvedValue(undefined),
+  };
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
+
+  assert(onDidSetSemanticRouterConnectionFactoryListener);
+  onDidSetSemanticRouterConnectionFactoryListener({
+    type: 'semanticRouter',
+    providerId: 'openai',
+  });
+  await vi.waitFor(() => {
+    expect(factory.create).toHaveBeenCalledWith({
+      name: 'my-router',
+      config: expect.any(String),
+    });
+  });
+});
+
+test('remove clears config from instantiated tracking', async () => {
+  mockEmptyDir();
+  const factory: SemanticRouterFactory = {
+    type: 'semantic-router',
+    create: vi.fn().mockResolvedValue({ connectionId: 'con-1' }),
+  };
+  vi.mocked(providerRegistry.getSemanticRouterFactory).mockReturnValue({ internalId: 'provider-1', factory });
+
+  const manager = createManager();
+  await manager.init();
+
+  await manager.create(sampleConfig);
+  expect(factory.create).toHaveBeenCalledTimes(1);
+
+  await manager.remove('my-router');
+
+  mockEmptyDir();
+  await manager.create(sampleConfig);
+  expect(factory.create).toHaveBeenCalledTimes(2);
 });
