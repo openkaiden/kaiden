@@ -167,6 +167,18 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
     expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-workspace:startOpenshellGateway', 'local-dev');
   });
 
+  test('installs the SSH config of a sandbox through IPC and returns its alias', async () => {
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: 'openshell-my-workspace.default' });
+    await expect(getInMainWorld('installSandboxSshConfig')('my-workspace', 'local-dev')).resolves.toBe(
+      'openshell-my-workspace.default',
+    );
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith(
+      'agent-workspace:installSandboxSshConfig',
+      'my-workspace',
+      'local-dev',
+    );
+  });
+
   test('saveDialog', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ error: undefined, result: undefined });
 

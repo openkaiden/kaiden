@@ -45,6 +45,7 @@ import AgentWorkspaceCreateStepFileSystem from './AgentWorkspaceCreateStepFileSy
 import AgentWorkspaceCreateStepNetworking from './AgentWorkspaceCreateStepNetworking.svelte';
 import AgentWorkspaceCreateStepToolsSecrets from './AgentWorkspaceCreateStepToolsSecrets.svelte';
 import AgentWorkspaceCreateStepWorkspace from './AgentWorkspaceCreateStepWorkspace.svelte';
+import { registerSshHostIfRequested } from './ssh-registration';
 
 function mapNetworkSelection(value: string, hosts: string[]): NetworkConfiguration | undefined {
   const filtered = hosts.filter(h => h.trim() !== '');
@@ -440,7 +441,15 @@ function startAsIs(): void {
       description: draftSnapshot.description || undefined,
       project: draftSnapshot.selectedProjectId,
     })
-    .then(() => resetDraft())
+    .then(async () => {
+      const name = getEffectiveWorkspaceNameFromSnapshot(draftSnapshot);
+      resetDraft();
+      await registerSshHostIfRequested({
+        requested: draftSnapshot.registerSshHost,
+        name,
+        gateway: draftSnapshot.selectedGateway,
+      });
+    })
     .catch((err: unknown) => {
       console.error('Failed to create agent workspace (as-is)', err);
       window
@@ -512,7 +521,15 @@ function startWorkspace(): void {
       replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
       project: draftSnapshot.selectedProjectId,
     })
-    .then(() => resetDraft())
+    .then(async () => {
+      const name = getEffectiveWorkspaceNameFromSnapshot(draftSnapshot);
+      resetDraft();
+      await registerSshHostIfRequested({
+        requested: draftSnapshot.registerSshHost,
+        name,
+        gateway: draftSnapshot.selectedGateway,
+      });
+    })
     .catch((err: unknown) => {
       console.error('Failed to create agent workspace', err);
       window
@@ -560,6 +577,7 @@ function startWorkspace(): void {
                 bind:nameManuallyEdited={wizard.draft.nameManuallyEdited}
                 bind:descriptionOpen={wizard.draft.descriptionOpen}
                 bind:projectOpen={wizard.draft.projectOpen}
+                bind:registerSshHost={wizard.draft.registerSshHost}
                 onBrowseSource={handleBrowseSource}
                 configExists={wizard.draft.configExists}
                 bind:configAction={wizard.draft.configAction}
