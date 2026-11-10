@@ -452,7 +452,7 @@ describe('OpenshellCliManager', () => {
       assert(mxcCall);
       expect(mxcCall[0].path).toBe('C:\\Windows\\wxc-exec.exe');
       expect(mxcCall[0].version).toBeUndefined();
-      expect(mxcCall[0].installationSource).toBe('external');
+      expect(mxcCall[0].installationSource).toBe('path');
     });
 
     test('registers wxc-exec as installer-only entry when not found', async () => {

@@ -139,6 +139,7 @@ suite('cli module', () => {
         state: newCliTool.state,
         images: newCliTool.images,
         extensionInfo: newCliTool.extensionInfo,
+        installationSource: 'extension',
         canUpdate: true,
         canInstall: true,
       });
@@ -176,9 +177,40 @@ suite('cli module', () => {
         state: newCliTool.state,
         images: newCliTool.images,
         extensionInfo: newCliTool.extensionInfo,
+        installationSource: 'external',
         canUpdate: false,
         canInstall: false,
         version: newCliTool.version,
+      });
+    });
+    test('CLI Tool registry does not offer install or update for a tool found on the PATH', () => {
+      const options: CliToolOptions = {
+        name: 'tool-name',
+        displayName: 'tool-display-name',
+        markdownDescription: 'markdown description',
+        images: {},
+        version: '1.0.1',
+        path: 'path/to/tool-name',
+        installationSource: 'path',
+      };
+      const updater: CliToolSelectUpdate = {
+        doUpdate: vi.fn(),
+        selectVersion: vi.fn(),
+      };
+      const installer: CliToolInstaller = {
+        doInstall: vi.fn(),
+        selectVersion: vi.fn(),
+        doUninstall: vi.fn(),
+      };
+      const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
+      cliToolRegistry.registerUpdate(newCliTool as CliToolImpl, updater);
+      cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);
+      const infoList = cliToolRegistry.getCliToolInfos();
+      expect(infoList.length).equals(1);
+      expect(infoList[0]).toMatchObject({
+        installationSource: 'path',
+        canUpdate: false,
+        canInstall: false,
       });
     });
   });
