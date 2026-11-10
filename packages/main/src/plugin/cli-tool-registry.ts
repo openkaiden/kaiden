@@ -136,8 +136,9 @@ export class CliToolRegistry {
   getCliToolInfos(): CliToolInfo[] {
     return Array.from(this.cliTools.values()).map(cliTool => {
       const installer = this.cliToolsInstaller.get(cliTool.id);
-      // if the installer has been registered and the source is different from external enable install/uninstall
-      const canInstall = !!installer && cliTool.installationSource !== 'external';
+      // if the installer has been registered and the tool is not owned by the user (external or found on PATH) enable install/uninstall
+      const canInstall =
+        !!installer && cliTool.installationSource !== 'external' && cliTool.installationSource !== 'path';
 
       const updater = this.cliToolsUpdater.get(cliTool.id);
       // if updater is the one with a default version that the tool will use to get updated we use it
@@ -155,6 +156,7 @@ export class CliToolRegistry {
         extensionInfo: cliTool.extensionInfo,
         version: cliTool.version,
         path: cliTool.path,
+        installationSource: cliTool.installationSource,
         newVersion,
         canUpdate,
         canInstall,

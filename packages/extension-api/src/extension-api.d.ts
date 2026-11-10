@@ -5070,7 +5070,7 @@ declare module '@openkaiden/api' {
     export function setValue(key: string, value: any, scope?: 'onboarding' | 'DockerCompatibility'): void;
   }
 
-  export type CliToolInstallationSource = 'extension' | 'external';
+  export type CliToolInstallationSource = 'extension' | 'external' | 'path';
 
   /**
    * Options to create new CliTool instance and register it in Kaiden
@@ -5095,8 +5095,9 @@ declare module '@openkaiden/api' {
 
     /**
      * How the cli tool has been installed
-     * - external: it has been installed by the user externally from podman desktop. Its update process is disable.
+     * - external: it has been installed by the user externally from podman desktop, or at a path configured in Kaiden. Its update process is disabled.
      * - extension: it has been installed by podman desktop extension. It can be updated
+     * - path: it has been discovered on the user PATH. Its update process is disabled
      */
     installationSource?: CliToolInstallationSource;
   }
