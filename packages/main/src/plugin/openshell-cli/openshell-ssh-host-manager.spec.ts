@@ -176,6 +176,15 @@ test('quotes an embedded CLI path that contains spaces', async () => {
   );
 });
 
+test('removes the host block of a deleted sandbox', async () => {
+  vi.mocked(sshConfig.removeHost).mockResolvedValue(1);
+
+  const removed = await manager.remove('my-sandbox', 'remote-gateway');
+
+  expect(removed).toBe(1);
+  expect(sshConfig.removeHost).toHaveBeenCalledWith('my-sandbox', 'remote-gateway');
+});
+
 test('rejects sandbox names that could corrupt the SSH config', async () => {
   await expect(manager.install('bad name', 'remote-gateway')).rejects.toThrow('invalid sandbox name "bad name"');
 
@@ -188,6 +197,12 @@ test('rejects gateway names that could corrupt the SSH config', async () => {
 
   expect(exec.exec).not.toHaveBeenCalled();
   expect(sshConfig.installHost).not.toHaveBeenCalled();
+});
+
+test('rejects gateway names before removing a host block', async () => {
+  await expect(manager.remove('my-sandbox', 'bad gateway')).rejects.toThrow('invalid gateway name "bad gateway"');
+
+  expect(sshConfig.removeHost).not.toHaveBeenCalled();
 });
 
 test('reports CLI failures with the workspace and gateway', async () => {

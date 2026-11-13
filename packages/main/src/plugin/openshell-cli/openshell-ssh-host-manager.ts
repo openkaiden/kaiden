@@ -74,6 +74,16 @@ export class OpenshellSshHostManager {
     return this.sshConfig.installHost(alias, block, gatewayName);
   }
 
+  /**
+   * Removes the SSH host blocks installed for a sandbox, matched on the
+   * gateway and sandbox name their `ProxyCommand` targets. Returns the number
+   * of removed blocks.
+   */
+  async remove(sandboxName: string, gatewayName: string): Promise<number> {
+    this.#validateNames(sandboxName, gatewayName);
+    return this.sshConfig.removeHost(sandboxName, gatewayName);
+  }
+
   #validateNames(sandboxName: string, gatewayName: string): void {
     if (!OpenshellSshHostManager.SANDBOX_NAME_PATTERN.test(sandboxName)) {
       throw new Error(`invalid sandbox name "${sandboxName}"`);
