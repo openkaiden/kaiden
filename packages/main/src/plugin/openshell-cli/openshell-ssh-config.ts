@@ -16,7 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -24,7 +25,27 @@ import { inject, injectable } from 'inversify';
 
 import { Directories } from '/@/plugin/directories.js';
 
-const GATEWAY_MARKER_PREFIX = '# kaiden:gateway=';
+interface HostBlockRange {
+  /** Index of the `Host` line. */
+  start: number;
+  /** Index of the line following the block, or the end of the file. */
+  end: number;
+}
+
+/**
+ * Sandbox and gateway a host block tunnels to, as declared by its
+ * `ProxyCommand`.
+ */
+interface ProxyIdentity {
+  sandbox: string;
+  gateway: string;
+}
+
+/** A SSH config file split into lines, with the line ending it uses. */
+interface ConfigDocument {
+  lines: string[];
+  eol: string;
+}
 
 /**
  * Manages the SSH config blocks Kaiden installs for OpenShell sandboxes.
@@ -34,15 +55,37 @@ const GATEWAY_MARKER_PREFIX = '# kaiden:gateway=';
  * `ProxyCommand`. This class only merges them into a Kaiden-owned `ssh_config`
  * file that is included from the user SSH config once.
  *
- * Upstream aliases depend only on the sandbox and workspace, so the same
- * sandbox name on two gateways would share an alias and the second install
- * would overwrite the first. To keep both reachable, each block records its
- * gateway in a `# kaiden:gateway=<name>` comment line; when another gateway
- * already owns the upstream alias, Kaiden appends the gateway to it
+ * The `Include` line is kept at the very top of the user SSH config, ahead of
+ * every other directive: OpenSSH locks in each parameter at first match, so an
+ * `Include` placed after a `Host` block (or after stray global directives)
+ * never applies.
+ *
+ * A block is identified by the `--gateway-name` and `--name` values of its
+ * `ProxyCommand`, which is what actually routes the connection. Upstream
+ * aliases depend only on the sandbox and workspace, so the same sandbox name
+ * on two gateways would share an alias and the second install would replace
+ * the first block. When another gateway already owns the upstream alias,
+ * Kaiden appends the gateway to it
  * (`openshell-<sandbox>.<workspace>.<gateway>`).
+ *
+ * Installs and removals are serialised so the wizard and the workspace row
+ * action can run concurrently without losing each other's changes: each
+ * operation reads the managed config only once it holds the queue.
  */
 @injectable()
 export class OpenshellSshConfig {
+  private static readonly MANAGED_CONFIG_FILE = 'ssh_config';
+  private static readonly PROXY_COMMAND_PREFIX = 'ProxyCommand ';
+  private static readonly PROXY_SUBCOMMAND = 'ssh-proxy';
+  private static readonly GATEWAY_ARGUMENT = '--gateway-name';
+  private static readonly SANDBOX_ARGUMENT = '--name';
+  private static readonly INCLUDE_KEYWORD = 'Include ';
+  private static readonly OWNER_ONLY_DIRECTORY_MODE = 0o700;
+  private static readonly OWNER_ONLY_FILE_MODE = 0o600;
+
+  /** Tail of the queue serialising operations on the SSH config files. */
+  #pending: Promise<unknown> = Promise.resolve();
+
   constructor(
     @inject(Directories)
     private readonly directories: Directories,
@@ -53,15 +96,47 @@ export class OpenshellSshConfig {
    * alias that was used.
    */
   async installHost(baseAlias: string, hostBlock: string, gatewayName: string): Promise<string> {
-    const managedConfig = join(this.directories.getConfigurationDirectory(), 'ssh_config');
-    const lines = this.#toLines(await this.#readFileOrEmpty(managedConfig));
-    const alias = this.#resolveAlias(lines, baseAlias, gatewayName);
-    const block = this.#renderHostBlock(hostBlock, alias, gatewayName);
-    await mkdir(dirname(managedConfig), { recursive: true });
-    this.#upsertHostBlock(lines, alias, block);
-    await writeFile(managedConfig, lines.length > 0 ? `${lines.join('\n')}\n` : '', 'utf-8');
-    await this.#ensureInclude(this.userSshConfigPath(), managedConfig);
-    return alias;
+    return this.#serialize(async () => {
+      const managedConfig = this.managedConfigPath();
+      const document = await this.#read(managedConfig);
+      const alias = this.#resolveAlias(document.lines, baseAlias, gatewayName);
+      const block = this.#renderHostBlock(hostBlock, alias);
+      await mkdir(dirname(managedConfig), { recursive: true, mode: OpenshellSshConfig.OWNER_ONLY_DIRECTORY_MODE });
+      this.#upsertHostBlock(document.lines, alias, block);
+      await this.#write(managedConfig, document);
+      await this.#ensureInclude(this.userSshConfigPath(), managedConfig);
+      return alias;
+    });
+  }
+
+  /**
+   * Removes the host blocks tunnelling to `sandboxName` on `gatewayName`.
+   *
+   * Blocks are matched on their `ProxyCommand` values only, so blocks written
+   * by older builds or edited by hand are removed as well as long as they
+   * still call `ssh-proxy` for that sandbox and gateway. Returns the number of
+   * removed blocks.
+   */
+  async removeHost(sandboxName: string, gatewayName: string): Promise<number> {
+    return this.#serialize(async () => {
+      const managedConfig = this.managedConfigPath();
+      const document = await this.#read(managedConfig);
+      const spans = this.#hostBlockRanges(document.lines)
+        .filter(range => this.#isIdentity(document.lines, range, sandboxName, gatewayName))
+        .map(range => this.#removalSpan(document.lines, range));
+      if (spans.length === 0) {
+        return 0;
+      }
+      for (let index = spans.length - 1; index >= 0; index--) {
+        const span = spans[index];
+        if (span) {
+          document.lines.splice(span.start, span.end - span.start);
+          this.#isolateBlockAt(document.lines, span.start);
+        }
+      }
+      await this.#write(managedConfig, document);
+      return spans.length;
+    });
   }
 
   /**
@@ -72,64 +147,52 @@ export class OpenshellSshConfig {
     return join(homedir(), '.ssh', 'config');
   }
 
+  /** Path of the config Kaiden owns. Protected so tests can inspect it. */
+  protected managedConfigPath(): string {
+    return join(this.directories.getConfigurationDirectory(), OpenshellSshConfig.MANAGED_CONFIG_FILE);
+  }
+
+  /**
+   * Runs `operation` once every previously queued operation settled, so the
+   * read-modify-write of the SSH config files never interleaves. A failing
+   * operation is reported to its caller but never blocks the queue.
+   */
+  async #serialize<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.#pending.then(operation);
+    this.#pending = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
   #resolveAlias(lines: string[], baseAlias: string, gatewayName: string): string {
-    const owner = this.#gatewayOwner(lines, baseAlias);
+    const range = this.#findHostRange(lines, baseAlias);
+    if (!range) {
+      return baseAlias;
+    }
+    const owner = this.#blockIdentity(lines, range)?.gateway;
     return owner === undefined || owner === gatewayName ? baseAlias : `${baseAlias}.${gatewayName}`;
   }
 
-  #renderHostBlock(hostBlock: string, alias: string, gatewayName: string): string {
+  #renderHostBlock(hostBlock: string, alias: string): string {
     const lines = hostBlock.split('\r\n').join('\n').trimEnd().split('\n');
     const hostIndex = lines.findIndex(line => this.#isHostLine(line));
     if (hostIndex === -1) {
       throw new Error(`cannot install an SSH host block without a Host line for alias "${alias}"`);
     }
     lines[hostIndex] = `Host ${alias}`;
-    return [`${GATEWAY_MARKER_PREFIX}${gatewayName}`, ...lines].join('\n');
-  }
-
-  #gatewayOwner(lines: string[], alias: string): string | undefined {
-    const hostIndex = this.#findHostIndex(lines, alias);
-    if (hostIndex === -1) {
-      return undefined;
-    }
-    const marker = lines[this.#blockStart(lines, hostIndex)];
-    return marker ? this.#markerGateway(marker) : undefined;
-  }
-
-  #markerGateway(line: string): string | undefined {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith(GATEWAY_MARKER_PREFIX)) {
-      return undefined;
-    }
-    return trimmed.slice(GATEWAY_MARKER_PREFIX.length).trim() || undefined;
-  }
-
-  #isGatewayMarker(line: string | undefined): boolean {
-    return line?.trim().startsWith(GATEWAY_MARKER_PREFIX) ?? false;
-  }
-
-  /** First line of the block owning `hostIndex`, including its gateway marker. */
-  #blockStart(lines: string[], hostIndex: number): number {
-    const markerIndex = hostIndex - 1;
-    return markerIndex >= 0 && this.#isGatewayMarker(lines[markerIndex]) ? markerIndex : hostIndex;
+    return lines.join('\n');
   }
 
   #upsertHostBlock(lines: string[], alias: string, block: string): void {
-    const hostIndex = this.#findHostIndex(lines, alias);
-    if (hostIndex === -1) {
+    const range = this.#findHostRange(lines, alias);
+    if (!range) {
       this.#appendBlock(lines, block);
       return;
     }
-    const start = this.#blockStart(lines, hostIndex);
-    let end = lines.length;
-    for (let i = hostIndex + 1; i < lines.length; i++) {
-      if (this.#isHostLine(lines[i] ?? '')) {
-        end = this.#blockStart(lines, i);
-        break;
-      }
-    }
-    const trailing = lines.slice(end);
-    lines.length = start;
+    const trailing = lines.slice(range.end);
+    lines.length = range.start;
     this.#appendBlock(lines, block);
     if (trailing.length > 0 && trailing[0] !== '') {
       lines.push('');
@@ -144,58 +207,193 @@ export class OpenshellSshConfig {
     lines.push(...block.split('\n'));
   }
 
+  /** Re-adds the blank separator a removed block used to provide. */
+  #isolateBlockAt(lines: string[], index: number): void {
+    const previous = index > 0 ? lines[index - 1] : undefined;
+    const next = index < lines.length ? lines[index] : undefined;
+    if (previous !== undefined && next !== undefined && previous !== '' && next !== '') {
+      lines.splice(index, 0, '');
+    }
+  }
+
   async #ensureInclude(userConfig: string, managedConfig: string): Promise<void> {
-    const contents = await this.#readFileOrEmpty(userConfig);
-    if (this.#includesPath(contents, managedConfig)) {
+    const document = await this.#read(userConfig);
+    const includeLine = `${OpenshellSshConfig.INCLUDE_KEYWORD}"${managedConfig}"`;
+    const updated: string[] = [includeLine];
+    const remainder = this.#withoutInclude(document.lines, managedConfig);
+    if (remainder.length > 0) {
+      updated.push('', ...remainder);
+    }
+    if (updated.length === document.lines.length && updated.every((line, index) => line === document.lines[index])) {
       return;
     }
-    await mkdir(dirname(userConfig), { recursive: true });
-    const lines = this.#toLines(contents);
-    const includeLine = `Include "${managedConfig}"`;
-    let insertAt = lines.findIndex(line => {
-      const trimmed = line.trimStart();
-      return trimmed.startsWith('Host ') || trimmed.startsWith('Match ');
-    });
-    if (insertAt === -1) {
-      insertAt = lines.length;
-    }
-    const updated: string[] = [...lines.slice(0, insertAt)];
-    if (updated.length > 0 && updated[updated.length - 1] !== '') {
-      updated.push('');
-    }
-    updated.push(includeLine);
-    if (insertAt < lines.length && lines[insertAt] !== '') {
-      updated.push('');
-    }
-    updated.push(...lines.slice(insertAt));
-    await writeFile(userConfig, updated.length > 0 ? `${updated.join('\n')}\n` : '', 'utf-8');
+    await mkdir(dirname(userConfig), { recursive: true, mode: OpenshellSshConfig.OWNER_ONLY_DIRECTORY_MODE });
+    await this.#write(userConfig, { lines: updated, eol: document.eol });
   }
 
-  #includesPath(contents: string, path: string): boolean {
-    const quoted = `"${path}"`;
-    return this.#toLines(contents).some(line => {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('Include ')) {
-        return false;
+  /**
+   * Drops the managed config from every `Include`, so it can be re-added at the
+   * top, and strips leading blank lines so they do not pile up under it.
+   *
+   * An `Include` listing other paths as well keeps those paths, in their
+   * original order, and only loses the managed one.
+   */
+  #withoutInclude(lines: string[], path: string): string[] {
+    const filtered: string[] = [];
+    for (const line of lines) {
+      const remaining = this.#withoutManagedPath(line, path);
+      if (remaining === undefined) {
+        filtered.push(line);
+      } else if (remaining !== '') {
+        filtered.push(remaining);
       }
-      return trimmed
-        .slice('Include '.length)
-        .split(/\s+/)
-        .some(token => token === quoted || token === path);
-    });
+    }
+    const firstContent = filtered.findIndex(line => line !== '');
+    return firstContent === -1 ? [] : filtered.slice(firstContent);
   }
 
-  #toLines(contents: string): string[] {
-    const normalized = contents.endsWith('\n') ? contents.slice(0, -1) : contents;
-    return normalized === '' ? [] : normalized.split('\n');
+  /**
+   * Returns the line without the managed path, or `undefined` when the line is
+   * not an `Include` of that path. Returns an empty string when the `Include`
+   * only listed the managed path.
+   */
+  #withoutManagedPath(line: string, path: string): string | undefined {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith(OpenshellSshConfig.INCLUDE_KEYWORD)) {
+      return undefined;
+    }
+    const tokens = trimmed.slice(OpenshellSshConfig.INCLUDE_KEYWORD.length).split(/\s+/);
+    const quoted = `"${path}"`;
+    if (!tokens.some(token => token === quoted || token === path)) {
+      return undefined;
+    }
+    const kept = tokens.filter(token => token !== quoted && token !== path);
+    return kept.length > 0 ? `${OpenshellSshConfig.INCLUDE_KEYWORD}${kept.join(' ')}` : '';
   }
 
-  #findHostIndex(lines: string[], hostAlias: string): number {
-    return lines.findIndex(line => this.#hostLineMatchesAlias(line, hostAlias));
+  /**
+   * Ranges of the `Host` blocks. A block ends at the next `Host` or `Match`
+   * line: directives of a `Match` subsection never belong to the preceding
+   * `Host` block, so removing that block leaves the subsection untouched.
+   */
+  #hostBlockRanges(lines: string[]): HostBlockRange[] {
+    const ranges: HostBlockRange[] = [];
+    let current: HostBlockRange | undefined;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index] ?? '';
+      if (this.#isHostLine(line)) {
+        if (current) {
+          current.end = index;
+        }
+        current = { start: index, end: lines.length };
+        ranges.push(current);
+      } else if (current && this.#isMatchLine(line)) {
+        current.end = index;
+        current = undefined;
+      }
+    }
+    return ranges;
+  }
+
+  #findHostRange(lines: string[], hostAlias: string): HostBlockRange | undefined {
+    return this.#hostBlockRanges(lines).find(range => this.#hostLineMatchesAlias(lines[range.start] ?? '', hostAlias));
+  }
+
+  #isIdentity(lines: string[], range: HostBlockRange, sandboxName: string, gatewayName: string): boolean {
+    const identity = this.#blockIdentity(lines, range);
+    return identity?.sandbox === sandboxName && identity.gateway === gatewayName;
+  }
+
+  /** Sandbox and gateway the block at `range` tunnels to, if it declares them. */
+  #blockIdentity(lines: string[], range: HostBlockRange): ProxyIdentity | undefined {
+    const proxyLine = lines
+      .slice(range.start, range.end)
+      .find(line => line.trimStart().startsWith(OpenshellSshConfig.PROXY_COMMAND_PREFIX));
+    return proxyLine ? this.#proxyIdentity(proxyLine) : undefined;
+  }
+
+  #proxyIdentity(line: string): ProxyIdentity | undefined {
+    const words = this.#shellWords(line.trimStart().slice(OpenshellSshConfig.PROXY_COMMAND_PREFIX.length));
+    const proxyIndex = words.indexOf(OpenshellSshConfig.PROXY_SUBCOMMAND);
+    if (proxyIndex === -1) {
+      return undefined;
+    }
+    const args = words.slice(proxyIndex + 1);
+    const gateway = this.#argumentValue(args, OpenshellSshConfig.GATEWAY_ARGUMENT);
+    const sandbox = this.#argumentValue(args, OpenshellSshConfig.SANDBOX_ARGUMENT);
+    return gateway !== undefined && sandbox !== undefined ? { sandbox, gateway } : undefined;
+  }
+
+  #argumentValue(words: string[], flag: string): string | undefined {
+    const index = words.indexOf(flag);
+    return index === -1 ? undefined : words[index + 1];
+  }
+
+  /**
+   * Splits a command line into words, dropping the single quotes and the
+   * `\'` escapes that `OpenshellSshHostManager` emits. It is not a general
+   * shell parser: double quotes, variable expansion and redirections are not
+   * understood, and are not produced by Kaiden either.
+   */
+  #shellWords(command: string): string[] {
+    const words: string[] = [];
+    let current = '';
+    let started = false;
+    let quoted = false;
+    for (let index = 0; index < command.length; index++) {
+      const char = command[index];
+      if (char === '\\' && command[index + 1] === '\u0027') {
+        current += '\u0027';
+        started = true;
+        index++;
+        continue;
+      }
+      if (char === '\u0027') {
+        quoted = !quoted;
+        started = true;
+        continue;
+      }
+      if (!quoted && char !== undefined && /\s/.test(char)) {
+        if (started) {
+          words.push(current);
+          current = '';
+          started = false;
+        }
+        continue;
+      }
+      current += char;
+      started = true;
+    }
+    if (started) {
+      words.push(current);
+    }
+    return words;
+  }
+
+  /** Range to delete for a block, including its blank separator. */
+  #removalSpan(lines: string[], range: HostBlockRange): HostBlockRange {
+    if (range.start > 0 && lines[range.start - 1] === '') {
+      return { start: range.start - 1, end: range.end };
+    }
+    if (range.end < lines.length && lines[range.end] === '') {
+      return { start: range.start, end: range.end + 1 };
+    }
+    return range;
+  }
+
+  /** Splits a config file into lines, remembering the line ending it uses. */
+  #toDocument(contents: string): ConfigDocument {
+    const eol = contents.includes('\r\n') ? '\r\n' : '\n';
+    const normalized = contents.endsWith(eol) ? contents.slice(0, -eol.length) : contents;
+    return { lines: normalized === '' ? [] : normalized.split(/\r?\n/), eol };
   }
 
   #isHostLine(line: string): boolean {
     return line.trimStart().startsWith('Host ');
+  }
+
+  #isMatchLine(line: string): boolean {
+    return line.trimStart().startsWith('Match ');
   }
 
   #hostLineMatchesAlias(line: string, hostAlias: string): boolean {
@@ -207,6 +405,30 @@ export class OpenshellSshConfig {
       .slice('Host '.length)
       .split(/\s+/)
       .some(token => token === hostAlias);
+  }
+
+  /**
+   * Replaces the file in one step: the contents go to a temporary file next to
+   * it (same filesystem, owner-only mode) which is then renamed over the
+   * destination, so a reader never sees a half-written config.
+   */
+  async #write(path: string, document: ConfigDocument): Promise<void> {
+    const contents = document.lines.length > 0 ? `${document.lines.join(document.eol)}${document.eol}` : '';
+    const temporary = `${path}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, contents, { encoding: 'utf-8', mode: OpenshellSshConfig.OWNER_ONLY_FILE_MODE });
+      await rename(temporary, path);
+    } catch (err: unknown) {
+      await rm(temporary, { force: true }).catch((cleanupError: unknown) => {
+        console.error(`[openshell-ssh-config] failed to remove "${temporary}":`, cleanupError);
+      });
+      console.error(`[openshell-ssh-config] failed to write "${path}":`, err);
+      throw err;
+    }
+  }
+
+  async #read(path: string): Promise<ConfigDocument> {
+    return this.#toDocument(await this.#readFileOrEmpty(path));
   }
 
   async #readFileOrEmpty(path: string): Promise<string> {
