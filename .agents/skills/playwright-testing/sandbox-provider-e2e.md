@@ -143,7 +143,7 @@ tests/playwright/src/specs/provider-specs/sandboxes/
 ├── sandbox-claude-smoke.spec.ts       # Claude Code × Anthropic
 ├── sandbox-goose-smoke.spec.ts        # Goose × providers
 ├── sandbox-openclaw-smoke.spec.ts     # OpenClaw × providers
-└── sandbox-filesystem-network-smoke.spec.ts  # Sandbox FS × network matrix (16 scenarios × 2 agents)
+└── sandbox-filesystem-network-smoke.spec.ts  # Sandbox FS × network matrix (9 scenarios × 4 agents)
 ```
 
 ### Page objects
@@ -174,7 +174,7 @@ tests/playwright/src/specs/provider-specs/sandboxes/
 
 **Test IDs:** Scenario in describe title (`FS-NONE-NET-DEVELOPER`); steps as `[01] creation` … `[06] removal`, with `[05] sandbox policy enforced` checking network access and mounts from the Shell Terminal. On Windows/Podman, `[05]` still checks network policy and that custom paths exist, but skips live host↔sandbox mount sync (custom paths are uploaded into a volume; microVM bind mounts are macOS/Linux). Skips: `[SKIP] FS-FULL-NET-DEVELOPER — …`. Filter: `--grep FS-NONE-NET-DEVELOPER` or `--grep "\\[01\\] creation"`.
 
-`sandbox-filesystem-network-smoke.spec.ts` defines scenarios × agents (OpenCode with OpenAI, OpenCode with Ollama, Claude Code). Skipped scenarios emit 1 skip-marker test instead of 6 steps — use `--list | tail -1` for the current count.
+`sandbox-filesystem-network-smoke.spec.ts` defines scenarios × agents (OpenCode with OpenAI, OpenCode with Ollama, OpenCode with RamaLama, Claude Code). Skipped scenarios emit 1 skip-marker test instead of 6 steps — use `--list | tail -1` for the current count.
 
 Inference resources (e.g. OpenAI, Claude) are created **once per agent** in `registerSandboxMatrixTests` (`beforeAll` / `afterAll` on the agent describe). Scenario lifecycle hooks pass `manageResource: false` so they do not recreate/delete the connection between scenarios.
 
