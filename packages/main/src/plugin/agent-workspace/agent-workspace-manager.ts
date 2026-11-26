@@ -33,6 +33,7 @@ import { WritableConfigurationFile } from '/@/plugin/agent-workspace/writable-co
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
+import { GRPC_CALL_TIMEOUT_MS } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
 import { OpenshellGatewayPoller } from '/@/plugin/openshell-cli/openshell-gateway-poller.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
 import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
@@ -925,6 +926,41 @@ export class AgentWorkspaceManager implements Disposable {
     await this.deleteWorkspace(name, gateway, workspace?.labels);
   }
 
+  async startOpenshellSandbox(name: string, gateway: string): Promise<void> {
+    await this.changeSandboxRunState(name, gateway, 'start');
+  }
+
+  async stopOpenshellSandbox(name: string, gateway: string): Promise<void> {
+    await this.changeSandboxRunState(name, gateway, 'stop');
+  }
+
+  private async changeSandboxRunState(name: string, gateway: string, action: 'start' | 'stop'): Promise<void> {
+    const verb = action === 'start' ? 'Starting' : 'Stopping';
+    const task = this.taskManager.createTask({ title: `${verb} sandbox "${name}"` });
+    task.state = 'running';
+    task.status = 'in-progress';
+    try {
+      const sdkClient = await this.openshellSdkClientManager.getClient(gateway);
+      const request = { name, workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE_SCOPE };
+      if (action === 'start') {
+        await sdkClient.raw.startSandbox(request, { timeoutMs: GRPC_CALL_TIMEOUT_MS });
+      } else {
+        await sdkClient.raw.stopSandbox(request, { timeoutMs: GRPC_CALL_TIMEOUT_MS });
+        this.closeWorkspaceTerminals(name, gateway);
+      }
+      task.status = 'success';
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : String(err);
+      console.error(`[AgentWorkspaceManager] failed to ${action} sandbox "${name}" on gateway "${gateway}"`, err);
+      task.status = 'failure';
+      task.error = `Failed to ${action} sandbox: ${detail}`;
+      throw new Error(task.error, { cause: err });
+    } finally {
+      this.apiSender.send('agent-workspace-update');
+      task.state = 'completed';
+    }
+  }
+
   async shellInAgentWorkspace(
     name: string,
     gateway: string,
@@ -1329,6 +1365,20 @@ export class AgentWorkspaceManager implements Disposable {
       'agent-workspace:deleteOpenshellSandbox',
       async (_listener: unknown, name: string, gateway: string): Promise<void> => {
         return this.deleteOpenshellSandbox(name, gateway);
+      },
+    );
+
+    this.ipcHandle(
+      'agent-workspace:startOpenshellSandbox',
+      async (_listener: unknown, name: string, gateway: string): Promise<void> => {
+        return this.startOpenshellSandbox(name, gateway);
+      },
+    );
+
+    this.ipcHandle(
+      'agent-workspace:stopOpenshellSandbox',
+      async (_listener: unknown, name: string, gateway: string): Promise<void> => {
+        return this.stopOpenshellSandbox(name, gateway);
       },
     );
 
