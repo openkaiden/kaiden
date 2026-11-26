@@ -1,23 +1,29 @@
 <script lang="ts">
-import type { SandboxInfo } from '/@api/openshell-gateway-info';
+import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
 
 interface Props {
-  object: SandboxInfo;
+  object: SandboxInfoWithGateway;
 }
 
 let { object }: Props = $props();
 
-// Map "Ready" phase to "Running" for display
-const statusLabel = $derived(
-  object.phase.toLowerCase() === 'ready' ? 'Running' : object.phase.charAt(0).toUpperCase() + object.phase.slice(1),
-);
+// Map "Ready" phase to "Running" for display, and show the requested transition while it is pending
+const statusLabel = $derived.by(() => {
+  if (object.pendingAction === 'stop') return 'Stopping';
+  if (object.pendingAction === 'start') return 'Starting';
+  return object.phase.toLowerCase() === 'ready'
+    ? 'Running'
+    : object.phase.charAt(0).toUpperCase() + object.phase.slice(1);
+});
 
 const phaseCategory = $derived(
-  object.phase.toLowerCase() === 'ready' || object.phase.toLowerCase() === 'running'
-    ? 'running'
-    : object.phase.toLowerCase() === 'pending' || object.phase.toLowerCase() === 'creating'
-      ? 'waiting'
-      : 'terminated',
+  object.pendingAction !== undefined
+    ? 'waiting'
+    : object.phase.toLowerCase() === 'ready' || object.phase.toLowerCase() === 'running'
+      ? 'running'
+      : object.phase.toLowerCase() === 'pending' || object.phase.toLowerCase() === 'creating'
+        ? 'waiting'
+        : 'terminated',
 );
 
 const dotColor = $derived(

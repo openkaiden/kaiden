@@ -54,10 +54,28 @@ openshellSandboxesEventStore.setup();
 export interface SandboxInfoWithGateway extends SandboxInfo {
   gatewayName: string;
   actionError?: string;
+  pendingAction?: SandboxPendingRunAction;
 }
+
+export type SandboxPendingRunAction = 'start' | 'stop';
 
 // Errors from UI actions (e.g. delete) keyed by sandbox id, kept apart from backend data so they survive refreshes
 const sandboxActionErrors: Writable<ReadonlyMap<string, string>> = writable(new Map());
+
+// Start/stop requested from the UI but not reflected by the gateway phase yet, keyed by sandbox id
+const sandboxPendingActions: Writable<ReadonlyMap<string, SandboxPendingRunAction>> = writable(new Map());
+
+export function setSandboxPendingAction(id: string, action: SandboxPendingRunAction): void {
+  sandboxPendingActions.update(actions => new Map(actions).set(id, action));
+}
+
+export function clearSandboxPendingAction(id: string): void {
+  sandboxPendingActions.update(actions => {
+    const updated = new Map(actions);
+    updated.delete(id);
+    return updated;
+  });
+}
 
 export function setSandboxActionError(id: string, error: string): void {
   sandboxActionErrors.update(errors => new Map(errors).set(id, error));
@@ -78,33 +96,37 @@ export function clearSandboxActionError(id: string): void {
 const deletingSandboxIds = new Set<string>();
 
 // Derived store: flatten all sandboxes across gateways and add gateway name for easier UI consumption
-export const allOpenshellSandboxes = derived([openshellSandboxes, sandboxActionErrors], ([$sandboxes, $errors]) => {
-  const flattened: SandboxInfoWithGateway[] = [];
-  const currentIds = new Set<string>();
-  for (const gatewaySandboxes of $sandboxes) {
-    for (const sandbox of gatewaySandboxes.sandboxes) {
-      currentIds.add(sandbox.id);
-      if (sandbox.phase === 'Deleting') {
-        deletingSandboxIds.add(sandbox.id);
-      } else if (sandbox.phase !== 'Provisioning' && deletingSandboxIds.has(sandbox.id)) {
-        deletingSandboxIds.delete(sandbox.id);
+export const allOpenshellSandboxes = derived(
+  [openshellSandboxes, sandboxActionErrors, sandboxPendingActions],
+  ([$sandboxes, $errors, $pendingActions]) => {
+    const flattened: SandboxInfoWithGateway[] = [];
+    const currentIds = new Set<string>();
+    for (const gatewaySandboxes of $sandboxes) {
+      for (const sandbox of gatewaySandboxes.sandboxes) {
+        currentIds.add(sandbox.id);
+        if (sandbox.phase === 'Deleting') {
+          deletingSandboxIds.add(sandbox.id);
+        } else if (sandbox.phase !== 'Provisioning' && deletingSandboxIds.has(sandbox.id)) {
+          deletingSandboxIds.delete(sandbox.id);
+        }
+        const phase = deletingSandboxIds.has(sandbox.id) ? 'Deleting' : sandbox.phase;
+        flattened.push({
+          ...sandbox,
+          phase,
+          gatewayName: gatewaySandboxes.gateway.name,
+          actionError: $errors.get(sandbox.id),
+          pendingAction: $pendingActions.get(sandbox.id),
+        });
       }
-      const phase = deletingSandboxIds.has(sandbox.id) ? 'Deleting' : sandbox.phase;
-      flattened.push({
-        ...sandbox,
-        phase,
-        gatewayName: gatewaySandboxes.gateway.name,
-        actionError: $errors.get(sandbox.id),
-      });
     }
-  }
-  for (const id of deletingSandboxIds) {
-    if (!currentIds.has(id)) {
-      deletingSandboxIds.delete(id);
+    for (const id of deletingSandboxIds) {
+      if (!currentIds.has(id)) {
+        deletingSandboxIds.delete(id);
+      }
     }
-  }
-  return flattened;
-});
+    return flattened;
+  },
+);
 
 // Search pattern for filtering sandboxes
 export const searchPattern = writable('');

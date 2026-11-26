@@ -18,13 +18,14 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import {
   allOpenshellSandboxes,
   clearSandboxActionError,
+  clearSandboxPendingAction,
   openshellSandboxes,
   type SandboxInfoWithGateway,
   setSandboxActionError,
@@ -42,12 +43,22 @@ const sandbox: SandboxInfoWithGateway = {
   gatewayName: 'remote-gateway',
 };
 
+function setStorePhase(phase: SandboxInfoWithGateway['phase']): void {
+  openshellSandboxes.set([
+    {
+      gateway: { name: 'remote-gateway', endpoint: 'http://localhost:18080', canStart: false, canStop: false },
+      sandboxes: [{ id: 'sandbox-1', name: 'shared-name', phase }],
+    },
+  ]);
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.mocked(withConfirmation).mockImplementation(action => action());
   vi.mocked(window.deleteOpenshellSandbox).mockResolvedValue(undefined);
   clearSandboxActionError(sandbox.id);
+  clearSandboxPendingAction(sandbox.id);
   openshellSandboxes.set([
     {
       gateway: { name: 'remote-gateway', endpoint: 'http://localhost:18080', canStart: false, canStop: false },
@@ -91,4 +102,84 @@ test('clears previous actionError before deleting again', async () => {
 
   await waitFor(() => expect(window.deleteOpenshellSandbox).toHaveBeenCalledWith('shared-name', 'remote-gateway'));
   expect(get(allOpenshellSandboxes).find(s => s.id === sandbox.id)?.actionError).toBeUndefined();
+});
+
+test.each([
+  { phase: 'Ready', name: 'Stop sandbox' },
+  { phase: 'Stopped', name: 'Start sandbox' },
+] as const)('shows enabled $name button when phase is $phase', ({ phase, name }) => {
+  render(SandboxActions, { object: { ...sandbox, phase } });
+
+  expect(screen.getByRole('button', { name })).toBeEnabled();
+});
+
+test.each([
+  'Starting',
+  'Stopping',
+  'Provisioning',
+  'Deleting',
+  'Suspending',
+  'Suspended',
+  'Completed',
+] as const)('disables start/stop button while phase is %s', phase => {
+  render(SandboxActions, { object: { ...sandbox, phase } });
+
+  expect(screen.getByRole('button', { name: /^(Start|Stop) sandbox$/ })).toBeDisabled();
+});
+
+test('stops a running sandbox on its gateway', async () => {
+  vi.mocked(window.stopOpenshellSandbox).mockImplementation(async () => setStorePhase('Stopping'));
+  render(SandboxActions, { object: sandbox });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Stop sandbox' }));
+
+  await waitFor(() => expect(window.stopOpenshellSandbox).toHaveBeenCalledWith('shared-name', 'remote-gateway'));
+  expect(window.startOpenshellSandbox).not.toHaveBeenCalled();
+});
+
+test('starts a stopped sandbox on its gateway', async () => {
+  vi.mocked(window.startOpenshellSandbox).mockImplementation(async () => setStorePhase('Starting'));
+  render(SandboxActions, { object: { ...sandbox, phase: 'Stopped' } });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox' }));
+
+  await waitFor(() => expect(window.startOpenshellSandbox).toHaveBeenCalledWith('shared-name', 'remote-gateway'));
+  expect(window.stopOpenshellSandbox).not.toHaveBeenCalled();
+});
+
+test('ignores another start/stop click until the sandbox phase changes', async () => {
+  let resolveStop: (() => void) | undefined;
+  let stopPromise: Promise<void> | undefined;
+  vi.mocked(window.stopOpenshellSandbox).mockImplementation(() => {
+    stopPromise = new Promise<void>(resolve => (resolveStop = resolve));
+    return stopPromise;
+  });
+  render(SandboxActions, { object: sandbox });
+
+  const stopButton = screen.getByRole('button', { name: 'Stop sandbox' });
+  await fireEvent.click(stopButton);
+  expect(within(stopButton).getByLabelText('spinner')).not.toHaveClass('hidden');
+
+  resolveStop?.();
+  // the RPC settled, but the gateway has not reported the new phase yet
+  await stopPromise;
+
+  await fireEvent.click(stopButton);
+  expect(window.stopOpenshellSandbox).toHaveBeenCalledTimes(1);
+  expect(within(stopButton).getByLabelText('spinner')).not.toHaveClass('hidden');
+
+  setStorePhase('Stopping');
+  await waitFor(() => expect(within(stopButton).getByLabelText('spinner')).toHaveClass('hidden'));
+});
+
+test('sets actionError and re-enables the button when start fails', async () => {
+  vi.mocked(window.startOpenshellSandbox).mockRejectedValue(new Error('start failed'));
+  render(SandboxActions, { object: { ...sandbox, phase: 'Stopped' } });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox' }));
+
+  await waitFor(() =>
+    expect(get(allOpenshellSandboxes).find(s => s.id === sandbox.id)?.actionError).toBe('Error: start failed'),
+  );
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Start sandbox' })).toBeEnabled());
 });
