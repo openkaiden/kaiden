@@ -24,8 +24,10 @@ import type { GatewaySandboxes } from '/@api/openshell-gateway-info';
 import {
   allOpenshellSandboxes,
   clearSandboxActionError,
+  clearSandboxPendingAction,
   openshellSandboxes,
   setSandboxActionError,
+  setSandboxPendingAction,
 } from './openshell-sandboxes';
 
 const gatewaySandboxes: GatewaySandboxes[] = [
@@ -41,6 +43,8 @@ const gatewaySandboxes: GatewaySandboxes[] = [
 beforeEach(() => {
   clearSandboxActionError('ws-1');
   clearSandboxActionError('ws-2');
+  clearSandboxPendingAction('ws-1');
+  clearSandboxPendingAction('ws-2');
   openshellSandboxes.set(gatewaySandboxes);
 });
 
@@ -74,4 +78,33 @@ test('clearSandboxActionError removes actionError from the sandbox', () => {
   clearSandboxActionError('ws-1');
 
   expect(get(allOpenshellSandboxes).find(s => s.id === 'ws-1')?.actionError).toBeUndefined();
+});
+
+test('setSandboxPendingAction marks the matching sandbox only', () => {
+  setSandboxPendingAction('ws-2', 'stop');
+
+  const sandboxes = get(allOpenshellSandboxes);
+  expect(sandboxes.find(s => s.id === 'ws-1')?.pendingAction).toBeUndefined();
+  expect(sandboxes.find(s => s.id === 'ws-2')?.pendingAction).toBe('stop');
+});
+
+test('pendingAction is preserved when sandboxes are refreshed from the backend', () => {
+  setSandboxPendingAction('ws-1', 'start');
+
+  openshellSandboxes.set([
+    {
+      ...gatewaySandboxes[0],
+      sandboxes: [{ id: 'ws-1', name: 'workspace-1', phase: 'Stopped' }],
+    },
+  ]);
+
+  expect(get(allOpenshellSandboxes).find(s => s.id === 'ws-1')?.pendingAction).toBe('start');
+});
+
+test('clearSandboxPendingAction removes pendingAction from the sandbox', () => {
+  setSandboxPendingAction('ws-1', 'stop');
+
+  clearSandboxPendingAction('ws-1');
+
+  expect(get(allOpenshellSandboxes).find(s => s.id === 'ws-1')?.pendingAction).toBeUndefined();
 });
