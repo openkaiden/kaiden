@@ -382,14 +382,6 @@ export function initExposure(): void {
     },
   );
 
-  contextBridge.exposeInMainWorld('startAgentWorkspace', async (id: string): Promise<AgentWorkspaceId> => {
-    return ipcInvoke('agent-workspace:start', id);
-  });
-
-  contextBridge.exposeInMainWorld('stopAgentWorkspace', async (id: string): Promise<AgentWorkspaceId> => {
-    return ipcInvoke('agent-workspace:stop', id);
-  });
-
   contextBridge.exposeInMainWorld('listOpenshellSandboxes', async (): Promise<GatewaySandboxes[]> => {
     return ipcInvoke('agent-workspace:listOpenshellSandboxes');
   });
@@ -419,6 +411,14 @@ export function initExposure(): void {
 
   contextBridge.exposeInMainWorld('deleteOpenshellSandbox', async (name: string, gateway: string): Promise<void> => {
     return ipcInvoke('agent-workspace:deleteOpenshellSandbox', name, gateway);
+  });
+
+  contextBridge.exposeInMainWorld('startOpenshellSandbox', async (name: string, gateway: string): Promise<void> => {
+    return ipcInvoke('agent-workspace:startOpenshellSandbox', name, gateway);
+  });
+
+  contextBridge.exposeInMainWorld('stopOpenshellSandbox', async (name: string, gateway: string): Promise<void> => {
+    return ipcInvoke('agent-workspace:stopOpenshellSandbox', name, gateway);
   });
 
   // Agent Workspace Terminal

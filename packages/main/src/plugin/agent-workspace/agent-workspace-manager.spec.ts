@@ -33,12 +33,14 @@ import * as configWriter from '/@/plugin/agent-workspace/workspace-config-writer
 import type { IPCHandle } from '/@/plugin/api.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
+import { GRPC_CALL_TIMEOUT_MS } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
 import { type GatewayPollOptions, OpenshellGatewayPoller } from '/@/plugin/openshell-cli/openshell-gateway-poller.js';
 import type { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
 import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import { OpenshellPolicyManager } from '/@/plugin/openshell-cli/openshell-policy-manager.js';
 import type { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
+import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
@@ -249,6 +251,15 @@ function mockEnoent(): NodeJS.ErrnoException {
   const err: NodeJS.ErrnoException = new Error('ENOENT');
   err.code = 'ENOENT';
   return err;
+}
+
+type SdkClientStub = {
+  sandbox: Partial<OpenShellClient['sandbox']>;
+  raw?: Partial<OpenShellClient['raw']>;
+};
+
+function mockSdkClient(client: SdkClientStub): void {
+  vi.mocked(openshellSdkClientManager.getClient).mockResolvedValue(client as OpenShellClient);
 }
 
 function getCreateLocalGatewayHandler(): (listener: unknown, options: unknown) => Promise<GatewayInfo[]> {
@@ -2042,6 +2053,67 @@ describe('deleteOpenshellSandbox', () => {
   });
 });
 
+describe('start and stop OpenShell sandbox', () => {
+  const sdkRaw = {
+    startSandbox: vi.fn(),
+    stopSandbox: vi.fn(),
+  };
+
+  beforeEach(() => {
+    mockSdkClient({ sandbox: sdkSandbox, raw: sdkRaw });
+    sdkRaw.startSandbox.mockResolvedValue({});
+    sdkRaw.stopSandbox.mockResolvedValue({});
+  });
+
+  test.each([
+    {
+      action: 'start',
+      channel: 'agent-workspace:startOpenshellSandbox',
+      method: 'startOpenshellSandbox',
+      rpc: sdkRaw.startSandbox,
+      title: 'Starting',
+    },
+    {
+      action: 'stop',
+      channel: 'agent-workspace:stopOpenshellSandbox',
+      method: 'stopOpenshellSandbox',
+      rpc: sdkRaw.stopSandbox,
+      title: 'Stopping',
+    },
+  ] as const)('$action calls the SDK on the requested gateway', async ({ channel, method, rpc, title }) => {
+    expect(ipcHandle).toHaveBeenCalledWith(channel, expect.any(Function));
+
+    await manager[method]('my-workspace', 'remote-gateway');
+
+    expect(openshellSdkClientManager.getClient).toHaveBeenCalledWith('remote-gateway');
+    expect(rpc).toHaveBeenCalledWith(
+      {
+        name: 'my-workspace',
+        workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE_SCOPE,
+      },
+      { timeoutMs: GRPC_CALL_TIMEOUT_MS },
+    );
+    expect(taskManager.createTask).toHaveBeenCalledWith({ title: `${title} workspace "my-workspace"` });
+    expect(mockTask.status).toBe('success');
+    expect(mockTask.state).toBe('completed');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+  });
+
+  test.each([
+    { action: 'start', method: 'startOpenshellSandbox', rpc: sdkRaw.startSandbox },
+    { action: 'stop', method: 'stopOpenshellSandbox', rpc: sdkRaw.stopSandbox },
+  ] as const)('$action records the failure on the task and rethrows', async ({ action, method, rpc }) => {
+    rpc.mockRejectedValue(new Error('sandbox not found'));
+
+    await expect(manager[method]('my-workspace', 'kaiden')).rejects.toThrow('sandbox not found');
+
+    expect(mockTask.status).toBe('failure');
+    expect(mockTask.error).toBe(`Failed to ${action} workspace: sandbox not found`);
+    expect(mockTask.state).toBe('completed');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+  });
+});
+
 describe('getConfiguration', () => {
   test('reads JSON configuration file from workspace directory', async () => {
     mockSdkListSandboxes();
@@ -2727,6 +2799,32 @@ describe('agent session lifecycle', () => {
     await manager.deleteOpenshellSandbox('agent-workspace', 'kaiden');
 
     expect(mock.session.close).toHaveBeenCalled();
+  });
+
+  test('stopping a sandbox closes its session', async () => {
+    mockSdkListSandboxes(SDK_REFS_WITH_AGENT);
+    vi.mocked(agentRegistry.getAgent).mockResolvedValue(testAgent);
+    const mock = createMockExecSession();
+    sdkSandbox.execInteractive.mockResolvedValue(mock.session);
+    await getTerminalHandler()({}, 'ws-agent', 10);
+    mockSdkClient({ sandbox: sdkSandbox, raw: { stopSandbox: vi.fn().mockResolvedValue({}) } });
+
+    await manager.stopOpenshellSandbox('agent-workspace', 'kaiden');
+
+    expect(mock.session.close).toHaveBeenCalled();
+  });
+
+  test('starting a sandbox keeps its session open', async () => {
+    mockSdkListSandboxes(SDK_REFS_WITH_AGENT);
+    vi.mocked(agentRegistry.getAgent).mockResolvedValue(testAgent);
+    const mock = createMockExecSession();
+    sdkSandbox.execInteractive.mockResolvedValue(mock.session);
+    await getTerminalHandler()({}, 'ws-agent', 10);
+    mockSdkClient({ sandbox: sdkSandbox, raw: { startSandbox: vi.fn().mockResolvedValue({}) } });
+
+    await manager.startOpenshellSandbox('agent-workspace', 'kaiden');
+
+    expect(mock.session.close).not.toHaveBeenCalled();
   });
 
   test('starts agents of ready workspaces when the gateway starts', async () => {
