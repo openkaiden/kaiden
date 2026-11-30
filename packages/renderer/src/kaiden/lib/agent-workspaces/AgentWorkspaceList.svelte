@@ -200,9 +200,6 @@ const sandboxColumns = [
           {/if}
         {:else}
           <div class="flex flex-col w-full mt-8">
-            <div class="mx-5 pt-2 pb-2 text-sm font-semibold uppercase tracking-wider text-[var(--pd-table-header-text)]">
-              OpenShell Sandboxes
-            </div>
             <div class="flex min-w-full">
               <Table
                 kind="openshell-workspaces"
