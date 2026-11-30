@@ -14,8 +14,8 @@ function navigateToCreate(): void {
 <EmptyScreen
   icon={faRobot}
   title="No ready sandboxes"
-  message="A ready sandbox is required to create an agent session. Create a workspace first.">
+  message="A ready sandbox is required to create an agent session. Create a sandbox first.">
   <Button icon={faPlus} onclick={navigateToCreate}>
-    Create Workspace
+    Create Sandbox
   </Button>
 </EmptyScreen>

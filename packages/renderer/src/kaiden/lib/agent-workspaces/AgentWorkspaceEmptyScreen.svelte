@@ -3,8 +3,8 @@ import { faRobot } from '@fortawesome/free-solid-svg-icons/faRobot';
 import { EmptyScreen } from '@podman-desktop/ui-svelte';
 </script>
 
-<EmptyScreen title="No agent workspaces" icon={faRobot}>
+<EmptyScreen title="No agent sandboxes" icon={faRobot}>
   <span class="text-(--pd-content-text)">
-    Agent workspaces will appear here once created.
+    Agent sandboxes will appear here once created.
   </span>
 </EmptyScreen>

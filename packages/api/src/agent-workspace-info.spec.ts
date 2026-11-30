@@ -46,44 +46,42 @@ test('rejects names exceeding the maximum length', () => {
   const name = 'a'.repeat(SANDBOX_NAME_MAX_LENGTH + 1);
 
   expect(getSandboxNameValidationError(name)).toBe(
-    `Workspace name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`,
+    `Sandbox name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`,
   );
 });
 
 test('rejects empty name', () => {
-  expect(getSandboxNameValidationError('')).toBe('Workspace name must not be empty');
+  expect(getSandboxNameValidationError('')).toBe('Sandbox name must not be empty');
 });
 
 test('rejects names with spaces', () => {
   expect(getSandboxNameValidationError('my workspace')).toBe(
-    'Workspace name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
+    'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with uppercase letters', () => {
   expect(getSandboxNameValidationError('MyWorkspace')).toBe(
-    'Workspace name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
+    'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with special characters', () => {
   expect(getSandboxNameValidationError('my_workspace!')).toBe(
-    'Workspace name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
+    'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with leading hyphen', () => {
-  expect(getSandboxNameValidationError('-workspace')).toBe('Workspace name must not start or end with a hyphen');
+  expect(getSandboxNameValidationError('-workspace')).toBe('Sandbox name must not start or end with a hyphen');
 });
 
 test('rejects names with trailing hyphen', () => {
-  expect(getSandboxNameValidationError('workspace-')).toBe('Workspace name must not start or end with a hyphen');
+  expect(getSandboxNameValidationError('workspace-')).toBe('Sandbox name must not start or end with a hyphen');
 });
 
 test('rejects names with consecutive hyphens', () => {
-  expect(getSandboxNameValidationError('my--workspace')).toBe(
-    'Workspace name must not contain consecutive hyphens (--)',
-  );
+  expect(getSandboxNameValidationError('my--workspace')).toBe('Sandbox name must not contain consecutive hyphens (--)');
 });
 
 test('sanitizeDns1123Label lowercases and replaces spaces', () => {

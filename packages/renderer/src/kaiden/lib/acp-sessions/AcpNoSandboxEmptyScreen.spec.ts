@@ -37,20 +37,20 @@ test('renders title and message', () => {
 
   expect(screen.getByText('No ready sandboxes')).toBeInTheDocument();
   expect(
-    screen.getByText('A ready sandbox is required to create an agent session. Create a workspace first.'),
+    screen.getByText('A ready sandbox is required to create an agent session. Create a sandbox first.'),
   ).toBeInTheDocument();
 });
 
 test('renders Create Workspace button', () => {
   render(AcpNoSandboxEmptyScreen);
 
-  expect(screen.getByRole('button', { name: 'Create Workspace' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create Sandbox' })).toBeInTheDocument();
 });
 
 test('clicking Create Workspace navigates to workspace creation', async () => {
   render(AcpNoSandboxEmptyScreen);
 
-  const button = screen.getByRole('button', { name: 'Create Workspace' });
+  const button = screen.getByRole('button', { name: 'Create Sandbox' });
   await fireEvent.click(button);
 
   expect(handleNavigation).toHaveBeenCalledWith({ page: NavigationPage.AGENT_WORKSPACE_CREATE });

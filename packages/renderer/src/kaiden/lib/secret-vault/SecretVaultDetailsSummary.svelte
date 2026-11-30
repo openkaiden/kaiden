@@ -39,7 +39,7 @@ $effect(() => {
       try {
         const config = await window.getAgentWorkspaceConfiguration(ws.id);
         if (workspaceUsesSecret(config, name)) {
-          return { id: ws.id, name: ws.name, kind: 'Workspace' } satisfies UsedByEntry;
+          return { id: ws.id, name: ws.name, kind: 'Sandbox' } satisfies UsedByEntry;
         }
       } catch {
         // skip workspaces whose configuration cannot be read

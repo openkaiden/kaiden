@@ -78,13 +78,13 @@ beforeEach(() => {
 test('Expect General section is active by default with workspace info', () => {
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
-  expect(screen.getByText('Workspace Information')).toBeInTheDocument();
+  expect(screen.getByText('Sandbox Information')).toBeInTheDocument();
 });
 
 test('Expect workspace name is displayed in input', () => {
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
-  const nameInput = screen.getByRole('textbox', { name: 'Workspace Name' });
+  const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
   expect(nameInput).toHaveValue('api-refactor');
 });
 
@@ -188,7 +188,7 @@ test('Expect all settings nav sections are rendered', () => {
 test('Expect workspace name input is readonly', () => {
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
-  const nameInput = screen.getByRole('textbox', { name: 'Workspace Name' });
+  const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
   expect(nameInput).toHaveAttribute('readonly');
 });
 
@@ -202,7 +202,7 @@ test('Expect working directory input is readonly', () => {
 test('Expect empty inputs when workspace summary is undefined', () => {
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
 
-  const nameInput = screen.getByRole('textbox', { name: 'Workspace Name' });
+  const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
   expect(nameInput).toHaveValue('');
 
   const dirInput = screen.getByRole('textbox', { name: 'Working Directory' });
@@ -1083,7 +1083,7 @@ test('Expect error dialog shown when network save fails', async () => {
 
   expect(window.showMessageBox).toHaveBeenCalledWith(
     expect.objectContaining({
-      title: 'Agent Workspace',
+      title: 'Agent Sandbox',
       type: 'error',
       message: expect.stringContaining('server error'),
     }),
@@ -1099,18 +1099,18 @@ test('Expect Advanced section shows danger zone with delete button', async () =>
 
   expect(screen.getByText('Danger Zone')).toBeInTheDocument();
   expect(screen.getByText('Irreversible and destructive actions')).toBeInTheDocument();
-  expect(screen.getByText('Delete Workspace')).toBeInTheDocument();
-  expect(screen.getByText('Permanently delete this workspace and all its data')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Delete workspace' })).toBeInTheDocument();
+  expect(screen.getByText('Delete Sandbox')).toBeInTheDocument();
+  expect(screen.getByText('Permanently delete this sandbox and all its data')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Delete sandbox' })).toBeInTheDocument();
 });
 
 test('Expect clicking Delete calls withConfirmation', async () => {
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Delete workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
 
-  expect(withConfirmation).toHaveBeenCalledWith(expect.any(Function), 'remove workspace api-refactor');
+  expect(withConfirmation).toHaveBeenCalledWith(expect.any(Function), 'remove sandbox api-refactor');
 });
 
 test('Expect delete confirmation calls removeAgentWorkspace and navigates', async () => {
@@ -1120,7 +1120,7 @@ test('Expect delete confirmation calls removeAgentWorkspace and navigates', asyn
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Delete workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
 
   expect(window.removeAgentWorkspace).toHaveBeenCalledWith('ws-1', 'kaiden');
   await vi.waitFor(() => {
@@ -1132,9 +1132,9 @@ test('Expect delete confirmation uses workspace ID when name is unavailable', as
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Delete workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
 
-  expect(withConfirmation).toHaveBeenCalledWith(expect.any(Function), 'remove workspace ws-1');
+  expect(withConfirmation).toHaveBeenCalledWith(expect.any(Function), 'remove sandbox ws-1');
 });
 
 test('Expect delete does not proceed when confirmation dialog fails', async () => {
@@ -1143,7 +1143,7 @@ test('Expect delete does not proceed when confirmation dialog fails', async () =
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Delete workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
 
   expect(window.removeAgentWorkspace).not.toHaveBeenCalled();
   expect(router.goto).not.toHaveBeenCalled();

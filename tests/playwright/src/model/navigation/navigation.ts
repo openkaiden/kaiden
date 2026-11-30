@@ -39,7 +39,7 @@ export class NavigationBar {
     this.navigationLocator = this.page.getByRole('navigation', { name: 'AppNavigation' });
     this.knowledgesLink = this.navigationLocator.getByRole('link', { name: 'Knowledges', exact: true });
     this.extensionsLink = this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
-    this.workspacesLink = this.navigationLocator.getByRole('link', { name: 'Workspaces', exact: true });
+    this.workspacesLink = this.navigationLocator.getByRole('link', { name: 'Sandboxes', exact: true });
     this.settingsLink = this.navigationLocator.getByRole('link', { name: 'Settings', exact: true });
     // Knowledges link is conditionally hidden when no RAG/chunk providers exist,
     // so it is excluded from the always-visible links list.

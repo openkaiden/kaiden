@@ -56,7 +56,7 @@ function handleRemove(): void {
   {#snippet actionsSnippet()}
     {#if project}
       {@const current = project}
-      <ListItemButtonIcon title="Create workspace" icon={faRocket} onClick={(): void => handleCreateWorkspace(current)} />
+      <ListItemButtonIcon title="Create sandbox" icon={faRocket} onClick={(): void => handleCreateWorkspace(current)} />
     {/if}
     <ListItemButtonIcon
       title="Remove Project"

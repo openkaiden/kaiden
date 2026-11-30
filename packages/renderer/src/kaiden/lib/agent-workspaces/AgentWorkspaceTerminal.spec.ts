@@ -130,7 +130,7 @@ test('shows empty screen when workspace is not running', async () => {
   render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => {
-    expect(screen.getByText('Workspace is not running')).toBeInTheDocument();
+    expect(screen.getByText('Sandbox is not running')).toBeInTheDocument();
   });
 });
 

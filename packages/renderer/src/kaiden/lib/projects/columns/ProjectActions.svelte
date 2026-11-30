@@ -28,6 +28,6 @@ function handleRemove(): void {
 </script>
 
 <div class="flex items-center gap-1">
-  <ListItemButtonIcon title="Create workspace" icon={faRocket} onClick={handleCreateWorkspace} />
+  <ListItemButtonIcon title="Create sandbox" icon={faRocket} onClick={handleCreateWorkspace} />
   <ListItemButtonIcon title="Remove project" icon={faTrash} onClick={handleRemove} />
 </div>

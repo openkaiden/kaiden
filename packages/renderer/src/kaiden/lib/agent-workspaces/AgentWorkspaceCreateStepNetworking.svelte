@@ -82,7 +82,7 @@ let showCustomHosts = $derived(selectedNetwork === 'blocked' || selectedNetwork 
   </div>
   <div>
     <span class="text-lg font-semibold text-[var(--pd-modal-text)]">Network Policy</span>
-    <p class="text-sm text-[var(--pd-content-card-text)] opacity-70 mt-0.5">Outbound network for this workspace sandbox</p>
+    <p class="text-sm text-[var(--pd-content-card-text)] opacity-70 mt-0.5">Outbound network for this sandbox</p>
   </div>
 </div>
 
@@ -147,6 +147,6 @@ let showCustomHosts = $derived(selectedNetwork === 'blocked' || selectedNetwork 
   </div>
 {:else}
   <p class="mt-4 text-xs text-[var(--pd-content-card-text)] opacity-70 leading-relaxed max-w-2xl">
-    <strong class="text-[var(--pd-modal-text)]">Allowlists and more</strong> — Fine-grained host allowlists and static egress rules live in project or workspace settings when you need them.
+    <strong class="text-[var(--pd-modal-text)]">Allowlists and more</strong> — Fine-grained host allowlists and static egress rules live in project or sandbox settings when you need them.
   </p>
 {/if}

@@ -280,7 +280,7 @@ export interface AgentModelSetupConfig {
 }
 
 export const WIZARD_STEP = {
-  WORKSPACE: 'Workspace',
+  WORKSPACE: 'Sandbox',
   AGENT_MODEL: 'Agent & Model',
   TOOLS_SECRETS: 'Tools & Secrets',
   FILE_SYSTEM: 'File System',

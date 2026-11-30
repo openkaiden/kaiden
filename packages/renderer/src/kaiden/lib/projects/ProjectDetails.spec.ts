@@ -78,7 +78,7 @@ test('Expect remove button is rendered', () => {
 test('create workspace initializes the displayed project before navigating', async () => {
   render(ProjectDetails, { projectId: sampleProject.id });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Create sandbox' }));
 
   expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleProject);
   expect(initializeDraftFromProject).toHaveBeenCalledBefore(vi.mocked(handleNavigation));
@@ -91,7 +91,7 @@ test('create workspace action is hidden when the project is missing', () => {
   workspaceProjectInfos.set([]);
   render(ProjectDetails, { projectId: 'missing-project' });
 
-  expect(screen.queryByRole('button', { name: 'Create workspace' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Create sandbox' })).not.toBeInTheDocument();
 });
 
 test('Expect confirmation dialog shown when remove button clicked', async () => {

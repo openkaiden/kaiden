@@ -116,7 +116,7 @@ export class AcpSessionManager {
   ): Promise<{ agentInfo: AgentInfo; command: string[] }> {
     const agentId = options.agentId ?? sandbox.labels?.[AGENT_LABEL];
     if (!agentId) {
-      throw new Error('No agent specified. Select an agent or use a sandbox created by a workspace.');
+      throw new Error('No agent specified. Select an agent or use a sandbox that has an agent configured.');
     }
 
     const agentInfo = await this.agentRegistry.getAgent(agentId);

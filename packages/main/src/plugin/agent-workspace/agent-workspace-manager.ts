@@ -190,14 +190,14 @@ export class AgentWorkspaceManager implements Disposable {
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
     if (/[\\/]|\.\./.test(gateway) || /[\\/]|\.\./.test(sandboxName)) {
-      throw new Error(`Invalid workspace identifier: "${gateway}/${sandboxName}"`);
+      throw new Error(`Invalid sandbox identifier: "${gateway}/${sandboxName}"`);
     }
     return join(this.directories.getAgentWorkspacesConfigDirectory(), gateway, sandboxName);
   }
 
   async create(options: AgentWorkspaceCreateOptions): Promise<AgentWorkspaceId> {
     const suffix = options.name ? ` "${options.name}"` : '';
-    const task = this.taskManager.createTask({ title: `Creating workspace${suffix}` });
+    const task = this.taskManager.createTask({ title: `Creating sandbox${suffix}` });
     task.state = 'running';
     task.status = 'in-progress';
     try {
@@ -205,7 +205,7 @@ export class AgentWorkspaceManager implements Disposable {
         options.sourcePath = resolveHomePath(options.sourcePath);
       }
       if (!options.model) {
-        throw new Error('model is required to create a workspace');
+        throw new Error('model is required to create a sandbox');
       }
 
       await this.openshellGatewayStateManager.whenReady();
@@ -232,7 +232,7 @@ export class AgentWorkspaceManager implements Disposable {
 
       const sandboxName = options.name ?? (options.sourcePath ? basename(options.sourcePath) : undefined);
       if (!sandboxName) {
-        throw new Error('workspace name is required when no project folder is specified');
+        throw new Error('sandbox name is required when no project folder is specified');
       }
       const sandboxNameError = getSandboxNameValidationError(sandboxName);
       if (sandboxNameError) {
@@ -241,7 +241,7 @@ export class AgentWorkspaceManager implements Disposable {
 
       const agent = this.agentRegistry.getAgentRegistration(options.agent);
       if (!agent) {
-        throw new Error(`Unable to create workspace: agent ${options.agent} not registered`);
+        throw new Error(`Unable to create sandbox: agent ${options.agent} not registered`);
       }
 
       const secretResult = await this.ensureModelSecret(options, sandboxName, agent.command);
@@ -260,7 +260,7 @@ export class AgentWorkspaceManager implements Disposable {
     } catch (err: unknown) {
       const detail = err instanceof Error ? err.message : String(err);
       task.status = 'failure';
-      task.error = `Failed to create workspace: ${detail}`;
+      task.error = `Failed to create sandbox: ${detail}`;
       throw new Error(detail);
     } finally {
       this.apiSender.send('agent-workspace-update');
@@ -595,7 +595,7 @@ export class AgentWorkspaceManager implements Disposable {
   }
 
   private async deleteWorkspace(name: string, gateway: string, labels?: Record<string, string>): Promise<void> {
-    const task = this.taskManager.createTask({ title: `Deleting workspace "${name}"` });
+    const task = this.taskManager.createTask({ title: `Deleting sandbox "${name}"` });
     task.state = 'running';
     task.status = 'in-progress';
     let earlyRefresh: ReturnType<typeof setTimeout> | undefined;
@@ -620,7 +620,7 @@ export class AgentWorkspaceManager implements Disposable {
     } catch (err: unknown) {
       const detail = err instanceof Error ? err.message : String(err);
       task.status = 'failure';
-      task.error = `Failed to delete workspace: ${detail}`;
+      task.error = `Failed to delete sandbox: ${detail}`;
       throw new Error(detail);
     } finally {
       clearTimeout(earlyRefresh);
@@ -678,7 +678,7 @@ export class AgentWorkspaceManager implements Disposable {
     const workspaces = await this.listOpenshellSandboxes();
     const match = this.findSandboxWithGateway(workspaces, id);
     if (!match) {
-      throw new Error(`workspace "${id}" not found. Use "workspace list" to see available workspaces.`);
+      throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
     }
     const configPath = join(this.resolveConfigDir(match.sandbox, match.gatewayName), 'workspace.json');
     try {
@@ -696,7 +696,7 @@ export class AgentWorkspaceManager implements Disposable {
     const workspaces = await this.listOpenshellSandboxes();
     const match = this.findSandboxWithGateway(workspaces, id);
     if (!match) {
-      throw new Error(`workspace "${id}" not found. Use "workspace list" to see available workspaces.`);
+      throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
     }
     await updateWorkspaceConfig(this.resolveConfigDir(match.sandbox, match.gatewayName), config);
     this.apiSender.send('agent-workspace-update');
@@ -711,7 +711,7 @@ export class AgentWorkspaceManager implements Disposable {
         typeof item === 'object' && item !== null && (item as Record<string, unknown>)['id'] === id,
     );
     if (!entry) {
-      throw new Error(`workspace "${id}" not found in instances.json`);
+      throw new Error(`sandbox "${id}" not found in instances.json`);
     }
     if (update.name !== undefined) {
       entry['name'] = update.name;
@@ -1058,7 +1058,7 @@ export class AgentWorkspaceManager implements Disposable {
       .flatMap(gw => gw.sandboxes.map(sandbox => ({ sandbox, gatewayName: gw.gateway.name })))
       .find(({ sandbox, gatewayName }) => sandbox.name === sandboxName && (!gateway || gatewayName === gateway));
     if (!match) {
-      throw new Error(`workspace "${sandboxName}" not found. Use "workspace list" to see available workspaces.`);
+      throw new Error(`sandbox "${sandboxName}" not found. Use "sandbox list" to see available sandboxes.`);
     }
     const { sandbox, gatewayName } = match;
     const session = await this.ensureAgentSession(sandbox.id, sandbox.name, gatewayName, () =>
@@ -1152,11 +1152,11 @@ export class AgentWorkspaceManager implements Disposable {
   init(): void {
     const runtimeConfiguration: IConfigurationNode = {
       id: `preferences.${AgentWorkspaceSettings.SectionName}`,
-      title: 'Agent Workspace',
+      title: 'Agent Sandbox',
       type: 'object',
       properties: {
         [`${AgentWorkspaceSettings.SectionName}.${AgentWorkspaceSettings.DefaultBaseImage}`]: {
-          description: 'Default base image for agent workspaces when the agent does not specify one.',
+          description: 'Default base image for agent sandboxes when the agent does not specify one.',
           type: 'string',
         },
       },
@@ -1262,7 +1262,7 @@ export class AgentWorkspaceManager implements Disposable {
           }
         }
         if (!workspace || !gatewayName) {
-          throw new Error(`workspace "${id}" not found. Use "workspace list" to see available workspaces.`);
+          throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
         }
 
         if (kind === 'shell') {

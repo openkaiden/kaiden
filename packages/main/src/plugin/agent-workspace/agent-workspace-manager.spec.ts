@@ -515,7 +515,7 @@ describe('sandbox polling', () => {
 
 test('rejects with a descriptive error when model is missing at runtime', async () => {
   const options = { sourcePath: '/tmp/p', agent: 'claude' } as AgentWorkspaceCreateOptions;
-  await expect(manager.create(options)).rejects.toThrow(/model is required to create a workspace/);
+  await expect(manager.create(options)).rejects.toThrow(/model is required to create a sandbox/);
 });
 
 describe('create – OpenShell mode', () => {
@@ -1530,14 +1530,14 @@ describe('create – no-folder workspace', () => {
 
   test('rejects workspace name containing path-traversal characters', async () => {
     await expect(manager.create({ ...noFolderOptions, name: '../../etc' })).rejects.toThrow(
-      'Workspace name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
+      'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
     );
     expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
 
   test('throws when sourcePath is absent and name is not provided', async () => {
     await expect(manager.create({ ...noFolderOptions, name: undefined })).rejects.toThrow(
-      'workspace name is required when no project folder is specified',
+      'sandbox name is required when no project folder is specified',
     );
     expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
@@ -1868,7 +1868,7 @@ describe('remove', () => {
 
     await manager.remove('ws-1', 'kaiden');
 
-    expect(taskManager.createTask).toHaveBeenCalledWith({ title: 'Deleting workspace "test-workspace-1"' });
+    expect(taskManager.createTask).toHaveBeenCalledWith({ title: 'Deleting sandbox "test-workspace-1"' });
     expect(mockTask.status).toBe('success');
     expect(mockTask.state).toBe('completed');
   });
@@ -1879,7 +1879,7 @@ describe('remove', () => {
 
     await manager.remove('unknown-id', 'kaiden');
 
-    expect(taskManager.createTask).toHaveBeenCalledWith({ title: 'Deleting workspace "unknown-id"' });
+    expect(taskManager.createTask).toHaveBeenCalledWith({ title: 'Deleting sandbox "unknown-id"' });
   });
 
   test('sets task failure status when SDK deletion fails', async () => {
@@ -1899,7 +1899,7 @@ describe('remove', () => {
 
     await expect(manager.remove('ws-1', 'kaiden')).rejects.toThrow('failed to remove workspace: permission denied');
 
-    expect(mockTask.error).toBe('Failed to delete workspace: failed to remove workspace: permission denied');
+    expect(mockTask.error).toBe('Failed to delete sandbox: failed to remove workspace: permission denied');
   });
 
   test('emits agent-workspace-update event', async () => {
@@ -2058,7 +2058,7 @@ describe('getConfiguration', () => {
     mockSdkListSandboxes();
 
     await expect(manager.getConfiguration('unknown-id')).rejects.toThrow(
-      'workspace "unknown-id" not found. Use "workspace list" to see available workspaces.',
+      'sandbox "unknown-id" not found. Use "sandbox list" to see available sandboxes.',
     );
   });
 
@@ -2125,7 +2125,7 @@ describe('updateConfiguration', () => {
     mockSdkListSandboxes();
 
     await expect(manager.updateConfiguration('unknown-id', {})).rejects.toThrow(
-      'workspace "unknown-id" not found. Use "workspace list" to see available workspaces.',
+      'sandbox "unknown-id" not found. Use "sandbox list" to see available sandboxes.',
     );
   });
 
@@ -2343,7 +2343,7 @@ describe('dispose', () => {
     expect(terminalHandler).toBeDefined();
 
     await expect(terminalHandler({}, 'unknown-id', 1)).rejects.toThrow(
-      'workspace "unknown-id" not found. Use "workspace list" to see available workspaces.',
+      'sandbox "unknown-id" not found. Use "sandbox list" to see available sandboxes.',
     );
   });
 
@@ -2798,7 +2798,7 @@ describe('agent session lifecycle', () => {
 
     await expect(
       manager.attachAgentTerminal('unknown', undefined, { onData: vi.fn(), onEnd: vi.fn() }),
-    ).rejects.toThrow('workspace "unknown" not found');
+    ).rejects.toThrow('sandbox "unknown" not found');
   });
 
   test('forwards output that arrives between attach and the snapshot, after the snapshot', async () => {

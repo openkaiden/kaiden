@@ -155,7 +155,7 @@ function formatRelativeTime(ts: string | undefined): string {
         <p
           tabindex="0"
           role="region"
-          aria-label="Workspace description"
+          aria-label="Sandbox description"
           class="text-[13px] text-[var(--pd-content-text)] leading-relaxed m-0 whitespace-pre-line max-h-[calc(6*1.625em)] overflow-y-auto">
           {configuration.description}
         </p>
