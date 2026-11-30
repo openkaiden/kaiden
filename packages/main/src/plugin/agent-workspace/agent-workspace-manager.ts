@@ -71,6 +71,7 @@ import {
   decodeWorkspaceLabels,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
+  PROJECT_LABEL,
   SECRET_LABEL,
   WORKSPACE_LABEL,
 } from '/@api/openshell-gateway-info.js';
@@ -122,14 +123,17 @@ interface WorkspaceTerminalSession {
   ended: boolean;
 }
 
-export function encodeWorkspaceLabels(sourcePath: string): Record<string, string> {
-  const encoded = Buffer.from(sourcePath).toString('base64url');
+/**
+ * Base64url-encode `value` under `labelKey`, split into `labelKey.N` chunks when it exceeds the 63-character label value limit.
+ */
+export function encodeWorkspaceLabels(value: string, labelKey = WORKSPACE_LABEL): Record<string, string> {
+  const encoded = Buffer.from(value).toString('base64url');
   if (encoded.length <= LABEL_MAX_LENGTH) {
-    return { [WORKSPACE_LABEL]: encoded };
+    return { [labelKey]: encoded };
   }
   const labels: Record<string, string> = {};
   for (let i = 0, chunk = 0; i < encoded.length; i += LABEL_MAX_LENGTH, chunk++) {
-    labels[`${WORKSPACE_LABEL}.${chunk}`] = encoded.slice(i, i + LABEL_MAX_LENGTH);
+    labels[`${labelKey}.${chunk}`] = encoded.slice(i, i + LABEL_MAX_LENGTH);
   }
   return labels;
 }
@@ -333,6 +337,7 @@ export class AgentWorkspaceManager implements Disposable {
         [AGENT_LABEL]: options.agent,
         ...(secretResult?.secretName ? { [SECRET_LABEL]: secretResult.secretName } : {}),
         ...(secretResult?.clonedProfile ? { [PROFILE_LABEL]: secretResult.clonedProfile } : {}),
+        ...(options.project ? encodeWorkspaceLabels(options.project, PROJECT_LABEL) : {}),
       },
       tty: true,
       rawSpec:
@@ -745,6 +750,7 @@ export class AgentWorkspaceManager implements Disposable {
     for (const sandbox of sandboxes) {
       if (sandbox.labels) {
         sandbox.sourcePath = decodeWorkspaceLabels(sandbox.labels);
+        sandbox.project = decodeWorkspaceLabels(sandbox.labels, PROJECT_LABEL);
       }
     }
     return sandboxes;

@@ -107,24 +107,25 @@ export const SandboxInfoSchema = z.object({
 
 export type SandboxInfo = z.output<typeof SandboxInfoSchema> & {
   sourcePath?: string;
+  /** Id of the workspace project the sandbox was created from, decoded from `PROJECT_LABEL`. Undefined when the sandbox was not created from a project. */
+  project?: string;
 };
 
 export const WORKSPACE_LABEL = 'ai.openkaiden.kaiden.workspace';
 export const AGENT_LABEL = 'ai.openkaiden.kaiden.agent';
 export const SECRET_LABEL = 'ai.openkaiden.kaiden.secret';
 export const PROFILE_LABEL = 'ai.openkaiden.kaiden.profile';
+export const PROJECT_LABEL = 'ai.openkaiden.kaiden.project';
 
-export function decodeWorkspaceLabels(labels: Record<string, string>): string | undefined {
-  let encoded: string;
-  if (WORKSPACE_LABEL in labels) {
-    encoded = labels[WORKSPACE_LABEL]!;
-  } else {
+export function decodeWorkspaceLabels(labels: Record<string, string>, labelKey = WORKSPACE_LABEL): string | undefined {
+  let encoded = labels[labelKey];
+  if (encoded === undefined) {
     const chunks = Object.entries(labels)
       .flatMap(([key, value]) => {
-        if (!key.startsWith(`${WORKSPACE_LABEL}.`)) {
+        if (!key.startsWith(`${labelKey}.`)) {
           return [];
         }
-        const suffix = key.slice(WORKSPACE_LABEL.length + 1);
+        const suffix = key.slice(labelKey.length + 1);
         if (!/^\d+$/.test(suffix)) {
           return [];
         }

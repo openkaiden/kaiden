@@ -52,6 +52,7 @@ import {
   decodeWorkspaceLabels,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
+  PROJECT_LABEL,
   SECRET_LABEL,
   WORKSPACE_LABEL,
 } from '/@api/openshell-gateway-info.js';
@@ -563,6 +564,25 @@ describe('create – OpenShell mode', () => {
     );
     expect(vi.mocked(sdkSandbox.waitReady).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(openshellSdkFileTransfer.uploadToSandbox).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  test.each([
+    ['short id', 'my-project'],
+    ['id with spaces and unicode', 'My Café Project'],
+    ['id longer than the label value limit', 'A very long project name that exceeds the sixty-three character limit'],
+  ])('stores the project id as an encoded project label (%s)', async (_label, project) => {
+    await manager.create({ ...defaultOptions, project });
+
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: {
+          gateway: 'kaiden',
+          ...encodeWorkspaceLabels('/tmp/my-project'),
+          [AGENT_LABEL]: 'claude',
+          ...encodeWorkspaceLabels(project, PROJECT_LABEL),
+        },
+      }),
     );
   });
 
@@ -1688,6 +1708,33 @@ describe('list', () => {
     expect(openshellSdkClientManager.getClient).toHaveBeenCalledWith('kaiden');
     expect(result).toHaveLength(2);
     expect(result.flatMap(gw => gw.sandboxes).map(s => s.id)).toEqual(['ws-1', 'ws-2']);
+  });
+
+  test('decodes the project label into the project field', async () => {
+    mockSdkListSandboxes([
+      {
+        id: 'ws-1',
+        name: 'test-workspace-1',
+        phase: 'ready',
+        labels: encodeWorkspaceLabels('My Café Project', PROJECT_LABEL),
+        resourceVersion: '1',
+      },
+      {
+        id: 'ws-2',
+        name: 'test-workspace-2',
+        phase: 'ready',
+        labels: { [WORKSPACE_LABEL]: Buffer.from('/tmp/ws2').toString('base64url') },
+        resourceVersion: '2',
+      },
+    ]);
+
+    const result = await manager.listOpenshellSandboxes(TEST_GATEWAY.name);
+
+    assert(result[0]);
+    expect(result[0].sandboxes.map(s => [s.id, s.project, s.sourcePath])).toEqual([
+      ['ws-1', 'My Café Project', undefined],
+      ['ws-2', undefined, '/tmp/ws2'],
+    ]);
   });
 
   test('delegates to SDK client and returns items with specific gateway', async () => {
@@ -2966,6 +3013,19 @@ describe('encodeWorkspaceLabels', () => {
       expect(value.length).toBeLessThanOrEqual(63);
     }
   });
+
+  test('uses the given label key instead of the workspace label', () => {
+    const labels = encodeWorkspaceLabels('my-project', PROJECT_LABEL);
+    expect(labels).toEqual({ [PROJECT_LABEL]: Buffer.from('my-project').toString('base64url') });
+  });
+
+  test('splits into indexed labels under the given label key for long values', () => {
+    const labels = encodeWorkspaceLabels(
+      'A very long project name that exceeds the sixty-three character limit',
+      PROJECT_LABEL,
+    );
+    expect(Object.keys(labels)).toEqual([`${PROJECT_LABEL}.0`, `${PROJECT_LABEL}.1`]);
+  });
 });
 
 describe('decodeWorkspaceLabels', () => {
@@ -2994,6 +3054,15 @@ describe('decodeWorkspaceLabels', () => {
         'ai.openkaiden.kaiden.workspace.2': 'def',
       }),
     ).toBeUndefined();
+  });
+
+  test('round-trips a long value under the given label key', () => {
+    const value = 'A very long project name that exceeds the sixty-three character limit';
+    expect(decodeWorkspaceLabels(encodeWorkspaceLabels(value, PROJECT_LABEL), PROJECT_LABEL)).toBe(value);
+  });
+
+  test('ignores workspace labels when decoding another label key', () => {
+    expect(decodeWorkspaceLabels(encodeWorkspaceLabels('/tmp/my-project'), PROJECT_LABEL)).toBeUndefined();
   });
 });
 
