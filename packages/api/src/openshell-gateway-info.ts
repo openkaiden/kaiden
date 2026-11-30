@@ -111,6 +111,8 @@ export type SandboxInfo = z.output<typeof SandboxInfoSchema> & {
   project?: string;
 };
 
+export type SandboxPhase = SandboxInfo['phase'];
+
 export const WORKSPACE_LABEL = 'ai.openkaiden.kaiden.workspace';
 export const AGENT_LABEL = 'ai.openkaiden.kaiden.agent';
 export const SECRET_LABEL = 'ai.openkaiden.kaiden.secret';
