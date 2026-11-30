@@ -568,24 +568,22 @@ describe('create – OpenShell mode', () => {
   });
 
   test.each([
-    ['short id', 'my-project', [PROJECT_LABEL]],
-    ['id with spaces and unicode', 'My Café Project', [PROJECT_LABEL]],
-    [
-      'id longer than the label value limit',
-      'A very long project name that exceeds the sixty-three character limit',
-      [`${PROJECT_LABEL}.0`, `${PROJECT_LABEL}.1`],
-    ],
-  ])('stores the project id as a decodable project label (%s)', async (_label, project, projectLabelKeys) => {
+    ['short id', 'my-project'],
+    ['id with spaces and unicode', 'My Café Project'],
+    ['id longer than the label value limit', 'A very long project name that exceeds the sixty-three character limit'],
+  ])('stores the project id as an encoded project label (%s)', async (_label, project) => {
     await manager.create({ ...defaultOptions, project });
 
-    const callArg = vi.mocked(sdkSandbox.create).mock.calls[0]?.[0];
-    assert(callArg?.labels);
-    expect(Object.keys(callArg.labels).filter(key => key.startsWith(PROJECT_LABEL))).toEqual(projectLabelKeys);
-    for (const value of Object.values(callArg.labels)) {
-      assert(typeof value === 'string');
-      expect(value.length).toBeLessThanOrEqual(63);
-    }
-    expect(decodeWorkspaceLabels(callArg.labels, PROJECT_LABEL)).toBe(project);
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: {
+          gateway: 'kaiden',
+          ...encodeWorkspaceLabels('/tmp/my-project'),
+          [AGENT_LABEL]: 'claude',
+          ...encodeWorkspaceLabels(project, PROJECT_LABEL),
+        },
+      }),
+    );
   });
 
   test('rejects an unreachable gateway before creating a sandbox', async () => {
