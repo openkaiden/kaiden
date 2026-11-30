@@ -185,6 +185,26 @@ test('removes the host block of a deleted sandbox', async () => {
   expect(sshConfig.removeHost).toHaveBeenCalledWith('my-sandbox', 'remote-gateway');
 });
 
+test('finds the alias under which a sandbox is already registered', async () => {
+  vi.mocked(sshConfig.findHostAlias).mockResolvedValue(HOST_ALIAS);
+
+  await expect(manager.findAlias('my-sandbox', 'remote-gateway')).resolves.toBe(HOST_ALIAS);
+  expect(sshConfig.findHostAlias).toHaveBeenCalledWith('my-sandbox', 'remote-gateway');
+});
+
+test('reports no alias when the sandbox is not registered', async () => {
+  vi.mocked(sshConfig.findHostAlias).mockResolvedValue(undefined);
+
+  await expect(manager.findAlias('my-sandbox', 'remote-gateway')).resolves.toBeUndefined();
+});
+
+test('rejects invalid names before looking up a host alias', async () => {
+  await expect(manager.findAlias('my-sandbox', 'bad gateway')).rejects.toThrow('invalid gateway name "bad gateway"');
+  await expect(manager.findAlias('bad name', 'remote-gateway')).rejects.toThrow('invalid sandbox name "bad name"');
+
+  expect(sshConfig.findHostAlias).not.toHaveBeenCalled();
+});
+
 test('rejects sandbox names that could corrupt the SSH config', async () => {
   await expect(manager.install('bad name', 'remote-gateway')).rejects.toThrow('invalid sandbox name "bad name"');
 

@@ -379,6 +379,10 @@ describe('init', () => {
     expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:installSandboxSshConfig', expect.any(Function));
   });
 
+  test('registers IPC handler for findSandboxSshHost', () => {
+    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:findSandboxSshHost', expect.any(Function));
+  });
+
   test('returns the default local gateway driver from the gateway service', async () => {
     vi.mocked(openshellGateway.getDefaultLocalGatewayDriver).mockReturnValue('vm');
     const handler = vi
@@ -2103,6 +2107,23 @@ describe('installSandboxSshConfig', () => {
 
     expect(mockTask.status).toBe('failure');
     expect(mockTask.state).toBe('completed');
+  });
+});
+
+describe('findSandboxSshHost', () => {
+  test('returns the alias the sandbox is registered under', async () => {
+    vi.mocked(openshellSshHostManager.findAlias).mockResolvedValue('openshell-my-workspace.default');
+
+    await expect(manager.findSandboxSshHost('my-workspace', 'remote-gateway')).resolves.toBe(
+      'openshell-my-workspace.default',
+    );
+    expect(openshellSshHostManager.findAlias).toHaveBeenCalledWith('my-workspace', 'remote-gateway');
+  });
+
+  test('returns no alias when the sandbox is not registered', async () => {
+    vi.mocked(openshellSshHostManager.findAlias).mockResolvedValue(undefined);
+
+    await expect(manager.findSandboxSshHost('my-workspace', 'remote-gateway')).resolves.toBeUndefined();
   });
 });
 

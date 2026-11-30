@@ -6,9 +6,11 @@ import { onDestroy } from 'svelte';
 
 interface Props {
   text: string;
+  /** Render a smaller button, for dense rows aligned with body text. */
+  compact?: boolean;
 }
 
-let { text }: Props = $props();
+let { text, compact = false }: Props = $props();
 
 let copied = $state(false);
 let copiedResetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -38,7 +40,7 @@ onDestroy(() => {
 
 <Tooltip top tip={copied ? 'Copied!' : 'Copy'}>
   <button
-    class="inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--pd-content-text)] opacity-50 hover:opacity-100 hover:bg-[var(--pd-content-card-hover-bg)] transition-all"
+    class="inline-flex items-center justify-center {compact ? 'w-5 h-5' : 'w-7 h-7'} rounded-md text-[var(--pd-content-text)] opacity-50 hover:opacity-100 hover:bg-[var(--pd-content-card-hover-bg)] transition-all"
     aria-label="Copy to clipboard"
     onclick={copyToClipboard}
   >

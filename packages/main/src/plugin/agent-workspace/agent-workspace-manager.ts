@@ -903,6 +903,13 @@ export class AgentWorkspaceManager implements Disposable {
     }
   }
 
+  /**
+   * Alias under which the workspace is registered as an SSH host, if it is.
+   */
+  async findSandboxSshHost(name: string, gateway: string): Promise<string | undefined> {
+    return this.openshellSshHostManager.findAlias(name, gateway);
+  }
+
   async shellInAgentWorkspace(
     name: string,
     gateway: string,
@@ -1310,6 +1317,13 @@ export class AgentWorkspaceManager implements Disposable {
       'agent-workspace:installSandboxSshConfig',
       async (_listener: unknown, name: string, gateway: string): Promise<string> => {
         return this.installSandboxSshConfig(name, gateway);
+      },
+    );
+
+    this.ipcHandle(
+      'agent-workspace:findSandboxSshHost',
+      async (_listener: unknown, name: string, gateway: string): Promise<string | undefined> => {
+        return this.findSandboxSshHost(name, gateway);
       },
     );
 
