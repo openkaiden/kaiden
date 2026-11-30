@@ -166,7 +166,7 @@ $effect(() => {
   <!-- Model catalog -->
   {#if selectedAgent}
     <div>
-      <h3 class="text-base font-semibold text-[var(--pd-modal-text)] mb-1">Model for workspace</h3>
+      <h3 class="text-base font-semibold text-[var(--pd-modal-text)] mb-1">Model for sandbox</h3>
       <p class="text-xs text-[var(--pd-content-card-text)] opacity-70 mb-3">
         Choose the default model <strong class="text-[var(--pd-modal-text)]">{selectedAgentLabel}</strong> will use
         here. Disabled rows cannot be selected; the table is filtered to models that fit the agent you picked above.

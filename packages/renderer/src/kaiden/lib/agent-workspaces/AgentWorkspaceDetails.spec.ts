@@ -116,7 +116,7 @@ test('Expect page shell renders when configuration fetch fails', async () => {
   render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Remove Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
     expect(screen.getByText('Overview')).toBeInTheDocument();
   });
 });
@@ -125,7 +125,7 @@ test('Expect remove button is rendered', async () => {
   render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Remove Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
   });
 });
 
@@ -133,10 +133,10 @@ test('Expect confirmation dialog shown when remove button clicked', async () => 
   render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Remove Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
   });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Workspace' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Sandbox' });
   await fireEvent.click(removeButton);
 
   expect(window.showMessageBox).toHaveBeenCalledOnce();
@@ -148,10 +148,10 @@ test('Expect workspace removed and navigated to list when user confirms', async 
   render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Remove Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
   });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Workspace' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Sandbox' });
   await fireEvent.click(removeButton);
 
   await waitFor(() => {
@@ -167,10 +167,10 @@ test('Expect workspace not removed when user cancels', async () => {
   render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Remove Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
   });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Workspace' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Sandbox' });
   await fireEvent.click(removeButton);
 
   expect(window.removeAgentWorkspace).not.toHaveBeenCalled();
@@ -218,10 +218,10 @@ test('Expect navigation even when removal fails', async () => {
   render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Remove Workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
   });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Workspace' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Sandbox' });
   await fireEvent.click(removeButton);
 
   await waitFor(() => {

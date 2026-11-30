@@ -320,4 +320,4 @@ onDestroy(() => {
   hidden={isRunning}
   icon={NoLogIcon}
   title="No Terminal"
-  message="Workspace is not running" />
+  message="Sandbox is not running" />

@@ -58,7 +58,7 @@ function mapNetworkSelection(value: string, hosts: string[]): NetworkConfigurati
 }
 
 const wizardSteps = [
-  { id: 'workspace', title: 'Workspace' },
+  { id: 'workspace', title: 'Sandbox' },
   { id: 'agent-model', title: 'Agent & Model' },
   { id: 'tools-secrets', title: 'Tools & Secrets' },
   { id: 'filesystem', title: 'File System' },
@@ -263,7 +263,7 @@ let validationErrors = $derived.by(() => {
       sandbox => sandbox.gatewayName === wizard.draft.selectedGateway && sandbox.name.toLowerCase() === name,
     )
   ) {
-    errors.name = 'A workspace with this name already exists. Please choose a different name.';
+    errors.name = 'A sandbox with this name already exists. Please choose a different name.';
   }
   return errors;
 });
@@ -445,9 +445,9 @@ function startAsIs(): void {
       console.error('Failed to create agent workspace (as-is)', err);
       window
         .showMessageBox({
-          title: 'Agent Workspace',
+          title: 'Agent Sandbox',
           type: 'error',
-          message: `Error while creating workspace: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Error while creating sandbox: ${err instanceof Error ? err.message : String(err)}`,
           buttons: ['OK'],
         })
         .catch(console.error);
@@ -517,9 +517,9 @@ function startWorkspace(): void {
       console.error('Failed to create agent workspace', err);
       window
         .showMessageBox({
-          title: 'Agent Workspace',
+          title: 'Agent Sandbox',
           type: 'error',
-          message: `Error while creating workspace: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Error while creating sandbox: ${err instanceof Error ? err.message : String(err)}`,
           buttons: ['OK'],
         })
         .catch(console.error);
@@ -528,7 +528,7 @@ function startWorkspace(): void {
 }
 </script>
 
-<FormPage title="Create Agent Workspace">
+<FormPage title="Create Agent Sandbox">
   {#snippet content()}
     <div class="px-5 pb-5 min-w-full">
       <div class="bg-[var(--pd-content-card-bg)] py-6">
@@ -539,7 +539,7 @@ function startWorkspace(): void {
             <span class="text-xs font-semibold uppercase tracking-widest text-[var(--pd-label-primary-text)] bg-[var(--pd-label-primary-bg)] px-2 py-0.5 rounded mb-2 inline-block">
               Coding Agent
             </span>
-            <h1 class="text-2xl font-bold text-[var(--pd-modal-text)] mb-1">Create Coding Agent Workspace</h1>
+            <h1 class="text-2xl font-bold text-[var(--pd-modal-text)] mb-1">Create Coding Agent Sandbox</h1>
             <p class="text-sm text-[var(--pd-content-card-text)] opacity-70 max-w-2xl leading-relaxed">
               Choose a code location or start empty, then configure agent, tools, and sandbox settings.
             </p>
@@ -608,7 +608,7 @@ function startWorkspace(): void {
           <div class="flex items-center justify-between pt-4 border-t border-[var(--pd-content-card-border)]">
             <div class="flex items-center gap-3 text-sm text-[var(--pd-content-card-text)] opacity-70">
               <Icon icon={faLock} size="sm" class="text-green-400" />
-              <span>Step {currentStepIndex + 1} of {wizardSteps.length} · Workspace will run in a secured sandbox environment</span>
+              <span>Step {currentStepIndex + 1} of {wizardSteps.length} · Sandbox will run in a secured environment</span>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-3">
               {#if currentStepIndex > 0}
@@ -617,12 +617,12 @@ function startWorkspace(): void {
               <Button onclick={cancel}>Cancel</Button>
               {#if currentStepId === 'workspace'}
                 <Button type="secondary" disabled={!isCurrentStepComplete || !hasModel} onclick={startWorkspace}>
-                  Use all defaults and create workspace
+                  Use all defaults and create sandbox
                 </Button>
               {/if}
               {#if isLastStep}
                 <Button disabled={!hasModel} onclick={startWorkspace}>
-                  Start Workspace
+                  Start Sandbox
                 </Button>
               {:else}
                 <Button disabled={!isCurrentStepComplete} onclick={goNext}>Continue</Button>

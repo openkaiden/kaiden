@@ -49,7 +49,7 @@ beforeEach(() => {
 
 test('create workspace initializes the row project before navigating', async () => {
   render(ProjectActions, { object: sampleProject });
-  await fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Create sandbox' }));
   expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleProject);
   expect(initializeDraftFromProject).toHaveBeenCalledBefore(vi.mocked(handleNavigation));
   expect(handleNavigation).toHaveBeenCalledExactlyOnceWith({

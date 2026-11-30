@@ -144,7 +144,7 @@ async function handleDeleteSession(e: MouseEvent, id: string): Promise<void> {
               <span
                 class="truncate text-[var(--pd-content-text)]"
                 title={unavailable
-                  ? `${sessionDisplayName(s)} (workspace unavailable)`
+                  ? `${sessionDisplayName(s)} (sandbox unavailable)`
                   : sessionDisplayName(s)}>{sessionDisplayName(s)}</span>
             </button>
             <button

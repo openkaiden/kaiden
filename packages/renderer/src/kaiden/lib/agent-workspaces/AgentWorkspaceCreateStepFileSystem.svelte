@@ -112,7 +112,7 @@ function selectOption(value: string): void {
 
 {#if selectedFileAccess === 'custom'}
   <div class="mt-4 p-4 rounded-xl border border-[var(--pd-content-card-border)] bg-[var(--pd-content-card-bg)]">
-    <p class="text-xs text-[var(--pd-content-card-text)] opacity-70 mb-3">Mount host directories into the workspace. Only the sandbox working directory and /tmp are writable by default; leave the target empty to place the folder at {emptyTargetMountPath}.</p>
+    <p class="text-xs text-[var(--pd-content-card-text)] opacity-70 mb-3">Mount host directories into the sandbox. Only the sandbox working directory and /tmp are writable by default; leave the target empty to place the folder at {emptyTargetMountPath}.</p>
     {#each customMounts as mount, index (index)}
       <div class="flex flex-col gap-2 mb-3 p-3 rounded-lg bg-[var(--pd-content-card-inset-bg)] border border-[var(--pd-content-card-border)]">
         <div class="flex gap-3 items-center">
@@ -132,7 +132,7 @@ function selectOption(value: string): void {
         </div>
         <div class="flex gap-3 items-end">
           <div class="flex-1 min-w-0">
-            <span class="text-[11px] text-[var(--pd-table-body-text)] mb-1 block">Target path in workspace</span>
+            <span class="text-[11px] text-[var(--pd-table-body-text)] mb-1 block">Target path in sandbox</span>
             <Input
               value={mount.target}
               placeholder="Leave empty to place the folder at {emptyTargetMountPath}"

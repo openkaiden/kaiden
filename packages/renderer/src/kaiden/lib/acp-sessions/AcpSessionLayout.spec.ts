@@ -83,7 +83,7 @@ test('sidebar tooltip includes workspace unavailable when sandboxId is missing',
   const sessionButton = screen.getByRole('button', { name: /orphan/ });
   const nameSpan = sessionButton.querySelector('span.truncate');
   assert(nameSpan);
-  expect(nameSpan).toHaveAttribute('title', expect.stringContaining('workspace unavailable'));
+  expect(nameSpan).toHaveAttribute('title', expect.stringContaining('sandbox unavailable'));
 });
 
 test('sidebar uses idle dot class for non-terminal session without workspace', () => {

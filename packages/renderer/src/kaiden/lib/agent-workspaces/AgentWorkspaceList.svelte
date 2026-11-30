@@ -101,14 +101,14 @@ const filteredSandboxes: SandboxSelectable[] = $derived(
 
 const sandboxRow = new TableRow<SandboxSelectable>({
   selectable: (sandbox): boolean => sandbox.phase !== 'Deleting',
-  disabledText: 'Workspace is being deleted',
+  disabledText: 'Sandbox is being deleted',
 });
 
 function key(sandbox: SandboxInfoWithGateway): string {
   return `${sandbox.gatewayName}:${sandbox.id}`;
 }
 
-const sandboxNameColumn = new TableColumn<SandboxSelectable>('Workspace', {
+const sandboxNameColumn = new TableColumn<SandboxSelectable>('Sandbox', {
   width: '3fr',
   renderer: SandboxName,
   comparator: (a, b): number => a.name.localeCompare(b.name),
@@ -154,9 +154,9 @@ const sandboxColumns = [
 ];
 </script>
 
-<NavPage bind:searchTerm={searchTerm} searchEnabled={false} title="Agentic Workspaces">
+<NavPage bind:searchTerm={searchTerm} searchEnabled={false} title="Agentic Sandboxes">
   {#snippet additionalActions()}
-    <Button icon={faPlus} onclick={navigateToCreate}>Create Workspace</Button>
+    <Button icon={faPlus} onclick={navigateToCreate}>Create Sandbox</Button>
   {/snippet}
 
   {#snippet content()}
@@ -166,7 +166,7 @@ const sandboxColumns = [
         <AgentWorkspaceStatCards sandboxes={$allOpenshellSandboxes} />
         <div class="flex flex-row items-center gap-3 min-h-9">
           <div class="w-72">
-            <SearchInput bind:searchTerm={searchTerm} title="Agentic Workspaces" />
+            <SearchInput bind:searchTerm={searchTerm} title="Agentic Sandboxes" />
           </div>
           <GatewayFilterDropdown bind:value={gatewayFilter} />
           {#if selectedItemsNumber > 0}
@@ -174,7 +174,7 @@ const sandboxColumns = [
             onclick={(): void =>
                 withBulkConfirmation(
                   deleteSelectedSandboxes,
-                  `delete ${selectedItemsNumber} workspace${selectedItemsNumber > 1 ? 's' : ''}`,
+                  `delete ${selectedItemsNumber} sandbox${selectedItemsNumber > 1 ? 'es' : ''}`,
                 )}
             title="Delete {selectedItemsNumber} selected items"
             inProgress={bulkDeleteInProgress}
@@ -191,8 +191,8 @@ const sandboxColumns = [
           {:else if gatewayFilter}
             <EmptyScreen
               icon={NoLogIcon}
-              title="No workspaces on gateway '{gatewayFilter}'"
-              message="This gateway has no workspaces yet. Create one or select a different gateway.">
+              title="No sandboxes on gateway '{gatewayFilter}'"
+              message="This gateway has no sandboxes yet. Create one or select a different gateway.">
               <Button type="link" onclick={clearGatewayFilter}>Show all gateways</Button>
             </EmptyScreen>
           {:else}
@@ -201,7 +201,7 @@ const sandboxColumns = [
         {:else}
           <div class="flex flex-col w-full mt-8">
             <div class="mx-5 pt-2 pb-2 text-sm font-semibold uppercase tracking-wider text-[var(--pd-table-header-text)]">
-              OpenShell Workspaces
+              OpenShell Sandboxes
             </div>
             <div class="flex min-w-full">
               <Table
@@ -210,7 +210,7 @@ const sandboxColumns = [
                 data={filteredSandboxes}
                 columns={sandboxColumns}
                 row={sandboxRow}
-                defaultSortColumn="Workspace"
+                defaultSortColumn="Sandbox"
                 key={key}
               />
             </div>

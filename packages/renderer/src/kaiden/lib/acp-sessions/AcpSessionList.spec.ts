@@ -141,7 +141,7 @@ test('sessions without a sandbox are greyed out as workspace unavailable', () =>
   render(AcpSessionList);
 
   expect(screen.getByText(/\(unavailable\)/)).toBeInTheDocument();
-  const unavailableElements = screen.getAllByTitle('Workspace unavailable');
+  const unavailableElements = screen.getAllByTitle('Sandbox unavailable');
   expect(unavailableElements).toHaveLength(2);
   for (const el of unavailableElements) {
     expect(el).toHaveClass('opacity-50');

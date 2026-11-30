@@ -37,13 +37,13 @@ export class AgentWorkspacesPage extends BaseTablePage {
   constructor(page: Page) {
     super(page, 'openshell-workspaces');
     this.header = this.page.getByRole('region', { name: 'header' });
-    this.heading = this.header.getByRole('heading', { name: 'Agentic Workspaces' });
+    this.heading = this.header.getByRole('heading', { name: 'Agentic Sandboxes' });
     this.additionalActionsButtonGroup = this.header.getByRole('group', { name: 'additionalActions' });
-    this.createButton = this.additionalActionsButtonGroup.getByRole('button', { name: 'Create Workspace' });
-    this.noWorkspacesMessage = this.content.getByRole('heading', { name: 'No agent workspaces' });
+    this.createButton = this.additionalActionsButtonGroup.getByRole('button', { name: 'Create Sandbox' });
+    this.noWorkspacesMessage = this.content.getByRole('heading', { name: 'No agent sandboxes' });
     this.filteredEmptyMessage = this.content.getByRole('heading', { name: /No sessions matching/ });
     this.clearFilterButton = this.content.getByRole('button', { name: 'Clear filter' });
-    this.searchInput = this.page.getByLabel('search Agentic Workspaces');
+    this.searchInput = this.page.getByLabel('search Agentic Sandboxes');
   }
 
   async waitForLoad(): Promise<void> {
@@ -52,7 +52,7 @@ export class AgentWorkspacesPage extends BaseTablePage {
 
   async expectWorkspaceCreated(workspaceName: string): Promise<void> {
     await this.waitForLoad();
-    const creationError = this.page.getByText(/Error while creating workspace/i);
+    const creationError = this.page.getByText(/Error while creating sandbox/i);
     if (await creationError.isVisible()) {
       const detail = (await creationError.textContent()) ?? 'unknown error';
       const okButton = this.page.getByRole('button', { name: 'OK' });
@@ -138,7 +138,7 @@ export class AgentWorkspacesPage extends BaseTablePage {
 
   async removeWorkspace(name: string, timeout: number = TIMEOUTS.WORKSPACE_READY): Promise<void> {
     const row = await this.getRowLocatorByName(name);
-    const removeButton = row.getByRole('button', { name: 'Remove workspace' });
+    const removeButton = row.getByRole('button', { name: 'Remove sandbox' });
     await expect(removeButton).toBeVisible();
     await removeButton.click();
     const confirmButton = this.page.getByRole('button', { name: 'Yes' });

@@ -146,7 +146,7 @@ function navigateToKnowledges(): void {
 
       <ChecklistPanel
         title="Secret Vault"
-        subtitle="Select secrets from your vault to make available in the workspace"
+        subtitle="Select secrets from your vault to make available in the sandbox"
         icon={faKey}
         items={secretItems}
         bind:selected={selectedSecretIds}

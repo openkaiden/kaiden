@@ -48,7 +48,7 @@ beforeEach(() => {
 test('Expect empty screen when no workspaces', () => {
   render(AgentWorkspaceList);
 
-  expect(screen.getByText('No agent workspaces')).toBeInTheDocument();
+  expect(screen.getByText('No agent sandboxes')).toBeInTheDocument();
 });
 
 test('Expect stat cards show zero counts when empty', () => {
@@ -108,7 +108,7 @@ test('Expect stat cards show correct counts with workspaces', () => {
 test('Expect page title to be Agentic Workspaces', () => {
   render(AgentWorkspaceList);
 
-  expect(screen.getByText('Agentic Workspaces')).toBeInTheDocument();
+  expect(screen.getByText('Agentic Sandboxes')).toBeInTheDocument();
 });
 
 test('Expect NotificationsBox to be hidden when there are no notifications', () => {

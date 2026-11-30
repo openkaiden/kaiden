@@ -329,9 +329,9 @@ async function saveChanges(): Promise<void> {
     }
   } catch (err: unknown) {
     await window.showMessageBox({
-      title: 'Agent Workspace',
+      title: 'Agent Sandbox',
       type: 'error',
-      message: `Failed to save workspace settings: ${err instanceof Error ? err.message : String(err)}`,
+      message: `Failed to save sandbox settings: ${err instanceof Error ? err.message : String(err)}`,
       buttons: ['OK'],
     });
     discardChanges();
@@ -424,7 +424,7 @@ async function handleBrowseCustomPath(index: number): Promise<void> {
     if (selected) updateCustomMount(index, 'host', selected);
   } catch (err: unknown) {
     await window.showMessageBox({
-      title: 'Agent Workspace',
+      title: 'Agent Sandbox',
       type: 'error',
       message: `Failed to browse for directory: ${err instanceof Error ? err.message : String(err)}`,
       buttons: ['OK'],
@@ -458,7 +458,7 @@ function handleDeleteWorkspace(): void {
       }
       router.goto('/agent-workspaces');
     },
-    `remove workspace ${workspaceSummary?.name ?? workspaceId}`,
+    `remove sandbox ${workspaceSummary?.name ?? workspaceId}`,
   );
 }
 </script>
@@ -499,21 +499,21 @@ function handleDeleteWorkspace(): void {
 
         {#if activeSection === 'general'}
           <p class="text-sm text-[var(--pd-content-text)] mb-7">
-            Configure the basic settings for your workspace.
+            Configure the basic settings for your sandbox.
           </p>
 
           <div class="flex flex-col gap-5">
             <div class="bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-card-border)] rounded-lg p-6">
               <div class="mb-5">
-                <h3 class="text-[15px] font-semibold text-[var(--pd-content-card-header-text)] mb-1">Workspace Information</h3>
-                <p class="text-[13px] text-[var(--pd-content-text)] opacity-60 m-0">Basic details about this workspace</p>
+                <h3 class="text-[15px] font-semibold text-[var(--pd-content-card-header-text)] mb-1">Sandbox Information</h3>
+                <p class="text-[13px] text-[var(--pd-content-text)] opacity-60 m-0">Basic details about this sandbox</p>
               </div>
               <div class="flex flex-col gap-5">
                 <div class="flex flex-col gap-2">
-                  <label for="input-workspace-name" class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">Workspace Name</label>
+                  <label for="input-workspace-name" class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">Sandbox Name</label>
                   <Input
                     id="input-workspace-name"
-                    aria-label="Workspace Name"
+                    aria-label="Sandbox Name"
                     value={workspaceName}
                     readonly />
                 </div>
@@ -544,7 +544,7 @@ function handleDeleteWorkspace(): void {
             onUpdateCustomMount={updateCustomMount} />
         {:else if activeSection === 'skills'}
           <p class="text-sm text-[var(--pd-content-text)] mb-7">
-            Configure agent skills settings for this workspace.
+            Configure agent skills settings for this sandbox.
           </p>
           <ChecklistPanel
             title="Skills"
@@ -560,7 +560,7 @@ function handleDeleteWorkspace(): void {
           </ChecklistPanel>
         {:else if activeSection === 'knowledge'}
           <p class="text-sm text-[var(--pd-content-text)] mb-7">
-            Select which knowledge bases are available in this workspace.
+            Select which knowledge bases are available in this sandbox.
           </p>
 
           <ChecklistPanel
@@ -577,7 +577,7 @@ function handleDeleteWorkspace(): void {
           </ChecklistPanel>
         {:else if activeSection === 'mcp'}
           <p class="text-sm text-[var(--pd-content-text)] mb-7">
-            Select which MCP servers are available in this workspace.
+            Select which MCP servers are available in this sandbox.
           </p>
 
           <ChecklistPanel
@@ -603,7 +603,7 @@ function handleDeleteWorkspace(): void {
 
         {:else if activeSection === 'advanced'}
           <p class="text-sm text-[var(--pd-content-text)] mb-7">
-            Advanced configuration options for this workspace.
+            Advanced configuration options for this sandbox.
           </p>
 
           <div class="bg-[var(--pd-content-card-bg)] border border-[color-mix(in_srgb,var(--pd-danger-action-text,#f87171)_30%,transparent)] rounded-lg p-6">
@@ -613,16 +613,16 @@ function handleDeleteWorkspace(): void {
             </div>
             <div class="flex items-center justify-between py-4">
               <div class="flex-1">
-                <div class="text-sm font-medium text-[var(--pd-content-card-header-text)]">Delete Workspace</div>
-                <div class="text-xs text-[var(--pd-content-text)] opacity-60">Permanently delete this workspace and all its data</div>
+                <div class="text-sm font-medium text-[var(--pd-content-card-header-text)]">Delete Sandbox</div>
+                <div class="text-xs text-[var(--pd-content-text)] opacity-60">Permanently delete this sandbox and all its data</div>
               </div>
-              <Button type="danger" aria-label="Delete workspace" onclick={handleDeleteWorkspace}>Delete</Button>
+              <Button type="danger" aria-label="Delete sandbox" onclick={handleDeleteWorkspace}>Delete</Button>
             </div>
           </div>
 
         {:else}
           <p class="text-sm text-[var(--pd-content-text)] mb-7">
-            Configure {activeLabel.toLowerCase()} settings for this workspace.
+            Configure {activeLabel.toLowerCase()} settings for this sandbox.
           </p>
           <div class="bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-card-border)] rounded-lg p-6">
             <p class="text-sm text-[var(--pd-content-text)] opacity-60">

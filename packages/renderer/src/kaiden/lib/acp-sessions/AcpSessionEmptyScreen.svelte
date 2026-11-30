@@ -12,7 +12,7 @@ let { oncreate }: Props = $props();
 <EmptyScreen
   icon={faRobot}
   title="No agent sessions"
-  message="Start a new session to interact with a coding agent in one of your workspaces."
+  message="Start a new session to interact with a coding agent in one of your sandboxes."
   commandline="New Session"
   onclick={oncreate}
 />

@@ -68,7 +68,7 @@ function getAgentSubtitle(agent: AgentInfo): string {
       <p class="text-xs font-semibold text-(--pd-content-card-text) opacity-80 uppercase tracking-wide mb-2">About</p>
       <p class="text-[11px] text-(--pd-content-card-text) opacity-60 leading-relaxed">
         Pick an agent to configure its defaults for <strong class="text-(--pd-modal-text)">kdn</strong>.
-        Session creation still chooses which agent a workspace uses.
+        Session creation still chooses which agent a sandbox uses.
       </p>
     </div>
   </nav>

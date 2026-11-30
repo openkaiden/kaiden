@@ -36,7 +36,7 @@ export class AgentWorkspaceTerminalPage extends BasePage {
     super(page);
     this.tabContentRegion = this.page.getByRole('region', { name: 'Tab Content' });
     this.terminalContainer = this.tabContentRegion.locator('.xterm-rows');
-    this.emptyTerminalMessage = this.tabContentRegion.getByText('Workspace is not running');
+    this.emptyTerminalMessage = this.tabContentRegion.getByText('Sandbox is not running');
   }
 
   async waitForLoad(): Promise<void> {

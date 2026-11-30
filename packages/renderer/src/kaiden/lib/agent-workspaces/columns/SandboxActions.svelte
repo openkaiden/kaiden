@@ -26,11 +26,11 @@ function handleRemove(): void {
     } catch (error: unknown) {
       setSandboxActionError(object.id, String(error));
     }
-  }, `remove workspace ${object.name}`);
+  }, `remove sandbox ${object.name}`);
 }
 </script>
 
 {#if object.actionError}
   <ErrorMessage error={object.actionError} icon wrapMessage />
 {/if}
-<ListItemButtonIcon title="Remove workspace" icon={faTrash} onClick={handleRemove} enabled={!isDeleting} />
+<ListItemButtonIcon title="Remove sandbox" icon={faTrash} onClick={handleRemove} enabled={!isDeleting} />

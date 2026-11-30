@@ -59,7 +59,7 @@ beforeEach(() => {
 test('deletes the sandbox from its gateway', async () => {
   render(SandboxActions, { object: sandbox });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Remove workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Remove sandbox' }));
 
   expect(window.deleteOpenshellSandbox).toHaveBeenCalledWith('shared-name', 'remote-gateway');
 });
@@ -76,7 +76,7 @@ test('sets actionError via store when delete fails', async () => {
   vi.mocked(window.deleteOpenshellSandbox).mockRejectedValue(new Error('sandbox is busy'));
   render(SandboxActions, { object: sandbox });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Remove workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Remove sandbox' }));
 
   await waitFor(() =>
     expect(get(allOpenshellSandboxes).find(s => s.id === sandbox.id)?.actionError).toBe('Error: sandbox is busy'),
@@ -87,7 +87,7 @@ test('clears previous actionError before deleting again', async () => {
   setSandboxActionError(sandbox.id, 'Error: sandbox is busy');
   render(SandboxActions, { object: sandbox });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Remove workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Remove sandbox' }));
 
   await waitFor(() => expect(window.deleteOpenshellSandbox).toHaveBeenCalledWith('shared-name', 'remote-gateway'));
   expect(get(allOpenshellSandboxes).find(s => s.id === sandbox.id)?.actionError).toBeUndefined();

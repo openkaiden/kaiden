@@ -172,7 +172,7 @@ function cancel(): void {
                   </label>
                   <Input id="router-name" bind:value={routerWizard.draft.name} placeholder="e.g. coding-router" aria-label="Router name" />
                   <p class="text-xs text-(--pd-content-card-text) opacity-50 mt-1.5">
-                    Used as the identifier when selecting this router in workspace creation.
+                    Used as the identifier when selecting this router in sandbox creation.
                   </p>
                 </div>
                 <div>

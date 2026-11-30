@@ -75,19 +75,19 @@ export function sanitizeDns1123Label(name: string): string {
 
 export function getSandboxNameValidationError(name: string): string | undefined {
   if (name.length === 0) {
-    return 'Workspace name must not be empty';
+    return 'Sandbox name must not be empty';
   }
   if (name.length > SANDBOX_NAME_MAX_LENGTH) {
-    return `Workspace name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`;
+    return `Sandbox name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`;
   }
   if (!/^[a-z0-9-]+$/.test(name)) {
-    return 'Workspace name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)';
+    return 'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)';
   }
   if (name.startsWith('-') || name.endsWith('-')) {
-    return 'Workspace name must not start or end with a hyphen';
+    return 'Sandbox name must not start or end with a hyphen';
   }
   if (name.includes('--')) {
-    return 'Workspace name must not contain consecutive hyphens (--)';
+    return 'Sandbox name must not contain consecutive hyphens (--)';
   }
   return undefined;
 }

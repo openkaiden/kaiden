@@ -770,7 +770,7 @@ describe('draft mode sandbox/agent selection', () => {
 
     render(AcpSessionDetail, { sessionId: 'new' });
 
-    expect(screen.getByText('No ready sandboxes available. Create a workspace first.')).toBeInTheDocument();
+    expect(screen.getByText('No ready sandboxes available. Create a sandbox first.')).toBeInTheDocument();
   });
 
   test('falls back when draftSandboxName is not ready', () => {
@@ -841,7 +841,7 @@ describe('workspace unavailable indicators', () => {
     render(AcpSessionDetail, { sessionId: 'session-1' });
 
     expect(
-      screen.getByText(`Sandbox "${session.sandboxName}" workspace is unavailable. This session is read-only.`),
+      screen.getByText(`Sandbox "${session.sandboxName}" is unavailable. This session is read-only.`),
     ).toBeInTheDocument();
   });
 

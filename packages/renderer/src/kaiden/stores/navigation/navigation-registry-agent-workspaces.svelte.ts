@@ -22,10 +22,10 @@ import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-re
 
 export function createNavigationAgentWorkspacesEntry(): NavigationRegistryEntry {
   const registry: NavigationRegistryEntry = {
-    name: 'Workspaces',
+    name: 'Sandboxes',
     icon: { faIcon: { definition: faLayerGroup, size: 'lg' } },
     link: '/agent-workspaces',
-    tooltip: 'Agentic Workspaces',
+    tooltip: 'Agentic Sandboxes',
     type: 'entry',
     get counter() {
       return 0;

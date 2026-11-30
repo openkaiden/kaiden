@@ -198,14 +198,14 @@ beforeEach(() => {
 test('Expect page title displayed', () => {
   render(AgentWorkspaceCreate);
 
-  expect(screen.getByText('Create Coding Agent Workspace')).toBeInTheDocument();
+  expect(screen.getByText('Create Coding Agent Sandbox')).toBeInTheDocument();
 });
 
 test('Expect wizard stepper rendered with all five step labels', () => {
   render(AgentWorkspaceCreate);
 
   expect(screen.getByRole('navigation', { name: 'Wizard progress' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Workspace step' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Sandbox step' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Agent & Model step' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tools & Secrets step' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'File System step' })).toBeInTheDocument();
@@ -215,7 +215,7 @@ test('Expect wizard stepper rendered with all five step labels', () => {
 test('Expect workspace step content shown on initial render', () => {
   render(AgentWorkspaceCreate);
 
-  expect(screen.getByRole('heading', { name: 'Workspace' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Sandbox' })).toBeInTheDocument();
   expect(screen.getByText(/Point to a local project folder/)).toBeInTheDocument();
 });
 
@@ -322,7 +322,7 @@ test('Expect selected gateway included when creating a workspace', async () => {
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ gateway: 'remote' }));
 });
@@ -609,7 +609,7 @@ test('Expect whitespace-only sourcePath sent as undefined to createAgentWorkspac
     target: { value: 'my-sandbox' },
   });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -651,13 +651,13 @@ test('Expect use-all-defaults button on step 1', async () => {
     target: { value: '/home/user/my-repo' },
   });
 
-  expect(screen.getByRole('button', { name: 'Use all defaults and create workspace' })).not.toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Use all defaults and create sandbox' })).not.toBeDisabled();
 });
 
 test('Expect use-all-defaults button disabled on step 1 when source is empty', () => {
   render(AgentWorkspaceCreate);
 
-  expect(screen.getByRole('button', { name: 'Use all defaults and create workspace' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Use all defaults and create sandbox' })).toBeDisabled();
 });
 
 test('Expect Cancel button always visible', () => {
@@ -675,7 +675,7 @@ test('Expect Back button not visible on first step', () => {
 test('Expect sandbox security message displayed with step counter', () => {
   render(AgentWorkspaceCreate);
 
-  expect(screen.getByText(/Step 1 of 5 · Workspace will run in a secured sandbox environment/)).toBeInTheDocument();
+  expect(screen.getByText(/Step 1 of 5 · Sandbox will run in a secured environment/)).toBeInTheDocument();
 });
 
 test('Expect navigating to agent & model step shows coding agent options', async () => {
@@ -704,7 +704,7 @@ test('Expect Start Workspace button visible on last step', async () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   }
 
-  expect(screen.getByRole('button', { name: 'Start Workspace' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start Sandbox' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
 });
 
@@ -725,7 +725,7 @@ test('Expect custom mounts section shown when Custom Paths selected on filesyste
   expect(screen.getByPlaceholderText('Leave empty to place the folder at /sandbox/<folder name>')).toBeInTheDocument();
   expect(
     screen.getByText(
-      'Mount host directories into the workspace. Only the sandbox working directory and /tmp are writable by default; ' +
+      'Mount host directories into the sandbox. Only the sandbox working directory and /tmp are writable by default; ' +
         'leave the target empty to place the folder at /sandbox/<folder name>.',
     ),
   ).toBeInTheDocument();
@@ -763,7 +763,7 @@ test('Expect secrets section visible after expanding customize', async () => {
   await expandCustomize();
 
   expect(screen.getByText('Secret Vault')).toBeInTheDocument();
-  expect(screen.getByText('Select secrets from your vault to make available in the workspace')).toBeInTheDocument();
+  expect(screen.getByText('Select secrets from your vault to make available in the sandbox')).toBeInTheDocument();
 });
 
 test('Expect secrets empty state shown when vault is empty', async () => {
@@ -991,7 +991,7 @@ test('Expect createAgentWorkspace excludes disabled skill paths', async () => {
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1034,7 +1034,7 @@ test('Expect createAgentWorkspace called with skill paths', async () => {
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1049,7 +1049,7 @@ test('Expect createAgentWorkspace called without skills when none available', as
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1082,7 +1082,7 @@ test('Expect createAgentWorkspace called with secret ids when vault has entries'
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1097,7 +1097,7 @@ test('Expect createAgentWorkspace called without secrets when vault is empty', a
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1177,7 +1177,7 @@ test('Expect networking step shows Network Policy heading', async () => {
   await navigateToNetworkingStep();
 
   expect(screen.getByText('Network Policy')).toBeInTheDocument();
-  expect(screen.getByText('Outbound network for this workspace sandbox')).toBeInTheDocument();
+  expect(screen.getByText('Outbound network for this sandbox')).toBeInTheDocument();
 });
 
 test('Expect three network options rendered with Agent mode disabled and Unrestricted absent', async () => {
@@ -1232,7 +1232,7 @@ test('Expect default agent from onboarding.defaultWorkspaceSettings when valid',
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.getConfigurationValue).toHaveBeenCalledWith('onboarding.defaultWorkspaceSettings');
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
@@ -1250,7 +1250,7 @@ test('Expect default agent falls back to opencode when setting is empty', async 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1271,7 +1271,7 @@ test('Expect default agent falls back to opencode when setting is unknown value'
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1285,7 +1285,7 @@ test('Expect createAgentWorkspace called with deny network when blocked selected
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Deny All' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1299,7 +1299,7 @@ test('Expect createAgentWorkspace called without network when agent_mode selecte
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Agent mode' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1324,7 +1324,7 @@ test('Expect default model from onboarding.defaultWorkspaceSettings when valid',
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.getConfigurationValue).toHaveBeenCalledWith('onboarding.defaultWorkspaceSettings');
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
@@ -1343,7 +1343,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings has no mo
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1361,7 +1361,7 @@ test('Expect use-all-defaults button disabled when no model available', async ()
     target: { value: '/home/user/my-repo' },
   });
 
-  expect(screen.getByRole('button', { name: 'Use all defaults and create workspace' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Use all defaults and create sandbox' })).toBeDisabled();
 });
 
 test('Expect Continue button disabled on agent & model step when no model available', async () => {
@@ -1392,7 +1392,7 @@ test('Expect Start Workspace button disabled when no model available', async () 
   wizard.draft.selectedModel = undefined;
 
   await vi.waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Start Workspace' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start Sandbox' })).toBeDisabled();
   });
 });
 
@@ -1405,7 +1405,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings is undefi
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1444,7 +1444,7 @@ test('Expect createAgentWorkspace called with registry hosts plus custom host fo
   await fireEvent.input(screen.getByLabelText('Custom host 3'), {
     target: { value: 'api.example.com' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1482,7 +1482,7 @@ test('Expect createAgentWorkspace splits MCP servers into remote and command ent
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1503,7 +1503,7 @@ test('Expect createAgentWorkspace called with custom hosts only for Deny All wit
   await fireEvent.input(screen.getByLabelText('Custom host 1'), {
     target: { value: 'internal.corp.io' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1542,7 +1542,7 @@ test('Expect createAgentWorkspace called without removed registry host for Devel
   await navigateToNetworkingStep();
 
   await fireEvent.click(screen.getByRole('button', { name: 'Remove host 1' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1592,7 +1592,7 @@ test('Expect createAgentWorkspace called with workspaceConfiguration from settin
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1630,7 +1630,7 @@ test('Expect workspaceConfiguration undefined when no settings for selected agen
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1658,7 +1658,7 @@ test('Expect workspaceConfiguration looked up by agent id directly', async () =>
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1694,7 +1694,7 @@ test('Expect tilde mount paths normalized to $HOME in workspaceConfiguration', a
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1727,7 +1727,7 @@ test('Expect createAgentWorkspace called without mounts when workspace (default)
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1750,7 +1750,7 @@ test('Expect createAgentWorkspace called with custom mounts when Custom Paths se
   });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1771,7 +1771,7 @@ test('Expect createAgentWorkspace called with ro:true when read-only toggled for
   await fireEvent.click(screen.getByRole('button', { name: 'Toggle read-only for mount 1' }));
 
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1791,7 +1791,7 @@ test('Expect custom mount defaults target to the host folder name when target is
   });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1811,7 +1811,7 @@ test('Expect custom mount strips trailing separators when deriving target from h
   });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1831,7 +1831,7 @@ test('Expect custom mount derives correct basename from Windows backslash host p
   });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1864,9 +1864,9 @@ test('Expect config-exists notification shown when existing config detected', as
   });
 
   await vi.waitFor(() => {
-    expect(screen.getByText(/existing workspace configuration was found/)).toBeInTheDocument();
+    expect(screen.getByText(/existing sandbox configuration was found/)).toBeInTheDocument();
   });
-  expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
 });
 
 test('Expect config-exists notification not shown when no existing config', async () => {
@@ -1881,7 +1881,7 @@ test('Expect config-exists notification not shown when no existing config', asyn
   await vi.waitFor(() => {
     expect(window.checkAgentWorkspaceConfigExists).toHaveBeenCalled();
   });
-  expect(screen.queryByText(/existing workspace configuration was found/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/existing sandbox configuration was found/)).not.toBeInTheDocument();
 });
 
 test('Expect Start workspace as-is calls createAgentWorkspace with model', async () => {
@@ -1894,10 +1894,10 @@ test('Expect Start workspace as-is calls createAgentWorkspace with model', async
   });
 
   await vi.waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
   });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Start workspace as-is' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1925,10 +1925,10 @@ test('Expect Start workspace as-is button disabled when no model available', asy
   });
 
   await vi.waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
   });
 
-  expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeDisabled();
 });
 
 test('Expect startWorkspace passes replaceConfig when configAction is replace and config exists', async () => {
@@ -1945,7 +1945,7 @@ test('Expect startWorkspace passes replaceConfig when configAction is replace an
   });
 
   await fireEvent.click(screen.getByLabelText('Replace existing'));
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1967,7 +1967,7 @@ test('Expect startWorkspace does not pass replaceConfig when configAction is mer
     expect(screen.getByLabelText('Merge with existing')).toBeInTheDocument();
   });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1987,11 +1987,11 @@ test('Expect draft preserved when startAsIs fails', async () => {
   });
 
   await vi.waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
   });
 
   wizard.draft.currentStepIndex = 0;
-  await fireEvent.click(screen.getByRole('button', { name: 'Start workspace as-is' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
   expect(wizard.draft.sourcePath).toBe('/home/user/existing-project');
 });
@@ -2005,12 +2005,12 @@ test('Expect draft preserved when startWorkspace fails', async () => {
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
   });
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   await vi.waitFor(() => {
     expect(window.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Agent Workspace',
+        title: 'Agent Sandbox',
         type: 'error',
         message: expect.stringContaining('creation failed'),
       }),
@@ -2035,12 +2035,12 @@ test('Expect error dialog shown when createAgentWorkspace fails from Start Works
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   }
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Start Workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
   await vi.waitFor(() => {
     expect(window.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Agent Workspace',
+        title: 'Agent Sandbox',
         type: 'error',
         message: expect.stringContaining('sandbox init failed'),
       }),
@@ -2059,10 +2059,10 @@ test('Expect navigation still called when startAsIs fails', async () => {
   });
 
   await vi.waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
   });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Start workspace as-is' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
   await vi.waitFor(() => {
     expect(handleNavigation).toHaveBeenCalledWith({ page: 'agent-workspaces' });
@@ -2079,7 +2079,7 @@ test('Expect navigation still called when startWorkspace fails', async () => {
     target: { value: '/home/user/my-repo' },
   });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   await vi.waitFor(() => {
     expect(handleNavigation).toHaveBeenCalledWith({ page: 'agent-workspaces' });
@@ -2171,7 +2171,7 @@ describe('when projects exist', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
     expect(window.createAgentWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -2191,7 +2191,7 @@ describe('when projects exist', () => {
     await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
       target: { value: '/home/user/other-repo' },
     });
-    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create workspace' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
     expect(window.createAgentWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({

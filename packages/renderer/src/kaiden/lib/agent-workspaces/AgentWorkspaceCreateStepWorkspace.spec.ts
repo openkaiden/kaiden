@@ -41,7 +41,7 @@ beforeEach(() => {
 test('Expect step heading is displayed', () => {
   render(AgentWorkspaceCreateStepWorkspace, defaultProps);
 
-  expect(screen.getByText('Workspace')).toBeInTheDocument();
+  expect(screen.getByText('Sandbox')).toBeInTheDocument();
 });
 
 test('Expect step description is displayed', () => {
@@ -214,14 +214,14 @@ test('shows config-exists notification when configExists is true', () => {
     onStartAsIs: vi.fn(),
   });
 
-  expect(screen.getByText(/existing workspace configuration was found/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Start workspace as-is' })).toBeInTheDocument();
+  expect(screen.getByText(/existing sandbox configuration was found/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
 });
 
 test('hides config-exists notification when configExists is false', () => {
   render(AgentWorkspaceCreateStepWorkspace, defaultProps);
 
-  expect(screen.queryByText(/existing workspace configuration was found/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/existing sandbox configuration was found/)).not.toBeInTheDocument();
 });
 
 test('calls onStartAsIs when Start workspace as-is button is clicked', async () => {
@@ -232,7 +232,7 @@ test('calls onStartAsIs when Start workspace as-is button is clicked', async () 
     onStartAsIs,
   });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Start workspace as-is' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
   expect(onStartAsIs).toHaveBeenCalledOnce();
 });

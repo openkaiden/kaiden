@@ -805,7 +805,7 @@ function handleKeyDown(e: KeyboardEvent): void {
 
     {#if isDraft && readySandboxes.length === 0}
       <div class="rounded-lg border border-[var(--pd-state-warning)] bg-[var(--pd-state-warning)]/10 px-4 py-3 text-sm text-[var(--pd-state-warning)]">
-        No ready sandboxes available. Create a workspace first.
+        No ready sandboxes available. Create a sandbox first.
       </div>
     {/if}
 
@@ -824,7 +824,7 @@ function handleKeyDown(e: KeyboardEvent): void {
 
     {#if session && workspaceUnavailable}
       <div class="rounded-lg border border-[var(--pd-state-warning)] bg-[var(--pd-state-warning)]/10 px-4 py-3 text-sm text-[var(--pd-state-warning)]">
-        Sandbox "{session.sandboxName}" workspace is unavailable. This session is read-only.
+        Sandbox "{session.sandboxName}" is unavailable. This session is read-only.
       </div>
     {/if}
   </div>
@@ -846,7 +846,7 @@ function handleKeyDown(e: KeyboardEvent): void {
       {#if isDraft && readySandboxes.length > 0}
         <div class="flex items-center gap-3 pb-3">
           <div class="inline-flex items-center gap-2 rounded-md border border-[var(--pd-content-divider)] bg-[var(--pd-content-card-bg)] px-3 py-1.5">
-            <span class="text-xs text-[var(--pd-content-text)] opacity-50">Workspace</span>
+            <span class="text-xs text-[var(--pd-content-text)] opacity-50">Sandbox</span>
             <select
               bind:value={selectedSandboxName}
               aria-label="Sandbox"
@@ -854,7 +854,7 @@ function handleKeyDown(e: KeyboardEvent): void {
               class="bg-transparent text-sm text-[var(--pd-content-text)] border-none outline-none cursor-pointer disabled:opacity-40"
             >
               {#if !selectedSandboxName}
-                <option value="" disabled selected>Select workspace…</option>
+                <option value="" disabled selected>Select sandbox…</option>
               {/if}
               {#each readySandboxes as s (s.name)}
                 <option value={s.name}>{s.name}</option>

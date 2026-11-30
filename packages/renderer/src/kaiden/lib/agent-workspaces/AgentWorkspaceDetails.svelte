@@ -67,9 +67,9 @@ $effect(() => {
 async function handleTerminal(): Promise<void> {
   if (!isRunning && !inProgress) {
     await window.showMessageBox({
-      title: 'Agent Workspace',
+      title: 'Agent Sandbox',
       type: 'error',
-      message: `Error can't open terminal on workspace "${workspaceSummary?.name}"`,
+      message: `Error can't open terminal on sandbox "${workspaceSummary?.name}"`,
       buttons: ['OK'],
     });
   }
@@ -86,7 +86,7 @@ function handleRemove(): void {
       }
       router.goto('/agent-workspaces');
     },
-    `remove workspace ${workspaceSummary?.name ?? workspaceId}`,
+    `remove sandbox ${workspaceSummary?.name ?? workspaceId}`,
   );
 }
 </script>
@@ -104,7 +104,7 @@ function handleRemove(): void {
       onClick={handleTerminal}
       icon={faTerminal} />
     <ListItemButtonIcon
-      title="Remove Workspace"
+      title="Remove Sandbox"
       onClick={handleRemove}
       icon={faTrash} />
   {/snippet}

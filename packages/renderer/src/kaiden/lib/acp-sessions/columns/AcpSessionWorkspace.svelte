@@ -14,6 +14,6 @@ const unavailable = $derived(isWorkspaceUnavailable(object));
 
 <span
   class="text-[var(--pd-table-body-text)] text-sm {unavailable ? 'opacity-50' : ''}"
-  title={unavailable ? 'Workspace unavailable' : object.sandboxName}
+  title={unavailable ? 'Sandbox unavailable' : object.sandboxName}
   >{object.sandboxName}{#if unavailable} (unavailable){/if}</span
 >

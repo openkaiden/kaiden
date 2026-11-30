@@ -120,7 +120,7 @@ function getAgentSubtitle(agent: AgentInfo): string {
     <div class="rounded-xl border border-(--pd-content-card-border) bg-(--pd-content-card-inset-bg) p-6">
       <h2 class="text-sm font-semibold text-(--pd-content-card-text) mb-1">Default model</h2>
       <p class="text-xs text-(--pd-content-card-text) opacity-60 mb-4">
-        Select the default model for this agent. You can override per workspace later.
+        Select the default model for this agent. You can override per sandbox later.
       </p>
 
       <CompatibleConnectionGate

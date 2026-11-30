@@ -235,14 +235,14 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
           </Route>
         </Route>
 
-        <Route path="/agent-workspaces/*" breadcrumb="Agentic Workspaces" navigationHint="root" firstmatch>
-          <Route path="/" breadcrumb="Agentic Workspaces" navigationHint="root">
+        <Route path="/agent-workspaces/*" breadcrumb="Agentic Sandboxes" navigationHint="root" firstmatch>
+          <Route path="/" breadcrumb="Agentic Sandboxes" navigationHint="root">
             <AgentWorkspaceList />
           </Route>
           <Route path="/create" breadcrumb="Create">
             <AgentWorkspaceCreate />
           </Route>
-          <Route path="/:id/*" breadcrumb="Workspace Details" let:meta navigationHint="details">
+          <Route path="/:id/*" breadcrumb="Sandbox Details" let:meta navigationHint="details">
             <AgentWorkspaceDetails workspaceId={decodeURIComponent(meta.params.id)} />
           </Route>
         </Route>

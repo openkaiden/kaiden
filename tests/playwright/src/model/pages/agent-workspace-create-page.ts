@@ -74,7 +74,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
 
   constructor(page: Page) {
     super(page);
-    this.heading = this.page.getByRole('heading', { name: 'Create Coding Agent Workspace' });
+    this.heading = this.page.getByRole('heading', { name: 'Create Coding Agent Sandbox' });
     this.sessionNameInput = this.page.getByPlaceholder('e.g., front-refactor');
     this.workingDirInput = this.page.getByPlaceholder('/path/to/project');
     this.browseButton = this.page.getByLabel('Browse for folder');
@@ -91,9 +91,9 @@ export class AgentWorkspaceCreatePage extends BasePage {
     this.cancelButton = this.page.getByRole('button', { name: 'Cancel' });
     this.continueButton = this.page.getByRole('button', { name: 'Continue' });
     this.backButton = this.page.getByRole('button', { name: 'Back', exact: true });
-    this.submitButton = this.page.getByRole('button', { name: 'Start Workspace' });
+    this.submitButton = this.page.getByRole('button', { name: 'Start Sandbox' });
     this.useDefaultsButton = this.page.getByRole('button', {
-      name: 'Use all defaults and create workspace',
+      name: 'Use all defaults and create sandbox',
       exact: true,
     });
     this.noModelsGate = this.page.getByTestId('no-models-create-connection');

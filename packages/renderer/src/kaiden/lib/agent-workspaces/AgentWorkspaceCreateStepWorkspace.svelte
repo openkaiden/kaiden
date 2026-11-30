@@ -77,9 +77,9 @@ let sessionNameError = $derived(
 let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
 </script>
 
-<h2 class="text-lg font-semibold text-[var(--pd-modal-text)] mb-1">Workspace</h2>
+<h2 class="text-lg font-semibold text-[var(--pd-modal-text)] mb-1">Sandbox</h2>
 <p class="text-sm text-[var(--pd-content-card-text)] opacity-60 mb-5">
-  Point to a local project folder, or leave it empty for a sandbox-only workspace.
+  Point to a local project folder, or leave it empty for a standalone sandbox.
 </p>
 
 <div class="space-y-4">
@@ -94,7 +94,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
         {/each}
       </Dropdown>
       <p class="text-xs text-[var(--pd-content-card-text)] opacity-50 mt-1.5">
-        The workspace will be created on this OpenShell gateway.
+        The sandbox will be created on this OpenShell gateway.
       </p>
     </div>
   {/if}
@@ -113,7 +113,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
       <Button onclick={onBrowseSource} aria-label="Browse for folder" icon={faFolderOpen} />
     </div>
     <p class="text-xs text-[var(--pd-content-card-text)] opacity-50 mt-1.5">
-      Select a local directory, or leave empty for a sandbox-only workspace.
+      Select a local directory, or leave empty for a standalone sandbox.
     </p>
   </div>
 
@@ -122,17 +122,17 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
       <div class="flex items-start gap-2">
         <Icon icon={faInfoCircle} size="sm" class="text-blue-400 mt-0.5 shrink-0" />
         <p class="text-sm text-[var(--pd-modal-text)]">
-          An existing workspace configuration was found in this folder.
+          An existing sandbox configuration was found in this folder.
         </p>
       </div>
 
       <div class="flex flex-col gap-3 pl-6">
-        <Button type="secondary" disabled={startAsIsDisabled} onclick={onStartAsIs} aria-label="Start workspace as-is">
-          Start workspace as-is
+        <Button type="secondary" disabled={startAsIsDisabled} onclick={onStartAsIs} aria-label="Start sandbox as-is">
+          Start sandbox as-is
         </Button>
 
         <p class="text-xs text-[var(--pd-content-card-text)] opacity-60">
-          Or continue below to configure a new workspace:
+          Or continue below to configure a new sandbox:
         </p>
 
         <div class="flex items-center gap-4">
@@ -163,7 +163,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
 
   <div>
     <label for="workspace-name" class="block text-sm font-semibold text-[var(--pd-modal-text)] mb-2">
-      Workspace name
+      Sandbox name
     </label>
     <Input
       id="workspace-name"
@@ -192,7 +192,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
     {#if descriptionOpen}
       <div class="px-4 pb-4">
         <label for="workspace-description" class="block text-xs text-[var(--pd-content-card-text)] opacity-60 mb-1.5">
-          What should this workspace focus on?
+          What should this sandbox focus on?
         </label>
         <WorkspaceDescriptionField
           bind:value={description}
