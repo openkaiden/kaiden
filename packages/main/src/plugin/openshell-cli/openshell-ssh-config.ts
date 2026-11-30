@@ -17,9 +17,9 @@
  ***********************************************************************/
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 
 import { inject, injectable } from 'inversify';
 
@@ -80,6 +80,7 @@ export class OpenshellSshConfig {
   private static readonly GATEWAY_ARGUMENT = '--gateway-name';
   private static readonly SANDBOX_ARGUMENT = '--name';
   private static readonly INCLUDE_KEYWORD = 'Include ';
+  private static readonly INCLUDE_GLOB_PATTERN = /[*?[\]]/;
   private static readonly OWNER_ONLY_DIRECTORY_MODE = 0o700;
   private static readonly OWNER_ONLY_FILE_MODE = 0o600;
 
@@ -137,6 +138,117 @@ export class OpenshellSshConfig {
       await this.#write(managedConfig, document);
       return spans.length;
     });
+  }
+
+  /**
+   * Alias under which `sandboxName` on `gatewayName` is reachable, looked up in
+   * the user SSH config and, recursively, in the files it includes. Returns
+   * `undefined` when no `Host` block tunnels to that sandbox.
+   *
+   * This also finds blocks written directly to the user config by
+   * `openshell sandbox ssh-config --install`, before Kaiden owned the managed
+   * config.
+   */
+  async findHostAlias(sandboxName: string, gatewayName: string): Promise<string | undefined> {
+    return this.#serialize(() =>
+      this.#findHostAlias(this.userSshConfigPath(), sandboxName, gatewayName, new Set<string>()),
+    );
+  }
+
+  async #findHostAlias(
+    configPath: string,
+    sandboxName: string,
+    gatewayName: string,
+    visited: Set<string>,
+  ): Promise<string | undefined> {
+    if (visited.has(configPath)) {
+      return undefined;
+    }
+    visited.add(configPath);
+    const document = await this.#readForLookup(configPath);
+    if (!document) {
+      return undefined;
+    }
+    const alias = this.#findAlias(document.lines, sandboxName, gatewayName);
+    if (alias) {
+      return alias;
+    }
+    for (const include of await this.#includePaths(document.lines, configPath)) {
+      const included = await this.#findHostAlias(include, sandboxName, gatewayName, visited);
+      if (included) {
+        return included;
+      }
+    }
+    return undefined;
+  }
+
+  #findAlias(lines: string[], sandboxName: string, gatewayName: string): string | undefined {
+    const range = this.#hostBlockRanges(lines).find(block => this.#isIdentity(lines, block, sandboxName, gatewayName));
+    return range ? this.#concreteAlias(lines[range.start] ?? '') : undefined;
+  }
+
+  /**
+   * First alias of a `Host` line that can be used verbatim, skipping patterns
+   * and negations: a block declaring `Host openshell-* !other` is reachable as
+   * none of its patterns alone.
+   */
+  #concreteAlias(hostLine: string): string | undefined {
+    return hostLine
+      .trimStart()
+      .slice('Host '.length)
+      .split(/\s+/)
+      .find(alias => alias !== '' && !alias.startsWith('!') && !alias.includes('*') && !alias.includes('?'));
+  }
+
+  /**
+   * Paths listed by the `Include` lines of a config, with the globs OpenSSH
+   * accepts expanded. Relative paths are resolved from the directory of the
+   * config declaring them, which is `~/.ssh` for the user config.
+   */
+  async #includePaths(lines: string[], configPath: string): Promise<string[]> {
+    const paths: string[] = [];
+    for (const line of lines) {
+      if (!line.trimStart().startsWith(OpenshellSshConfig.INCLUDE_KEYWORD)) {
+        continue;
+      }
+      for (const token of this.#includeTokens(line)) {
+        const expanded = this.#expandIncludePath(token, configPath);
+        if (!OpenshellSshConfig.INCLUDE_GLOB_PATTERN.test(expanded)) {
+          paths.push(expanded);
+          continue;
+        }
+        for await (const match of glob(expanded)) {
+          paths.push(match);
+        }
+      }
+    }
+    return paths;
+  }
+
+  #includeTokens(line: string): string[] {
+    const patterns = line
+      .trimStart()
+      .slice(OpenshellSshConfig.INCLUDE_KEYWORD.length)
+      .matchAll(/"[^"]*"|'[^']*'|\S+/g);
+    return [...patterns].map(match => this.#unquote(match[0]));
+  }
+
+  #unquote(token: string): string {
+    const first = token[0];
+    if (first !== undefined && (first === '"' || first === '\u0027') && token.endsWith(first)) {
+      return token.slice(1, -1);
+    }
+    return token;
+  }
+
+  #expandIncludePath(token: string, configPath: string): string {
+    if (token === '~') {
+      return homedir();
+    }
+    if (token.startsWith('~/')) {
+      return join(homedir(), token.slice(2));
+    }
+    return isAbsolute(token) ? token : join(dirname(configPath), token);
   }
 
   /**
@@ -429,6 +541,22 @@ export class OpenshellSshConfig {
 
   async #read(path: string): Promise<ConfigDocument> {
     return this.#toDocument(await this.#readFileOrEmpty(path));
+  }
+
+  /**
+   * Best-effort read for the alias lookup: a missing or unreadable file (an
+   * `Include` can point at an absent path) simply has no host to contribute.
+   */
+  async #readForLookup(path: string): Promise<ConfigDocument | undefined> {
+    try {
+      return this.#toDocument(await readFile(path, 'utf-8'));
+    } catch (err: unknown) {
+      if (err instanceof Error && 'code' in err && err.code === 'ENOENT') {
+        return undefined;
+      }
+      console.warn(`[openshell-ssh-config] cannot read "${path}" while looking up a host:`, err);
+      return undefined;
+    }
   }
 
   async #readFileOrEmpty(path: string): Promise<string> {

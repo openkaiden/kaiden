@@ -26,6 +26,36 @@ export interface SshRegistrationRequest {
 }
 
 /**
+ * Alias under which a workspace is registered as a local SSH host, if it is.
+ */
+export async function findRegisteredSshHost(name: string, gateway: string): Promise<string | undefined> {
+  return window.findSandboxSshHost(name, gateway);
+}
+
+/**
+ * Registers a workspace as a local SSH host and returns the alias it can be
+ * reached with. Failures are reported in a dialog and yield no alias, so the
+ * caller can keep offering the action.
+ */
+export async function registerSshHost(name: string, gateway: string): Promise<string | undefined> {
+  try {
+    return await window.installSandboxSshConfig(name, gateway);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`Failed to register workspace ${name} as an SSH host`, err);
+    await window
+      .showMessageBox({
+        title: 'Agent Workspace',
+        type: 'warning',
+        message: `Registering workspace "${name}" as an SSH host failed: ${message}`,
+        buttons: ['OK'],
+      })
+      .catch(console.error);
+    return undefined;
+  }
+}
+
+/**
  * Registers an existing workspace as a local SSH host when the wizard asked
  * for it. Failures are reported in a dialog: the workspace itself has been
  * created already, so the creation flow must not fail because of them.

@@ -46,3 +46,11 @@ test('should call clipboardWriteText multiple times on repeated clicks', async (
   expect(window.clipboardWriteText).toHaveBeenCalledTimes(2);
   expect(window.clipboardWriteText).toHaveBeenCalledWith('test text');
 });
+
+test('should render a compact button that still copies the text', async () => {
+  render(AcpCopyButton, { text: 'alias', compact: true });
+  const button = screen.getByRole('button', { name: 'Copy to clipboard' });
+  expect(button).toHaveClass('w-5', 'h-5');
+  await fireEvent.click(button);
+  expect(window.clipboardWriteText).toHaveBeenCalledWith('alias');
+});

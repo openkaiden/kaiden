@@ -75,6 +75,14 @@ export class OpenshellSshHostManager {
   }
 
   /**
+   * Alias under which a sandbox is already registered as an SSH host, if any.
+   */
+  async findAlias(sandboxName: string, gatewayName: string): Promise<string | undefined> {
+    this.#validateNames(sandboxName, gatewayName);
+    return this.sshConfig.findHostAlias(sandboxName, gatewayName);
+  }
+
+  /**
    * Removes the SSH host blocks installed for a sandbox, matched on the
    * gateway and sandbox name their `ProxyCommand` targets. Returns the number
    * of removed blocks.

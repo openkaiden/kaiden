@@ -179,6 +179,19 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
     );
   });
 
+  test('finds the SSH host alias of a sandbox through IPC', async () => {
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: 'openshell-my-workspace.default' });
+    await expect(getInMainWorld('findSandboxSshHost')('my-workspace', 'local-dev')).resolves.toBe(
+      'openshell-my-workspace.default',
+    );
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-workspace:findSandboxSshHost', 'my-workspace', 'local-dev');
+  });
+
+  test('returns no SSH host alias when the sandbox is not registered', async () => {
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
+    await expect(getInMainWorld('findSandboxSshHost')('my-workspace', 'local-dev')).resolves.toBeUndefined();
+  });
+
   test('saveDialog', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ error: undefined, result: undefined });
 

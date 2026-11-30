@@ -18,7 +18,7 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { registerSshHostIfRequested } from './ssh-registration';
+import { findRegisteredSshHost, registerSshHost, registerSshHostIfRequested } from './ssh-registration';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -48,6 +48,33 @@ test('reports a registration failure in a warning dialog without rethrowing', as
     expect.objectContaining({
       type: 'warning',
       message: expect.stringContaining('registering it as an SSH host failed: ssh config failed'),
+    }),
+  );
+});
+
+test('returns the alias a workspace is already registered under', async () => {
+  vi.mocked(window.findSandboxSshHost).mockResolvedValue('openshell-workspace.default');
+
+  await expect(findRegisteredSshHost('workspace', 'remote-gateway')).resolves.toBe('openshell-workspace.default');
+  expect(window.findSandboxSshHost).toHaveBeenCalledWith('workspace', 'remote-gateway');
+});
+
+test('registers a workspace as a host and returns its alias', async () => {
+  await expect(registerSshHost('workspace', 'remote-gateway')).resolves.toBe('openshell-workspace.default');
+
+  expect(window.installSandboxSshConfig).toHaveBeenCalledWith('workspace', 'remote-gateway');
+  expect(window.showMessageBox).not.toHaveBeenCalled();
+});
+
+test('returns no alias and reports a registration failure in a warning dialog', async () => {
+  vi.mocked(window.installSandboxSshConfig).mockRejectedValue(new Error('ssh config failed'));
+
+  await expect(registerSshHost('workspace', 'remote-gateway')).resolves.toBeUndefined();
+
+  expect(window.showMessageBox).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'warning',
+      message: expect.stringContaining('Registering workspace "workspace" as an SSH host failed: ssh config failed'),
     }),
   );
 });

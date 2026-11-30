@@ -90,6 +90,11 @@ async function writeManagedConfig(contents: string): Promise<void> {
   await writeFile(managedConfig, contents, 'utf-8');
 }
 
+async function writeUserSshConfig(contents: string): Promise<void> {
+  await mkdir(dirname(userSshConfig), { recursive: true });
+  await writeFile(userSshConfig, contents, 'utf-8');
+}
+
 beforeEach(async () => {
   vi.resetAllMocks();
   const base = await mkdtemp(join(tmpdir(), 'openshell-ssh-config-'));
@@ -392,4 +397,68 @@ test('matches a block whose quoted executable path contains an apostrophe', asyn
 test('removes nothing when the managed config does not exist', async () => {
   expect(await sshConfig.removeHost(SANDBOX, GATEWAY)).toBe(0);
   await expect(readManagedConfig()).rejects.toThrow(/ENOENT/);
+});
+
+test('finds the alias of a sandbox in the managed config', async () => {
+  await sshConfig.installHost(HOST_ALIAS, HOST_BLOCK, GATEWAY);
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBe(HOST_ALIAS);
+});
+
+test('finds a host block written directly to the user config', async () => {
+  await writeUserSshConfig(`${HOST_BLOCK}\n`);
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBe(HOST_ALIAS);
+});
+
+test('finds the alias in a config included by the user config', async () => {
+  const included = join(dirname(userSshConfig), 'openshell.conf');
+  await writeUserSshConfig(`Include "${included}"\n`);
+  await writeFile(included, `${HOST_BLOCK}\n`, 'utf-8');
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBe(HOST_ALIAS);
+});
+
+test('finds the alias in an include nested relative to the including file', async () => {
+  const directory = join(dirname(userSshConfig), 'conf.d');
+  await mkdir(directory, { recursive: true });
+  await writeUserSshConfig('Include conf.d/openshell.conf\n');
+  await writeFile(join(directory, 'openshell.conf'), 'Include nested.conf\n', 'utf-8');
+  await writeFile(join(directory, 'nested.conf'), `${HOST_BLOCK}\n`, 'utf-8');
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBe(HOST_ALIAS);
+});
+
+test('expands an include glob', async () => {
+  const directory = join(dirname(userSshConfig), 'conf.d');
+  await mkdir(directory, { recursive: true });
+  await writeUserSshConfig(`Include ${join(directory, '*.conf')}\n`);
+  await writeFile(join(directory, 'first.conf'), 'Host unrelated\n    User bob\n', 'utf-8');
+  await writeFile(join(directory, 'second.conf'), `${HOST_BLOCK}\n`, 'utf-8');
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBe(HOST_ALIAS);
+});
+
+test('returns no alias when the config files do not exist', async () => {
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBeUndefined();
+});
+
+test('returns no alias when the sandbox is not registered on the gateway', async () => {
+  await sshConfig.installHost(HOST_ALIAS, HOST_BLOCK, GATEWAY);
+
+  expect(await sshConfig.findHostAlias(SANDBOX, OTHER_GATEWAY)).toBeUndefined();
+  expect(await sshConfig.findHostAlias('other-sandbox', GATEWAY)).toBeUndefined();
+});
+
+test('skips host patterns that cannot be used as an alias', async () => {
+  const patternBlock = HOST_BLOCK.replace(`Host ${HOST_ALIAS}`, 'Host openshell-* !other');
+  await writeUserSshConfig(`${patternBlock}\n`);
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBeUndefined();
+});
+
+test('skips an include loop instead of recursing forever', async () => {
+  await writeUserSshConfig(`Include "${userSshConfig}"\n\n${HOST_BLOCK}\n`);
+
+  expect(await sshConfig.findHostAlias(SANDBOX, GATEWAY)).toBe(HOST_ALIAS);
 });

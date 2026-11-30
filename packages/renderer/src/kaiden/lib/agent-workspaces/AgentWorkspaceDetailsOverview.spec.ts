@@ -18,7 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -183,4 +183,67 @@ test('Expect component renders without error when workspace is undefined', () =>
   render(AgentWorkspaceDetailsOverview, { workspaceSummary: undefined, configuration: {} });
 
   expect(screen.queryByText('coder-v1')).not.toBeInTheDocument();
+});
+
+test('Expect SSH host name is displayed with a copy action', async () => {
+  const sshHost = 'openshell-api-refactor.default';
+  vi.mocked(window.findSandboxSshHost).mockResolvedValue(sshHost);
+
+  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+
+  const sshHostDetails = await screen.findByLabelText('SSH Host');
+  expect(sshHostDetails).toHaveTextContent(sshHost);
+  expect(window.findSandboxSshHost).toHaveBeenCalledWith('api-refactor', 'kaiden');
+
+  await fireEvent.click(screen.getByLabelText('Copy to clipboard'));
+  expect(window.clipboardWriteText).toHaveBeenCalledWith(sshHost);
+});
+
+test('Expect the SSH host lookup is not repeated when the polled workspace is replaced', async () => {
+  const sshHost = 'openshell-api-refactor.default';
+  vi.mocked(window.findSandboxSshHost).mockResolvedValue(sshHost);
+
+  const { rerender } = render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  await screen.findByText(sshHost);
+
+  await rerender({ workspaceSummary: { ...workspaceSummary }, configuration });
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(window.findSandboxSshHost).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(sshHost)).toBeInTheDocument();
+});
+
+test('Expect register action when the workspace is not an SSH host', async () => {
+  vi.mocked(window.findSandboxSshHost).mockResolvedValue(undefined);
+  vi.mocked(window.installSandboxSshConfig).mockResolvedValue('openshell-api-refactor.default');
+
+  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Register as SSH Host' }));
+
+  expect(window.installSandboxSshConfig).toHaveBeenCalledWith('api-refactor', 'kaiden');
+  expect(await screen.findByText('openshell-api-refactor.default')).toBeInTheDocument();
+});
+
+test('Expect register action to stay when registering the SSH host fails', async () => {
+  vi.mocked(window.findSandboxSshHost).mockResolvedValue(undefined);
+  vi.mocked(window.installSandboxSshConfig).mockRejectedValue(new Error('permission denied'));
+  vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
+
+  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Register as SSH Host' }));
+
+  expect(window.showMessageBox).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.stringContaining('permission denied') }),
+  );
+  expect(await screen.findByRole('button', { name: 'Register as SSH Host' })).toBeInTheDocument();
+});
+
+test('Expect unavailable label when the SSH host lookup fails', async () => {
+  vi.mocked(window.findSandboxSshHost).mockRejectedValue(new Error('cannot read SSH config'));
+
+  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+
+  expect(await screen.findByText('Unavailable')).toBeInTheDocument();
 });
