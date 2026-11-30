@@ -1,0 +1,124 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Local API server",
+    "description": "REST API exposed on 127.0.0.1. Port and bearer token are read from the owner-only `api-port` file in the data directory.",
+    "version": "1.0.0"
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/api/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "responses": {
+          "200": {
+            "description": "OpenAPI document",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/gateways": {
+      "get": {
+        "summary": "List gateways",
+        "responses": {
+          "200": {
+            "description": "Gateways",
+            "content": {
+              "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Gateway" } } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/gateways/{gateway}/sandboxes": {
+      "get": {
+        "summary": "List the Kaiden sandboxes of a gateway",
+        "parameters": [{ "$ref": "#/components/parameters/gateway" }],
+        "responses": {
+          "200": {
+            "description": "Sandboxes",
+            "content": {
+              "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Sandbox" } } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/gateways/{gateway}/sandboxes/{name}": {
+      "delete": {
+        "summary": "Delete a Kaiden sandbox and its linked resources",
+        "parameters": [
+          { "$ref": "#/components/parameters/gateway" },
+          { "name": "name", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Name" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["deleted"],
+                  "properties": { "deleted": { "const": true } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "500": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer" } },
+    "parameters": {
+      "gateway": {
+        "name": "gateway",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Name" }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid name",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Unauthorized": {
+        "description": "Missing or wrong bearer token, or a browser request",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Error": {
+        "description": "Error",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Name": { "type": "string", "pattern": "^[\\w.-]{1,253}$" },
+      "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } },
+      "Gateway": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+      "Sandbox": {
+        "type": "object",
+        "required": ["id", "name", "phase", "labels", "gateway"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "phase": { "type": "string" },
+          "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+          "resourceVersion": { "type": "integer" },
+          "sourcePath": { "type": "string" },
+          "gateway": { "type": "string" }
+        }
+      }
+    }
+  }
+}

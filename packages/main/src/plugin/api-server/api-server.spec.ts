@@ -31,6 +31,7 @@ import { Directories } from '/@/plugin/directories.js';
 import { LegacyDirectories } from '/@/plugin/directories-legacy.js';
 import { Emitter } from '/@/plugin/events/emitter.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
+import openApiSpec from '/@api/api-server-openapi.json' with { type: 'json' };
 import { ApiServerSettings } from '/@api/api-server-settings.js';
 import { type IConfigurationChangeEvent, IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { GatewayInfo, GatewaySandboxes } from '/@api/openshell-gateway-info.js';
@@ -440,4 +441,65 @@ test('a port file that cannot be written stops the server', async () => {
     expect.objectContaining({ code: 'ENOENT' }),
   );
   expect(server.httpServer).toBeUndefined();
+});
+
+test('serves its OpenAPI document behind the token', async () => {
+  const { port, token } = await startServer();
+
+  const unauthorized = await call(port, 'GET', '/api/openapi.json', {});
+  const response = await call(port, 'GET', '/api/openapi.json', { authorization: `Bearer ${token}` });
+
+  expect(unauthorized.status).toBe(401);
+  expect(response.status).toBe(200);
+  expect(JSON.parse(response.body)).toEqual(openApiSpec);
+});
+
+test.each(
+  Object.entries(openApiSpec.paths).flatMap(([path, operations]) =>
+    Object.keys(operations).map(method => ({ method: method.toUpperCase(), path })),
+  ),
+)('$method $path from the OpenAPI document has a route', async ({ method, path }) => {
+  const { port, token } = await startServer();
+
+  const response = await call(port, method, path.replace(/\{\w+\}/g, 'x'), { authorization: `Bearer ${token}` });
+
+  // the catch-all answers unknown routes with this exact body
+  expect(JSON.parse(response.body)).not.toEqual({ error: 'Not found' });
+});
+
+test('the listed gateways and sandboxes match their OpenAPI schemas', async () => {
+  const { port, token } = await startServer();
+  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([
+    {
+      gateway: gateway1,
+      sandboxes: [
+        {
+          id: 'id1',
+          name: 'ws1',
+          phase: 'Ready',
+          resource_version: 3,
+          labels: { key: 'value' },
+          sourcePath: '/home/user/project',
+        },
+      ],
+    },
+  ]);
+  const { Gateway, Sandbox } = openApiSpec.components.schemas;
+
+  const gateways = await call(port, 'GET', '/api/gateways', { authorization: `Bearer ${token}` });
+  const sandboxList = await call(port, 'GET', '/api/gateways/gw1/sandboxes', { authorization: `Bearer ${token}` });
+
+  expect(gateways.status).toBe(200);
+  expect(sandboxList.status).toBe(200);
+  // every field the server sends is documented, and every required one is sent
+  for (const [{ required, properties }, items] of [
+    [Gateway, JSON.parse(gateways.body)],
+    [Sandbox, JSON.parse(sandboxList.body)],
+  ] as const) {
+    expect(items).not.toHaveLength(0);
+    for (const item of items) {
+      expect(Object.keys(item)).toEqual(expect.arrayContaining(required));
+      expect(Object.keys(properties)).toEqual(expect.arrayContaining(Object.keys(item)));
+    }
+  }
 });

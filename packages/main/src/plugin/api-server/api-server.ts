@@ -29,6 +29,7 @@ import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
 import type { ApiGateway } from '/@api/api-gateway.js';
 import type { ApiSandbox } from '/@api/api-sandbox.js';
+import openApiSpec from '/@api/api-server-openapi.json' with { type: 'json' };
 import { ApiServerSettings } from '/@api/api-server-settings.js';
 import { type IConfigurationNode, IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { IDisposable } from '/@api/disposable.js';
@@ -36,7 +37,8 @@ import type { IDisposable } from '/@api/disposable.js';
 @injectable()
 export class ApiServer {
   protected static readonly PORT_FILENAME = 'api-port';
-  protected static readonly NAME_PATTERN = /^[\w.-]{1,253}$/;
+  // the OpenAPI document is the single source of the name pattern
+  protected static readonly NAME_PATTERN = new RegExp(openApiSpec.components.schemas.Name.pattern);
 
   constructor(
     @inject(Directories) private directories: Directories,
@@ -106,6 +108,11 @@ export class ApiServer {
       } else {
         res.status(401).json({ error: 'Unauthorized' });
       }
+    });
+
+    // the contract of every route below; packages/api/src/api-server-openapi.json must list each new route
+    expressApp.get('/api/openapi.json', (_req, res) => {
+      res.json(openApiSpec);
     });
 
     // sandboxes are scoped by gateway in the path, like Kubernetes namespaces: the gateway is always required
