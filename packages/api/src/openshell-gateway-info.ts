@@ -109,6 +109,8 @@ export type SandboxInfo = z.output<typeof SandboxInfoSchema> & {
   sourcePath?: string;
   /** Id of the workspace project the sandbox was created from, decoded from `PROJECT_LABEL`. Undefined when the sandbox was not created from a project. */
   project?: string;
+  /** OCI images of the sandbox addons, decoded from `ADDON_IMAGES_LABEL`. Undefined when the sandbox has no addon images. */
+  addonImages?: string[];
 };
 
 export const WORKSPACE_LABEL = 'ai.openkaiden.kaiden.workspace';
@@ -116,6 +118,7 @@ export const AGENT_LABEL = 'ai.openkaiden.kaiden.agent';
 export const SECRET_LABEL = 'ai.openkaiden.kaiden.secret';
 export const PROFILE_LABEL = 'ai.openkaiden.kaiden.profile';
 export const PROJECT_LABEL = 'ai.openkaiden.kaiden.project';
+export const ADDON_IMAGES_LABEL = 'ai.openkaiden.kaiden.addon-images';
 
 export function decodeWorkspaceLabels(labels: Record<string, string>, labelKey = WORKSPACE_LABEL): string | undefined {
   let encoded = labels[labelKey];

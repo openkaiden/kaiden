@@ -73,6 +73,42 @@ export function sanitizeDns1123Label(name: string): string {
     .slice(0, SANDBOX_NAME_MAX_LENGTH);
 }
 
+const IMAGE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d+)?$/;
+const IMAGE_PATH_COMPONENT_REGEX = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
+const IMAGE_TAG_REGEX = /^\w[\w.-]{0,127}$/;
+const IMAGE_DIGEST_REGEX = /^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-fA-F0-9]{32,}$/;
+
+/** `[host[:port]/]path[:tag][@digest]`, following the OCI distribution reference grammar. */
+function isOciImageReference(image: string): boolean {
+  const [nameAndTag = '', digest, ...extra] = image.split('@');
+  if (extra.length > 0 || (digest !== undefined && !IMAGE_DIGEST_REGEX.test(digest))) {
+    return false;
+  }
+  const tagIndex = nameAndTag.indexOf(':', nameAndTag.lastIndexOf('/') + 1);
+  if (tagIndex !== -1 && !IMAGE_TAG_REGEX.test(nameAndTag.slice(tagIndex + 1))) {
+    return false;
+  }
+  const components = (tagIndex === -1 ? nameAndTag : nameAndTag.slice(0, tagIndex)).split('/');
+  const [first = ''] = components;
+  if (components.length > 1 && (first.includes('.') || first.includes(':') || first === 'localhost')) {
+    if (!IMAGE_HOST_REGEX.test(first)) {
+      return false;
+    }
+    components.shift();
+  }
+  return components.every(component => IMAGE_PATH_COMPONENT_REGEX.test(component));
+}
+
+export function getAddonImageValidationError(image: string): string | undefined {
+  if (image.length === 0) {
+    return 'Addon image must not be empty';
+  }
+  if (!isOciImageReference(image)) {
+    return `Addon image "${image}" is not a valid OCI image reference`;
+  }
+  return undefined;
+}
+
 export function getSandboxNameValidationError(name: string): string | undefined {
   if (name.length === 0) {
     return 'Sandbox name must not be empty';
@@ -111,4 +147,10 @@ export interface AgentWorkspaceCreateOptions {
   workspaceConfiguration?: AgentWorkspaceConfiguration;
   mounts?: AgentWorkspaceMount[];
   replaceConfig?: boolean;
+  /**
+   * OCI images of the addons to add to the workspace, each a valid OCI image reference. The agent addon images are always included.
+   * The merged list is stored in the `ADDON_IMAGES_LABEL` sandbox label.
+   * Defaults to no extra addon images.
+   */
+  addonImages?: string[];
 }

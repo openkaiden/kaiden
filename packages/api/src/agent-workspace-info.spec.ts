@@ -19,6 +19,7 @@
 import { expect, test } from 'vitest';
 
 import {
+  getAddonImageValidationError,
   getSandboxNameValidationError,
   SANDBOX_NAME_MAX_LENGTH,
   sanitizeDns1123Label,
@@ -107,4 +108,30 @@ test('sanitizeDns1123Label truncates to max length', () => {
 
 test('sanitizeDns1123Label returns empty for empty input', () => {
   expect(sanitizeDns1123Label('')).toBe('');
+});
+
+test.each([
+  'alpine',
+  'quay.io/openkaiden/claude:1',
+  'localhost:5000/my_org/my-addon:v1.2.3',
+  `ghcr.io/openkaiden/git@sha256:${'a'.repeat(64)}`,
+])('accepts the valid addon image %s', image => {
+  expect(getAddonImageValidationError(image)).toBeUndefined();
+});
+
+test('rejects an empty addon image', () => {
+  expect(getAddonImageValidationError('')).toBe('Addon image must not be empty');
+});
+
+test.each([
+  'quay.io/a,b',
+  ' quay.io/openkaiden/claude:1',
+  'quay.io/openkaiden/my addon',
+  'quay.io/OpenKaiden/claude',
+  'quay.io:port/openkaiden/claude',
+  'quay.io/openkaiden/claude:-1',
+  'quay.io/openkaiden/claude@sha256:abc',
+  `quay.io/openkaiden/claude@sha256:${'a'.repeat(64)}@x`,
+])('rejects the invalid addon image "%s"', image => {
+  expect(getAddonImageValidationError(image)).toBe(`Addon image "${image}" is not a valid OCI image reference`);
 });
