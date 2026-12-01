@@ -53,7 +53,7 @@ import type {
   AgentWorkspaceId,
   AgentWorkspaceSummary,
 } from '/@api/agent-workspace-info.js';
-import { getSandboxNameValidationError } from '/@api/agent-workspace-info.js';
+import { getAddonImageValidationError, getSandboxNameValidationError } from '/@api/agent-workspace-info.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationNode } from '/@api/configuration/models.js';
 import { IConfigurationRegistry } from '/@api/configuration/models.js';
@@ -67,6 +67,7 @@ import type {
   SandboxInfo,
 } from '/@api/openshell-gateway-info.js';
 import {
+  ADDON_IMAGES_LABEL,
   AGENT_LABEL,
   decodeWorkspaceLabels,
   MIN_GATEWAY_VERSION,
@@ -244,9 +245,23 @@ export class AgentWorkspaceManager implements Disposable {
         throw new Error(`Unable to create sandbox: agent ${options.agent} not registered`);
       }
 
+      const addonImages = this.getWorkspaceAddonImages(agent, options.addonImages);
+      for (const image of addonImages) {
+        const addonImageError = getAddonImageValidationError(image);
+        if (addonImageError) {
+          throw new Error(addonImageError);
+        }
+      }
+
       const secretResult = await this.ensureModelSecret(options, sandboxName, agent.command);
       try {
-        const workspaceId = await this.createOpenshell(options, gateway, sandboxName, agent, secretResult);
+        const workspaceId = await this.createOpenshell(
+          { ...options, addonImages },
+          gateway,
+          sandboxName,
+          agent,
+          secretResult,
+        );
         task.status = 'success';
         return workspaceId;
       } catch (err: unknown) {
@@ -266,6 +281,11 @@ export class AgentWorkspaceManager implements Disposable {
       this.apiSender.send('agent-workspace-update');
       task.state = 'completed';
     }
+  }
+
+  /** Agent addon images first, then the selected ones, without duplicates. */
+  protected getWorkspaceAddonImages(agent: Agent, selected: string[] = []): string[] {
+    return [...new Set([...(this.agentRegistry.getAddonImages(agent) ?? []), ...selected])];
   }
 
   private async createOpenshell(
@@ -338,6 +358,9 @@ export class AgentWorkspaceManager implements Disposable {
         ...(secretResult?.secretName ? { [SECRET_LABEL]: secretResult.secretName } : {}),
         ...(secretResult?.clonedProfile ? { [PROFILE_LABEL]: secretResult.clonedProfile } : {}),
         ...(options.project ? encodeWorkspaceLabels(options.project, PROJECT_LABEL) : {}),
+        ...(options.addonImages?.length
+          ? encodeWorkspaceLabels(options.addonImages.join(','), ADDON_IMAGES_LABEL)
+          : {}),
       },
       tty: true,
       rawSpec:
@@ -751,6 +774,7 @@ export class AgentWorkspaceManager implements Disposable {
       if (sandbox.labels) {
         sandbox.sourcePath = decodeWorkspaceLabels(sandbox.labels);
         sandbox.project = decodeWorkspaceLabels(sandbox.labels, PROJECT_LABEL);
+        sandbox.addonImages = decodeWorkspaceLabels(sandbox.labels, ADDON_IMAGES_LABEL)?.split(',');
       }
     }
     return sandboxes;

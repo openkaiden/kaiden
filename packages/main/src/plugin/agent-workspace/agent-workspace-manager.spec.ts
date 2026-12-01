@@ -48,6 +48,7 @@ import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { GatewayInfo } from '/@api/openshell-gateway-info.js';
 import {
+  ADDON_IMAGES_LABEL,
   AGENT_LABEL,
   decodeWorkspaceLabels,
   MIN_GATEWAY_VERSION,
@@ -141,7 +142,13 @@ function mockSdkListSandboxes(
   });
 }
 
-let manager: AgentWorkspaceManager;
+class TestAgentWorkspaceManager extends AgentWorkspaceManager {
+  override getWorkspaceAddonImages(agent: Agent, selected?: string[]): string[] {
+    return super.getWorkspaceAddonImages(agent, selected);
+  }
+}
+
+let manager: TestAgentWorkspaceManager;
 
 const apiSender: ApiSenderType = {
   send: vi.fn(),
@@ -164,6 +171,7 @@ const openshellSdkClientManager = {
 const agentRegistry = {
   getAgentRegistration: vi.fn(),
   getAgent: vi.fn(),
+  getAddonImages: vi.fn(),
 } as unknown as AgentRegistry;
 
 const mockTask = {
@@ -313,7 +321,7 @@ beforeEach(() => {
   gatewayInitFailedCallback = undefined;
   gatewayStateUpdateCallback = undefined;
   vi.mocked(OpenshellGatewayPoller.prototype.watch).mockReturnValue({ dispose: vi.fn() });
-  manager = new AgentWorkspaceManager(
+  manager = new TestAgentWorkspaceManager(
     apiSender,
     ipcHandle,
     taskManager,
@@ -584,6 +592,37 @@ describe('create – OpenShell mode', () => {
         },
       }),
     );
+  });
+
+  test('stores the agent and selected addon images, without duplicates, as an encoded addon images label', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue(['quay.io/openkaiden/claude:1']);
+
+    await manager.create({
+      ...defaultOptions,
+      addonImages: ['ghcr.io/openkaiden/git:2', 'quay.io/openkaiden/claude:1'],
+    });
+
+    expect(agentRegistry.getAddonImages).toHaveBeenCalledWith(mockAgent);
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: {
+          gateway: 'kaiden',
+          ...encodeWorkspaceLabels('/tmp/my-project'),
+          [AGENT_LABEL]: 'claude',
+          ...encodeWorkspaceLabels('quay.io/openkaiden/claude:1,ghcr.io/openkaiden/git:2', ADDON_IMAGES_LABEL),
+        },
+      }),
+    );
+  });
+
+  test('rejects an invalid addon image before creating secrets or the sandbox', async () => {
+    await expect(manager.create({ ...defaultOptions, addonImages: ['git, evil'] })).rejects.toThrow(
+      'Addon image "git, evil" is not a valid OCI image reference',
+    );
+
+    expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
+    expect(secretManager.create).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
 
   test('rejects an unreachable gateway before creating a sandbox', async () => {
@@ -1609,6 +1648,40 @@ describe('create – no-folder workspace', () => {
   });
 });
 
+describe('getWorkspaceAddonImages', () => {
+  const agent: Agent = {
+    id: 'claude',
+    name: 'Claude Code',
+    description: 'Test agent',
+    command: 'claude',
+    configurationFiles: [],
+    destinationSkillsFolder: '${HOME}/.claude/skills',
+    addonIds: ['claude'],
+    async preWorkspaceStart(): Promise<void> {},
+  };
+
+  test.each([
+    { label: 'no images', agentImages: undefined, selected: undefined, expected: [] },
+    {
+      label: 'only the agent images',
+      agentImages: ['quay.io/openkaiden/claude:1'],
+      selected: undefined,
+      expected: ['quay.io/openkaiden/claude:1'],
+    },
+    {
+      label: 'the agent images first, then the selected ones without duplicates',
+      agentImages: ['quay.io/openkaiden/claude:1'],
+      selected: ['ghcr.io/openkaiden/git:2', 'quay.io/openkaiden/claude:1', 'ghcr.io/openkaiden/git:2'],
+      expected: ['quay.io/openkaiden/claude:1', 'ghcr.io/openkaiden/git:2'],
+    },
+  ])('returns $label', ({ agentImages, selected, expected }) => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue(agentImages);
+
+    expect(manager.getWorkspaceAddonImages(agent, selected)).toEqual(expected);
+    expect(agentRegistry.getAddonImages).toHaveBeenCalledWith(agent);
+  });
+});
+
 describe('checkWorkspaceConfigExists', () => {
   test('returns true when workspace.json exists', async () => {
     vi.mocked(access).mockResolvedValue(undefined);
@@ -1734,6 +1807,34 @@ describe('list', () => {
     expect(result[0].sandboxes.map(s => [s.id, s.project, s.sourcePath])).toEqual([
       ['ws-1', 'My Café Project', undefined],
       ['ws-2', undefined, '/tmp/ws2'],
+    ]);
+  });
+
+  test('decodes the addon images label into the addonImages field', async () => {
+    const images = ['quay.io/openkaiden/claude:1', 'ghcr.io/openkaiden/git:2'];
+    mockSdkListSandboxes([
+      {
+        id: 'ws-1',
+        name: 'test-workspace-1',
+        phase: 'ready',
+        labels: encodeWorkspaceLabels(images.join(','), ADDON_IMAGES_LABEL),
+        resourceVersion: '1',
+      },
+      {
+        id: 'ws-2',
+        name: 'test-workspace-2',
+        phase: 'ready',
+        labels: { [WORKSPACE_LABEL]: Buffer.from('/tmp/ws2').toString('base64url') },
+        resourceVersion: '2',
+      },
+    ]);
+
+    const result = await manager.listOpenshellSandboxes(TEST_GATEWAY.name);
+
+    assert(result[0]);
+    expect(result[0].sandboxes.map(s => [s.id, s.addonImages])).toEqual([
+      ['ws-1', images],
+      ['ws-2', undefined],
     ]);
   });
 

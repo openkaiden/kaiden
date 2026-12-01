@@ -146,7 +146,7 @@ export class AgentRegistry {
   }
 
   /** Images of the registered addons providing the agent, in the order of its addon ids. */
-  private getAddonImages(agent: Agent): string[] | undefined {
+  getAddonImages(agent: Agent): string[] | undefined {
     if (agent.addonIds === undefined) {
       return undefined;
     }
