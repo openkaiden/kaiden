@@ -31,11 +31,14 @@ import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vites
 import type { CliToolRegistry } from '/@/plugin/cli-tool-registry.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellGatewayManager } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
+import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
 import type { Proxy as ProxyService } from '/@/plugin/proxy.js';
 import type { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import { Exec } from '/@/plugin/util/exec.js';
 import { getFreePort, isFreePort } from '/@/plugin/util/port.js';
+import type { Properties } from '/@/plugin/util/properties.js';
 import { isLinux, isMac, isWindows } from '/@/util.js';
+import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { CliToolInfo } from '/@api/cli-tool-info.js';
 import type { GatewayInfo, ListedGateway } from '/@api/openshell-gateway-info.js';
 
@@ -45,6 +48,7 @@ vi.mock(import('node:child_process'));
 vi.mock(import('node:fs'));
 vi.mock(import('node:fs/promises'));
 vi.mock(import('node:timers/promises'));
+vi.mock(import('/@/plugin/openshell-registry.js'));
 vi.mock(import('/@/plugin/util/exec.js'));
 vi.mock(import('/@/plugin/util/port.js'));
 vi.mock(import('/@/util.js'));
@@ -96,6 +100,7 @@ function listed(name: string, endpoint: string, overrides: Partial<ListedGateway
 }
 
 class TestOpenshellGateway extends OpenshellGateway {
+  static readonly willStartTimeoutMs = OpenshellGateway.WILL_START_TIMEOUT_MS;
   readonly stoppedGatewayNames: string[] = [];
 
   override stopAndDrainGateway(name: string): Promise<void> {
@@ -128,6 +133,7 @@ class GatewayFixture {
 }
 
 let exec: Exec;
+let openShellRegistry: OpenShellRegistry;
 let gateway: TestOpenshellGateway;
 let logFile: FileHandle;
 let fixture: GatewayFixture;
@@ -201,7 +207,15 @@ beforeEach(() => {
   vi.mocked(gatewayManager.getGateway).mockRejectedValue(new Error('not found'));
   vi.mocked(rename).mockResolvedValue(undefined);
   vi.mocked(readFile).mockResolvedValue('');
-  gateway = new TestOpenshellGateway(cliToolRegistry, gatewayManager, directories, exec, notificationRegistry);
+  openShellRegistry = new OpenShellRegistry({} as ApiSenderType, {} as Properties);
+  gateway = new TestOpenshellGateway(
+    cliToolRegistry,
+    gatewayManager,
+    directories,
+    exec,
+    notificationRegistry,
+    openShellRegistry,
+  );
   fixture = new GatewayFixture();
   vi.mocked(spawn).mockReturnValue(fixture.process);
   vi.mocked(exec.exec).mockResolvedValue(mockExecResult(''));
@@ -3213,5 +3227,219 @@ describe('explicit stop cancels startup recovery', () => {
     expect(spawn).toHaveBeenCalledOnce();
     expect(rename).not.toHaveBeenCalled();
     expect(notificationRegistry.addNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe('gateway lifecycle events', () => {
+  beforeEach(() => {
+    fixture.exitOnKill();
+  });
+
+  test('fires will-start before spawning and did-stop after the process exited', async () => {
+    const order: string[] = [];
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockImplementation(async () => {
+      order.push('will-start');
+    });
+    vi.mocked(spawn).mockImplementation(() => {
+      order.push('spawn');
+      return fixture.process;
+    });
+    vi.mocked(fixture.process.kill).mockImplementation(() => {
+      order.push('kill');
+      fixture.process.emit('exit', undefined, 'SIGTERM');
+      return true;
+    });
+    vi.mocked(openShellRegistry.fireDidStopGateway).mockImplementation(() => {
+      order.push('did-stop');
+    });
+
+    await gateway.start();
+    await gateway.stop();
+
+    expect(order).toEqual(['will-start', 'spawn', 'kill', 'did-stop']);
+    expect(openShellRegistry.fireWillStartGateway).toHaveBeenCalledWith('kaiden-local', expect.anything());
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('fires the events again on restart', async () => {
+    await gateway.start();
+    await gateway.stop();
+    await gateway.start();
+    await gateway.stop();
+
+    expect(openShellRegistry.fireWillStartGateway).toHaveBeenCalledTimes(2);
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledTimes(2);
+  });
+
+  test('a rejected will-start prevents the spawn and fires did-stop', async () => {
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockRejectedValue(new Error('service failed'));
+
+    await expect(gateway.start()).rejects.toThrow('service failed');
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('a rejected will-start cancels the token', async () => {
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockRejectedValue(new Error('service failed'));
+
+    await expect(gateway.start()).rejects.toThrow('service failed');
+
+    const token = vi.mocked(openShellRegistry.fireWillStartGateway).mock.calls[0]?.[1];
+    assert(token);
+    expect(token.isCancellationRequested).toBe(true);
+  });
+
+  test('Stop during will-start cancels the token and the start', async () => {
+    const pending = Promise.withResolvers<void>();
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockReturnValue(pending.promise);
+    const starting = gateway.start();
+    const rejected = expect(starting).rejects.toThrow('startup cancelled by Stop');
+    await vi.waitFor(() => expect(openShellRegistry.fireWillStartGateway).toHaveBeenCalled());
+    const token = vi.mocked(openShellRegistry.fireWillStartGateway).mock.calls[0]?.[1];
+    assert(token);
+
+    await gateway.stop();
+    await rejected;
+    pending.resolve();
+
+    expect(token.isCancellationRequested).toBe(true);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('Stop from a will-start listener cancels the start', async () => {
+    let stopping: Promise<void> | undefined;
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockImplementation(async () => {
+      stopping = gateway.stop();
+    });
+
+    await expect(gateway.start()).rejects.toThrow('startup cancelled by Stop');
+    await stopping;
+
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  test('Stop while waiting for readiness cancels the will-start token', async () => {
+    const health = Promise.withResolvers<{ status: string; version: string }>();
+    vi.mocked(gatewayManager.health).mockReturnValue(health.promise);
+    const starting = gateway.start();
+    const rejected = expect(starting).rejects.toThrow('startup cancelled by Stop');
+    await vi.waitFor(() => expect(gatewayManager.health).toHaveBeenCalled());
+    const token = vi.mocked(openShellRegistry.fireWillStartGateway).mock.calls[0]?.[1];
+    assert(token);
+    expect(token.isCancellationRequested).toBe(false);
+
+    await gateway.stop();
+    await rejected;
+    health.resolve({ status: 'healthy', version: '1.0.0' });
+
+    expect(token.isCancellationRequested).toBe(true);
+  });
+
+  test('a start failing after the spawn fires did-stop once the process stopped', async () => {
+    vi.mocked(gatewayManager.addGateway).mockRejectedValue(new Error('registration failed'));
+
+    await expect(gateway.start()).rejects.toThrow('registration failed');
+
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(fixture.process.kill).toHaveBeenCalledWith('SIGTERM');
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('a start failing with a process that would not stop defers did-stop to the next Stop', async () => {
+    vi.mocked(gatewayManager.addGateway).mockRejectedValue(new Error('registration failed'));
+    fixture.failSignals();
+
+    await expect(gateway.start()).rejects.toThrow('registration failed');
+
+    expect(gateway.isRunning()).toBe(true);
+    expect(openShellRegistry.fireDidStopGateway).not.toHaveBeenCalled();
+
+    fixture.exitOnKill();
+    await gateway.stop();
+
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('a will-start that never settles fails the start after the timeout', async () => {
+    vi.useFakeTimers();
+    const timeoutMs = TestOpenshellGateway.willStartTimeoutMs;
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockReturnValue(new Promise(() => {}));
+    const starting = gateway.start();
+    const rejected = expect(starting).rejects.toThrow(
+      `Extensions did not prepare gateway "kaiden-local" within ${timeoutMs / 1000}s`,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const token = vi.mocked(openShellRegistry.fireWillStartGateway).mock.calls[0]?.[1];
+    assert(token);
+
+    await vi.advanceTimersByTimeAsync(timeoutMs - 1);
+    expect(token.isCancellationRequested).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejected;
+
+    expect(token.isCancellationRequested).toBe(true);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test.each([
+    {
+      reason: 'a duplicate name',
+      gateways: [listed('local-dev', 'http://127.0.0.1:18000')],
+      error: 'already registered',
+    },
+    {
+      reason: 'a taken port',
+      gateways: [listed('other', 'http://127.0.0.1:17675')],
+      error: 'Port 17675 is already assigned',
+    },
+  ])('creating a gateway with $reason fires no lifecycle event', async ({ gateways, error }) => {
+    vi.mocked(gatewayManager.listGateways).mockResolvedValue(gateways);
+
+    await expect(
+      gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675 }),
+    ).rejects.toThrow(error);
+
+    expect(openShellRegistry.fireWillStartGateway).not.toHaveBeenCalled();
+    expect(openShellRegistry.fireDidStopGateway).not.toHaveBeenCalled();
+  });
+
+  test('a process that exited on its own is reported as stopped before the next start', async () => {
+    await gateway.start();
+    fixture.process.emit('exit', 1, undefined);
+    vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+
+    await gateway.start();
+
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+    expect(openShellRegistry.fireWillStartGateway).toHaveBeenCalledTimes(2);
+  });
+
+  test('fires the events for a created gateway with its name', async () => {
+    await gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675 });
+    await gateway.stopManagedGateway('local-dev');
+
+    expect(openShellRegistry.fireWillStartGateway).toHaveBeenCalledWith('local-dev', expect.anything());
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
+  });
+
+  test('shutdown fires did-stop for a started gateway', async () => {
+    await gateway.start();
+
+    await gateway.asyncDispose();
+
+    expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('a gateway adopted at init fires no event', async () => {
+    vi.mocked(gatewayManager.listGateways).mockResolvedValue([listed('kaiden-local', 'http://127.0.0.1:29670')]);
+
+    await gateway.init();
+    await gateway.stop();
+
+    expect(openShellRegistry.fireWillStartGateway).not.toHaveBeenCalled();
+    expect(openShellRegistry.fireDidStopGateway).not.toHaveBeenCalled();
   });
 });
