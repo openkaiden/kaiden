@@ -21,7 +21,8 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type { WriteStream } from 'node:fs';
 import { createWriteStream } from 'node:fs';
-import { access, mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { uptime } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -63,6 +64,8 @@ const GRACEFUL_STOP_TIMEOUT_MS = 60_000;
 const SUPERVISOR_IMAGE_BASE = 'ghcr.io/nvidia/openshell/supervisor';
 const GATEWAY_LOG_FILENAME = 'gateway.log';
 const GATEWAY_PID_FILENAME = 'gateway.pid';
+// Absorbs rounding of the OS uptime when deciding whether a PID was recorded before the last system restart.
+const PID_BOOT_TIME_TOLERANCE_MS = 5_000;
 const GATEWAY_CONFIG_FILENAME = 'gateway.toml';
 const VM_DRIVER_STATE_FOLDER = 'state';
 const DEFAULT_GATEWAY_NAME = KAIDEN_LOCAL_GATEWAY_NAME;
@@ -79,6 +82,13 @@ const GatewayConfigSchema = z.object({
     ),
   }),
 });
+
+const GatewayPidRecordSchema = z.object({
+  pid: z.number().int().positive(),
+  startTime: z.number(),
+});
+
+type GatewayPidRecord = z.infer<typeof GatewayPidRecordSchema>;
 
 interface GatewayBookkeeping {
   process?: ChildProcess;
@@ -894,7 +904,11 @@ export class OpenshellGateway implements IAsyncDisposable {
 
     const pidWritten =
       gatewayProcess.pid !== undefined
-        ? writeFile(pidPath, String(gatewayProcess.pid), 'utf-8').catch(() => {})
+        ? writeFile(
+            pidPath,
+            JSON.stringify({ pid: gatewayProcess.pid, startTime: Date.now() } satisfies GatewayPidRecord),
+            'utf-8',
+          ).catch(() => {})
         : Promise.resolve();
 
     const cleanup = (): void => {
@@ -919,12 +933,20 @@ export class OpenshellGateway implements IAsyncDisposable {
   private async readAndValidatePid(name: string): Promise<number | undefined> {
     const pidPath = join(this.getGatewayStorageDirectory(name), GATEWAY_PID_FILENAME);
     try {
-      const content = await readFile(pidPath, 'utf-8');
-      const pid = Number(content.trim());
-      if (!Number.isInteger(pid) || pid <= 0) {
+      const record = await this.readPidRecord(name, pidPath);
+      if (!record) {
         await unlink(pidPath).catch(() => {});
         return undefined;
       }
+      // After a system restart the recorded PID may have been reused by an unrelated process.
+      if (record.startTime < this.getBootTime() - PID_BOOT_TIME_TOLERANCE_MS) {
+        console.log(
+          `[openshell-gateway] discarding the PID file of gateway "${name}" recorded before the last restart`,
+        );
+        await unlink(pidPath).catch(() => {});
+        return undefined;
+      }
+      const pid = record.pid;
       try {
         process.kill(pid, 0);
         return pid;
@@ -942,6 +964,25 @@ export class OpenshellGateway implements IAsyncDisposable {
       const message = err instanceof Error ? err.message : String(err);
       throw new Error(`Failed to read the PID file of gateway "${name}": ${message}`, { cause: err });
     }
+  }
+
+  private async readPidRecord(name: string, pidPath: string): Promise<GatewayPidRecord | undefined> {
+    const content = (await readFile(pidPath, 'utf-8')).trim();
+    if (/^\d+$/.test(content)) {
+      // Legacy PID files hold a bare PID: the file modification time tells when it was recorded.
+      const { mtimeMs } = await stat(pidPath);
+      return GatewayPidRecordSchema.safeParse({ pid: Number(content), startTime: mtimeMs }).data;
+    }
+    try {
+      return GatewayPidRecordSchema.safeParse(JSON.parse(content)).data;
+    } catch (err: unknown) {
+      console.warn(`[openshell-gateway] ignoring the malformed PID file of gateway "${name}":`, err);
+      return undefined;
+    }
+  }
+
+  private getBootTime(): number {
+    return Date.now() - uptime() * 1000;
   }
 
   private async stopGatewayAfterStartupError(name: string): Promise<void> {

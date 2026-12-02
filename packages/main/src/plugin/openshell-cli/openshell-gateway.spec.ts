@@ -18,8 +18,9 @@
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { createWriteStream, type WriteStream } from 'node:fs';
-import { access, type FileHandle, mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { createWriteStream, type Stats, type WriteStream } from 'node:fs';
+import { access, type FileHandle, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { uptime } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type * as Timers from 'node:timers/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -44,6 +45,7 @@ import { OpenshellGateway } from './openshell-gateway.js';
 vi.mock(import('node:child_process'));
 vi.mock(import('node:fs'));
 vi.mock(import('node:fs/promises'));
+vi.mock(import('node:os'));
 vi.mock(import('node:timers/promises'));
 vi.mock(import('/@/plugin/util/exec.js'));
 vi.mock(import('/@/plugin/util/port.js'));
@@ -82,6 +84,22 @@ function createMockChildProcess(): ChildProcess & { _stdout: EventEmitter; _stde
 
 function fileNotFound(): Error {
   return Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' });
+}
+
+// One hour of mocked OS uptime: PID records written before that are from a previous boot.
+const UPTIME_SECONDS = 3600;
+
+function pidRecord(pid: number, startTime = Date.now()): string {
+  return JSON.stringify({ pid, startTime });
+}
+
+function expectPidRecordWritten(pidPath: string, pid: number, writtenAfter: number): void {
+  const content = vi.mocked(writeFile).mock.calls.find(([path]) => path === pidPath)?.[1];
+  assert(typeof content === 'string');
+  const record = JSON.parse(content);
+  expect(record).toEqual({ pid, startTime: expect.any(Number) });
+  expect(record.startTime).toBeGreaterThanOrEqual(writtenAfter);
+  expect(record.startTime).toBeLessThanOrEqual(Date.now());
 }
 
 function mockExecResult(stdout = ''): RunResult {
@@ -201,6 +219,7 @@ beforeEach(() => {
   vi.mocked(gatewayManager.getGateway).mockRejectedValue(new Error('not found'));
   vi.mocked(rename).mockResolvedValue(undefined);
   vi.mocked(readFile).mockResolvedValue('');
+  vi.mocked(uptime).mockReturnValue(UPTIME_SECONDS);
   gateway = new TestOpenshellGateway(cliToolRegistry, gatewayManager, directories, exec, notificationRegistry);
   fixture = new GatewayFixture();
   vi.mocked(spawn).mockReturnValue(fixture.process);
@@ -707,7 +726,7 @@ describe('init port allocation', () => {
     vi.mocked(gatewayManager.listGateways).mockResolvedValue([previousGateway]);
     vi.mocked(gatewayManager.getGateway).mockResolvedValue(previousGateway.metadata);
     // Signal 0 checks this test process without sending it a signal or mocking the global process.
-    vi.mocked(readFile).mockResolvedValue(String(process.pid));
+    vi.mocked(readFile).mockResolvedValue(pidRecord(process.pid));
     vi.mocked(gatewayManager.health).mockRejectedValue(new Error('previous gateway is shutting down'));
     const failListener = vi.fn();
     gateway.onDidGatewayInitFailed(failListener);
@@ -724,6 +743,22 @@ describe('init port allocation', () => {
     expect(failListener).toHaveBeenCalledExactlyOnceWith(
       `A process recorded for kaiden-local is still alive (PID ${process.pid}).`,
     );
+  });
+
+  test('auto-starts kaiden-local when the recorded PID dates from before the last restart', async () => {
+    // The PID of this test process is alive, so only the recorded start time can discard it.
+    vi.mocked(readFile).mockResolvedValueOnce(pidRecord(process.pid, Date.now() - 2 * UPTIME_SECONDS * 1000));
+    vi.mocked(gatewayManager.health)
+      .mockRejectedValueOnce(new Error('default port is not a healthy gateway'))
+      .mockResolvedValue({ status: 'healthy', version: '1.0.0' });
+    const failListener = vi.fn();
+    gateway.onDidGatewayInitFailed(failListener);
+
+    await gateway.init();
+
+    expect(unlink).toHaveBeenCalledWith(join(GATEWAY_STORAGE_DIRECTORY, 'gateway.pid'));
+    expect(failListener).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledWith(GATEWAY_BINARY, expect.arrayContaining(['--port', '29670']), expect.anything());
   });
 
   test('logs a failed removal of the stale kaiden-local registration and still auto-starts', async () => {
@@ -1568,7 +1603,7 @@ describe('startManagedGateway', () => {
 
   test('rejects when the recorded PID is still alive', async () => {
     // Signal 0 checks this test process without sending it a signal or mocking the global process.
-    vi.mocked(readFile).mockResolvedValue(String(process.pid));
+    vi.mocked(readFile).mockResolvedValue(pidRecord(process.pid));
     vi.mocked(gatewayManager.getGateway).mockResolvedValue({
       name: 'kaiden-local',
       gateway_endpoint: 'http://127.0.0.1:29670',
@@ -2879,6 +2914,7 @@ describe('gateway.pid persistence', () => {
     Object.defineProperty(proc, 'pid', { value: 12345 });
     vi.mocked(spawn).mockReturnValue(proc);
     vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.69'));
+    const before = Date.now();
 
     await gateway.createLocalGateway({
       name: 'local-dev',
@@ -2888,7 +2924,7 @@ describe('gateway.pid persistence', () => {
     });
 
     const storageDirectory = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev');
-    expect(writeFile).toHaveBeenCalledWith(join(storageDirectory, 'gateway.pid'), '12345', 'utf-8');
+    expectPidRecordWritten(join(storageDirectory, 'gateway.pid'), 12345, before);
   });
 
   test('writes gateway.pid after starting the default gateway', async () => {
@@ -2897,10 +2933,11 @@ describe('gateway.pid persistence', () => {
     Object.defineProperty(proc, 'pid', { value: 54321 });
     vi.mocked(spawn).mockReturnValue(proc);
     vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.69'));
+    const before = Date.now();
 
     await gateway.start();
 
-    expect(writeFile).toHaveBeenCalledWith(join(GATEWAY_STORAGE_DIRECTORY, 'gateway.pid'), '54321', 'utf-8');
+    expectPidRecordWritten(join(GATEWAY_STORAGE_DIRECTORY, 'gateway.pid'), 54321, before);
   });
 
   test('does not write gateway.pid when spawn provides no pid', async () => {
@@ -2960,7 +2997,7 @@ describe('gateway.pid persistence', () => {
   });
 
   test('getGatewayPid returns pid for alive process', async () => {
-    vi.mocked(readFile).mockResolvedValue('12345');
+    vi.mocked(readFile).mockResolvedValue(pidRecord(12345));
     const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
 
     const pid = await gateway.getGatewayPid({
@@ -2975,7 +3012,7 @@ describe('gateway.pid persistence', () => {
   });
 
   test('getGatewayPid returns undefined for dead process', async () => {
-    vi.mocked(readFile).mockResolvedValue('99999');
+    vi.mocked(readFile).mockResolvedValue(pidRecord(99999));
     const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => {
       const err = new Error('ESRCH') as NodeJS.ErrnoException;
       err.code = 'ESRCH';
@@ -2991,6 +3028,75 @@ describe('gateway.pid persistence', () => {
 
     expect(pid).toBeUndefined();
     killSpy.mockRestore();
+  });
+
+  test('getGatewayPid discards a pid recorded before the last restart even if the PID is alive', async () => {
+    // Signal 0 would report this test process as alive, so only the recorded start time can discard it.
+    vi.mocked(readFile).mockResolvedValue(pidRecord(process.pid, Date.now() - 2 * UPTIME_SECONDS * 1000));
+
+    const pid = await gateway.getGatewayPid({
+      canStop: false,
+      canStart: false,
+      name: 'local-dev',
+      endpoint: 'http://127.0.0.1:17675',
+    });
+
+    expect(pid).toBeUndefined();
+    expect(unlink).toHaveBeenCalledWith(join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev', 'gateway.pid'));
+  });
+
+  test('getGatewayPid keeps a legacy bare pid written since the last restart', async () => {
+    vi.mocked(readFile).mockResolvedValue(`${process.pid}\n`);
+    vi.mocked(stat).mockResolvedValue({ mtimeMs: Date.now() - 60_000 } as Stats);
+
+    const pid = await gateway.getGatewayPid({
+      canStop: false,
+      canStart: false,
+      name: 'local-dev',
+      endpoint: 'http://127.0.0.1:17675',
+    });
+
+    expect(pid).toBe(process.pid);
+    expect(stat).toHaveBeenCalledWith(join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev', 'gateway.pid'));
+    expect(unlink).not.toHaveBeenCalled();
+  });
+
+  test('getGatewayPid discards a legacy bare pid written before the last restart', async () => {
+    vi.mocked(readFile).mockResolvedValue(String(process.pid));
+    vi.mocked(stat).mockResolvedValue({ mtimeMs: Date.now() - 2 * UPTIME_SECONDS * 1000 } as Stats);
+
+    const pid = await gateway.getGatewayPid({
+      canStop: false,
+      canStart: false,
+      name: 'local-dev',
+      endpoint: 'http://127.0.0.1:17675',
+    });
+
+    expect(pid).toBeUndefined();
+    expect(unlink).toHaveBeenCalledWith(join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev', 'gateway.pid'));
+  });
+
+  test.each([
+    '',
+    '0',
+    'not a pid',
+    '{"pid":0,"startTime":1}',
+    '{"pid":12345}',
+    '{"pid":"12345","startTime":1}',
+  ])('getGatewayPid discards the malformed pid file content %j', async content => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(readFile).mockResolvedValue(content);
+    vi.mocked(stat).mockResolvedValue({ mtimeMs: Date.now() } as Stats);
+
+    const pid = await gateway.getGatewayPid({
+      canStop: false,
+      canStart: false,
+      name: 'local-dev',
+      endpoint: 'http://127.0.0.1:17675',
+    });
+
+    expect(pid).toBeUndefined();
+    expect(unlink).toHaveBeenCalledWith(join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev', 'gateway.pid'));
   });
 
   test('getGatewayPid returns undefined when no pid file exists', async () => {
