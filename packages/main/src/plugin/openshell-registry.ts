@@ -24,7 +24,13 @@ import {
   ProviderProfileCategory,
   ProviderProfileSchema,
 } from '@nvidia/openshell-sdk/raw';
-import type { OpenShellCLI, OpenShellGateway, ProviderConnectionStatus, ProviderProfile } from '@openkaiden/api';
+import type {
+  CancellationToken,
+  OpenShellCLI,
+  OpenShellGateway,
+  ProviderConnectionStatus,
+  ProviderProfile,
+} from '@openkaiden/api';
 import { inject, injectable, preDestroy } from 'inversify';
 import { parse as parseYaml } from 'yaml';
 import z from 'zod';
@@ -36,6 +42,17 @@ import type { Event } from '/@api/event.js';
 
 import { Emitter } from './events/emitter.js';
 import { Disposable } from './types/disposable.js';
+
+export interface OpenShellGatewayLifecycleEvent {
+  readonly id: string;
+}
+
+export interface OpenShellGatewayWillStartEvent extends OpenShellGatewayLifecycleEvent {
+  readonly token: CancellationToken;
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export type OpenShellGatewayDidStopEvent = OpenShellGatewayLifecycleEvent;
 
 @injectable()
 export class OpenShellRegistry implements IDisposable {
@@ -112,6 +129,12 @@ export class OpenShellRegistry implements IDisposable {
   private readonly _onDidUpdateGateway = new Emitter<OpenShellGateway>();
   readonly onDidUpdateGateway: Event<OpenShellGateway> = this._onDidUpdateGateway.event;
 
+  private readonly _onWillStartGateway = new Emitter<OpenShellGatewayWillStartEvent>();
+  readonly onWillStartGateway: Event<OpenShellGatewayWillStartEvent> = this._onWillStartGateway.event;
+
+  private readonly _onDidStopGateway = new Emitter<OpenShellGatewayDidStopEvent>();
+  readonly onDidStopGateway: Event<OpenShellGatewayDidStopEvent> = this._onDidStopGateway.event;
+
   private readonly _onDidRegisterCLI = new Emitter<OpenShellCLI>();
   readonly onDidRegisterCLI: Event<OpenShellCLI> = this._onDidRegisterCLI.event;
 
@@ -143,6 +166,28 @@ export class OpenShellRegistry implements IDisposable {
       this.apiSender.send('openshell-registry:gateway-update');
       this._onDidUnregisterGateway.fire(gateway);
     });
+  }
+
+  /** Fires onWillStartGateway and waits for every promise given to waitUntil. */
+  async fireWillStartGateway(id: string, token: CancellationToken): Promise<void> {
+    const promises: Promise<unknown>[] = [];
+    let delivered = false;
+    this._onWillStartGateway.fire({
+      id,
+      token,
+      waitUntil: promise => {
+        if (delivered) {
+          throw new Error('waitUntil can only be called synchronously');
+        }
+        promises.push(promise);
+      },
+    });
+    delivered = true;
+    await Promise.all(promises);
+  }
+
+  fireDidStopGateway(id: string): void {
+    this._onDidStopGateway.fire({ id });
   }
 
   registerCLI(cli: OpenShellCLI): Disposable {

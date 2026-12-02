@@ -29,7 +29,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 
-import { OpenShellRegistry } from './openshell-registry.js';
+import { CancellationTokenSource } from './cancellation-token.js';
+import { type OpenShellGatewayWillStartEvent, OpenShellRegistry } from './openshell-registry.js';
 import { Properties } from './util/properties.js';
 
 const apiSender: ApiSenderType = {
@@ -179,6 +180,65 @@ describe('OpenShellRegistry', () => {
       disposable.dispose();
 
       expect(listener).toHaveBeenCalledWith(gateway);
+    });
+  });
+
+  describe('gateway lifecycle events', () => {
+    test('fireWillStartGateway waits for every waitUntil promise', async () => {
+      const first = Promise.withResolvers<void>();
+      const second = Promise.withResolvers<void>();
+      const token = new CancellationTokenSource().token;
+      registry.onWillStartGateway(e => e.waitUntil(first.promise));
+      registry.onWillStartGateway(e => e.waitUntil(second.promise));
+      let settled = false;
+
+      const firing = registry.fireWillStartGateway('kaiden-local', token).then(() => (settled = true));
+      first.resolve();
+      await new Promise(resolve => setImmediate(resolve));
+      expect(settled).toBe(false);
+      second.resolve();
+      await firing;
+
+      expect(settled).toBe(true);
+    });
+
+    test('fireWillStartGateway gives listeners the gateway id and token', async () => {
+      const listener = vi.fn();
+      const token = new CancellationTokenSource().token;
+      registry.onWillStartGateway(listener);
+
+      await registry.fireWillStartGateway('kaiden-local', token);
+
+      expect(listener).toHaveBeenCalledWith(expect.objectContaining({ id: 'kaiden-local', token }));
+    });
+
+    test('fireWillStartGateway rejects when a waitUntil promise rejects', async () => {
+      registry.onWillStartGateway(e => e.waitUntil(Promise.resolve()));
+      registry.onWillStartGateway(e => e.waitUntil(Promise.reject(new Error('service failed'))));
+
+      await expect(registry.fireWillStartGateway('kaiden-local', new CancellationTokenSource().token)).rejects.toThrow(
+        'service failed',
+      );
+    });
+
+    test('waitUntil throws once the event has been delivered', async () => {
+      const events: OpenShellGatewayWillStartEvent[] = [];
+      registry.onWillStartGateway(e => events.push(e));
+
+      await registry.fireWillStartGateway('kaiden-local', new CancellationTokenSource().token);
+
+      const [event] = events;
+      assert(event);
+      expect(() => event.waitUntil(Promise.resolve())).toThrow('waitUntil can only be called synchronously');
+    });
+
+    test('fireDidStopGateway gives listeners the gateway id', () => {
+      const listener = vi.fn();
+      registry.onDidStopGateway(listener);
+
+      registry.fireDidStopGateway('kaiden-local');
+
+      expect(listener).toHaveBeenCalledWith({ id: 'kaiden-local' });
     });
   });
 

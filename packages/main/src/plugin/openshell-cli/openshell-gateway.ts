@@ -35,6 +35,7 @@ import { CliToolRegistry } from '/@/plugin/cli-tool-registry.js';
 import { Directories } from '/@/plugin/directories.js';
 import { Emitter } from '/@/plugin/events/emitter.js';
 import { OpenshellGatewayManager } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
+import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
 import { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import { Exec } from '/@/plugin/util/exec.js';
 import { getFreePort, isFreePort } from '/@/plugin/util/port.js';
@@ -88,6 +89,8 @@ interface GatewayBookkeeping {
   migrationRetryInProgress?: boolean;
   startups: Map<AbortController, Promise<void>>;
   shutdown?: Promise<void>;
+  // onWillStartGateway fired and onDidStopGateway not yet.
+  started?: boolean;
 }
 
 /**
@@ -100,6 +103,8 @@ interface GatewayBookkeeping {
  */
 @injectable()
 export class OpenshellGateway implements IAsyncDisposable {
+  protected static readonly WILL_START_TIMEOUT_MS = 60_000;
+
   readonly #defaultGatewayBookkeeping: GatewayBookkeeping = {
     startups: new Map(),
     port: DEFAULT_PORT,
@@ -143,6 +148,8 @@ export class OpenshellGateway implements IAsyncDisposable {
     private readonly exec: Exec,
     @inject(NotificationRegistry)
     private readonly notificationRegistry: NotificationRegistry,
+    @inject(OpenShellRegistry)
+    private readonly openShellRegistry: OpenShellRegistry,
   ) {}
 
   async init(): Promise<void> {
@@ -376,16 +383,18 @@ export class OpenshellGateway implements IAsyncDisposable {
     const name = options.name.trim();
     this.validateGatewayName(name, false);
     const driver = options.driver ?? this.getDefaultLocalGatewayDriver();
+    // Validated before the startup so an invalid gateway fires no lifecycle event.
+    const { port, bindAddress } = await this.validateLocalGateway(name, options);
     const gateway = this.getOrCreateGatewayBookkeeping(name);
-    await this.runGatewayStartup(gateway, signal => this.createContainerGateway(name, options, driver, signal));
+    await this.runGatewayStartup(name, gateway, signal =>
+      this.createContainerGateway(name, port, bindAddress, driver, signal),
+    );
   }
 
-  private async createContainerGateway(
+  private async validateLocalGateway(
     name: string,
     options: CreateLocalGatewayOptions,
-    driver: LocalGatewayDriver,
-    signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<{ port: number; bindAddress: string }> {
     const port = options.port;
     if (!Number.isInteger(port) || port < 1024 || port > 65_535) {
       throw new Error('Port must be an integer between 1024 and 65535');
@@ -408,8 +417,17 @@ export class OpenshellGateway implements IAsyncDisposable {
       throw new Error(`Port ${port} is already assigned to gateway "${portOwner.metadata.name}"`);
     }
     await isFreePort(port);
-    signal.throwIfAborted();
+    return { port, bindAddress };
+  }
 
+  private async createContainerGateway(
+    name: string,
+    port: number,
+    bindAddress: string,
+    driver: LocalGatewayDriver,
+    signal: AbortSignal,
+  ): Promise<void> {
+    signal.throwIfAborted();
     const binaryPath = this.getGatewayBinaryPath();
     if (!binaryPath) {
       throw new Error('openshell-gateway binary not registered in CLI tool registry');
@@ -661,10 +679,11 @@ export class OpenshellGateway implements IAsyncDisposable {
       console.log('[openshell-gateway] already running, skipping start');
       return;
     }
-    await this.runGatewayStartup(gateway, start);
+    await this.runGatewayStartup(name, gateway, start);
   }
 
   private async runGatewayStartup(
+    name: string,
     gateway: GatewayBookkeeping,
     start: (signal: AbortSignal) => Promise<void>,
   ): Promise<void> {
@@ -672,12 +691,74 @@ export class OpenshellGateway implements IAsyncDisposable {
       throw new DOMException('Gateway lifecycle has been disposed', 'AbortError');
     }
     const controller = new AbortController();
-    const promise = start(controller.signal);
+    // Deferred so the startup is registered before listeners run and a Stop from one of them cancels it.
+    const promise = Promise.resolve().then(() =>
+      this.startWithLifecycleEvents(name, gateway, controller.signal, start),
+    );
     gateway.startups.set(controller, promise);
     try {
       await promise;
     } finally {
       gateway.startups.delete(controller);
+    }
+  }
+
+  private async startWithLifecycleEvents(
+    name: string,
+    gateway: GatewayBookkeeping,
+    signal: AbortSignal,
+    start: (signal: AbortSignal) => Promise<void>,
+  ): Promise<void> {
+    // A process that exited on its own was never reported as stopped.
+    this.fireDidStopGateway(name, gateway);
+    signal.throwIfAborted();
+    gateway.started = true;
+    // The token stays live for the whole start, so it is cancelled when Stop interrupts readiness too.
+    const source = new CancellationTokenSource();
+    const onAbort = (): void => source.cancel();
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      await this.waitForStartupCheck(() => this.waitForWillStartGateway(name, source), signal);
+      await start(signal);
+    } catch (err: unknown) {
+      console.error(`Failed to start gateway "${name}"`, err);
+      // Listeners still preparing learn the start failed.
+      source.cancel();
+      // Startup errors stop the process they spawned; one that would not stop is reported by a later Stop.
+      if (!gateway.process) {
+        this.fireDidStopGateway(name, gateway);
+      }
+      throw err;
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+      source.dispose();
+    }
+  }
+
+  // Extensions get a bounded time: a listener that never settles would leave the gateway starting with no way to stop it.
+  private async waitForWillStartGateway(name: string, source: CancellationTokenSource): Promise<void> {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => {
+        source.cancel();
+        reject(
+          new Error(
+            `Extensions did not prepare gateway "${name}" within ${OpenshellGateway.WILL_START_TIMEOUT_MS / 1000}s`,
+          ),
+        );
+      }, OpenshellGateway.WILL_START_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([this.openShellRegistry.fireWillStartGateway(name, source.token), timedOut]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  private fireDidStopGateway(name: string, gateway: GatewayBookkeeping): void {
+    if (gateway.started) {
+      gateway.started = false;
+      this.openShellRegistry.fireDidStopGateway(name);
     }
   }
 
@@ -860,6 +941,11 @@ export class OpenshellGateway implements IAsyncDisposable {
           }
         }),
       );
+    }
+    // Only once the process has exited, so listeners can release what it used.
+    const bookkeeping = this.#gatewayBookkeeping.get(name);
+    if (bookkeeping) {
+      this.fireDidStopGateway(name, bookkeeping);
     }
   }
 
