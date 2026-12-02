@@ -291,14 +291,14 @@ export class OpenshellCliManager implements Disposable {
     const systemResult = await this.findOnPath(binaryBaseName);
     if (systemResult) {
       console.log(`[${binaryBaseName}] binary found in system PATH at ${systemResult.path}`);
-      return { path: systemResult.path, version: systemResult.version, installationSource: 'external' };
+      return { path: systemResult.path, version: systemResult.version, installationSource: 'path' };
     }
     if (fallbackVersion !== undefined) {
       try {
         const resolvedPath = await this.resolveFromPath(binaryBaseName);
         if (resolvedPath) {
           console.log(`[${binaryBaseName}] binary found in system PATH at ${resolvedPath}`);
-          return { path: resolvedPath, installationSource: 'external' };
+          return { path: resolvedPath, installationSource: 'path' };
         }
       } catch {
         // not on PATH

@@ -421,6 +421,17 @@ export function initExposure(): void {
     return ipcInvoke('agent-workspace:deleteOpenshellSandbox', name, gateway);
   });
 
+  contextBridge.exposeInMainWorld('installSandboxSshConfig', async (name: string, gateway: string): Promise<string> => {
+    return ipcInvoke('agent-workspace:installSandboxSshConfig', name, gateway);
+  });
+
+  contextBridge.exposeInMainWorld(
+    'findSandboxSshHost',
+    async (name: string, gateway: string): Promise<string | undefined> => {
+      return ipcInvoke('agent-workspace:findSandboxSshHost', name, gateway);
+    },
+  );
+
   // Agent Workspace Terminal
   let onDataCallbacksShellInAgentWorkspaceId = 0;
   const onDataCallbacksShellInAgentWorkspace = new Map<

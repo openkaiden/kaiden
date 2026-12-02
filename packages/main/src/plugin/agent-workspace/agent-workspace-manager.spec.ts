@@ -39,6 +39,7 @@ import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-networ
 import { OpenshellPolicyManager } from '/@/plugin/openshell-cli/openshell-policy-manager.js';
 import type { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
+import { OpenshellSshHostManager } from '/@/plugin/openshell-cli/openshell-ssh-host-manager.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
@@ -65,6 +66,7 @@ vi.mock(import('node:os'));
 vi.mock(import('js-yaml'));
 vi.mock(import('yaml'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
+vi.mock(import('/@/plugin/openshell-cli/openshell-ssh-host-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-file-transfer.js'));
 
@@ -222,6 +224,10 @@ const openshellGateway = {
   }),
 } as unknown as OpenshellGateway;
 
+// The class is automocked, so its prototype carries the mocked install/remove
+// methods and can be injected without a hand-written, cast test double.
+const openshellSshHostManager = OpenshellSshHostManager.prototype;
+
 const openshellGatewayStateManager = {
   listGateways: vi.fn(),
   refresh: vi.fn(),
@@ -329,6 +335,7 @@ beforeEach(() => {
     directories,
     openshellPolicyManager,
     openshellNetworkPolicy,
+    openshellSshHostManager,
     TEST_SHELL_COMMAND,
     new OpenshellGatewayPoller(openshellGatewayStateManager),
   );
@@ -366,6 +373,14 @@ describe('init', () => {
 
   test('registers IPC handler for startOpenshellGateway', () => {
     expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:startOpenshellGateway', expect.any(Function));
+  });
+
+  test('registers IPC handler for installSandboxSshConfig', () => {
+    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:installSandboxSshConfig', expect.any(Function));
+  });
+
+  test('registers IPC handler for findSandboxSshHost', () => {
+    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:findSandboxSshHost', expect.any(Function));
   });
 
   test('returns the default local gateway driver from the gateway service', async () => {
@@ -581,6 +596,23 @@ describe('create – OpenShell mode', () => {
           ...encodeWorkspaceLabels('/tmp/my-project'),
           [AGENT_LABEL]: 'claude',
           ...encodeWorkspaceLabels(project, PROJECT_LABEL),
+        },
+      }),
+    );
+  });
+
+  test('sets filesystem policy with /dev/pts and /dev/ptmx for PTY access at creation time', async () => {
+    await manager.create(defaultOptions);
+
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        policy: {
+          filesystem: {
+            includeWorkdir: true,
+            readOnly: ['/bin', '/usr', '/lib', '/proc', '/dev/urandom', '/etc', '/var/log'],
+            readWrite: ['/tmp', '/dev/null', '/dev/pts', '/dev/ptmx'],
+          },
+          landlock: { compatibility: 'best_effort' },
         },
       }),
     );
@@ -1199,7 +1231,6 @@ describe('create – OpenShell mode', () => {
 
     await manager.create(options);
 
-    expect(sdkSandbox.create).toHaveBeenCalledWith(expect.not.objectContaining({ policy: expect.anything() }));
     expect(openshellPolicyManager.updatePolicy).toHaveBeenCalledWith(
       'my-sandbox',
       openshellNetworkPolicy.buildPolicyObject(options.network),
@@ -1207,25 +1238,23 @@ describe('create – OpenShell mode', () => {
     );
   });
 
-  test('does not set policy for deny mode with no hosts and no model endpoint', async () => {
+  test('does not update network policy for deny mode with no hosts and no model endpoint', async () => {
     const options = { ...defaultOptions, network: { mode: 'deny' as const } };
 
     await manager.create(options);
 
-    expect(sdkSandbox.create).toHaveBeenCalledWith(expect.not.objectContaining({ policy: expect.anything() }));
     expect(openshellPolicyManager.updatePolicy).not.toHaveBeenCalled();
   });
 
-  test('does not set policy for deny mode with empty hosts and no model endpoint', async () => {
+  test('does not update network policy for deny mode with empty hosts and no model endpoint', async () => {
     const options = { ...defaultOptions, network: { mode: 'deny' as const, hosts: [] } };
 
     await manager.create(options);
 
-    expect(sdkSandbox.create).toHaveBeenCalledWith(expect.not.objectContaining({ policy: expect.anything() }));
     expect(openshellPolicyManager.updatePolicy).not.toHaveBeenCalled();
   });
 
-  test('does not set policy for allow mode with no model endpoint', async () => {
+  test('does not update network policy for allow mode with no model endpoint', async () => {
     const options = {
       ...defaultOptions,
       network: { mode: 'allow' as const, hosts: ['registry.npmjs.org'] },
@@ -1233,14 +1262,12 @@ describe('create – OpenShell mode', () => {
 
     await manager.create(options);
 
-    expect(sdkSandbox.create).toHaveBeenCalledWith(expect.not.objectContaining({ policy: expect.anything() }));
     expect(openshellPolicyManager.updatePolicy).not.toHaveBeenCalled();
   });
 
-  test('does not set policy when network is undefined and no model endpoint', async () => {
+  test('does not update network policy when network is undefined and no model endpoint', async () => {
     await manager.create(defaultOptions);
 
-    expect(sdkSandbox.create).toHaveBeenCalledWith(expect.not.objectContaining({ policy: expect.anything() }));
     expect(openshellPolicyManager.updatePolicy).not.toHaveBeenCalled();
   });
 
@@ -2024,6 +2051,26 @@ describe('deleteOpenshellSandbox', () => {
     });
   });
 
+  test('removes the SSH host installed for the deleted sandbox', async () => {
+    vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
+    vi.mocked(openshellSshHostManager.remove).mockResolvedValue(1);
+
+    await manager.deleteOpenshellSandbox('my-workspace', 'remote-gateway');
+
+    expect(openshellSshHostManager.remove).toHaveBeenCalledWith('my-workspace', 'remote-gateway');
+  });
+
+  test('still deletes the sandbox when removing its SSH host fails', async () => {
+    vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
+    vi.mocked(openshellSshHostManager.remove).mockRejectedValue(new Error('permission denied'));
+
+    await manager.deleteOpenshellSandbox('my-workspace', 'remote-gateway');
+
+    expect(sdkSandbox.delete).toHaveBeenCalledWith('my-workspace');
+    expect(rm).toHaveBeenCalled();
+    expect(mockTask.status).toBe('success');
+  });
+
   test('deletes associated secret via SECRET_LABEL', async () => {
     mockSdkListSandboxes([
       {
@@ -2039,6 +2086,44 @@ describe('deleteOpenshellSandbox', () => {
     await manager.deleteOpenshellSandbox('my-workspace', 'kaiden');
 
     expect(secretManager.remove).toHaveBeenCalledWith('my-workspace-secret', 'kaiden');
+  });
+});
+
+describe('installSandboxSshConfig', () => {
+  test('installs the SSH host of the sandbox on the requested gateway', async () => {
+    await manager.installSandboxSshConfig('my-workspace', 'remote-gateway');
+
+    expect(openshellSshHostManager.install).toHaveBeenCalledWith('my-workspace', 'remote-gateway');
+    expect(mockTask.status).toBe('success');
+    expect(mockTask.state).toBe('completed');
+  });
+
+  test('reports the failure and rethrows when the SSH host installation fails', async () => {
+    vi.mocked(openshellSshHostManager.install).mockRejectedValue(new Error('ssh config failed'));
+
+    await expect(manager.installSandboxSshConfig('my-workspace', 'remote-gateway')).rejects.toThrow(
+      'Failed to install SSH host for workspace "my-workspace": ssh config failed',
+    );
+
+    expect(mockTask.status).toBe('failure');
+    expect(mockTask.state).toBe('completed');
+  });
+});
+
+describe('findSandboxSshHost', () => {
+  test('returns the alias the sandbox is registered under', async () => {
+    vi.mocked(openshellSshHostManager.findAlias).mockResolvedValue('openshell-my-workspace.default');
+
+    await expect(manager.findSandboxSshHost('my-workspace', 'remote-gateway')).resolves.toBe(
+      'openshell-my-workspace.default',
+    );
+    expect(openshellSshHostManager.findAlias).toHaveBeenCalledWith('my-workspace', 'remote-gateway');
+  });
+
+  test('returns no alias when the sandbox is not registered', async () => {
+    vi.mocked(openshellSshHostManager.findAlias).mockResolvedValue(undefined);
+
+    await expect(manager.findSandboxSshHost('my-workspace', 'remote-gateway')).resolves.toBeUndefined();
   });
 });
 

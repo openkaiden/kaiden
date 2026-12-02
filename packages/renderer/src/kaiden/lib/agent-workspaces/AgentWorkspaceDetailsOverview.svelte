@@ -2,14 +2,18 @@
 import {
   faCode,
   faFolder,
+  faPlug,
   faServer,
   faShieldHalved,
   faTableCellsLarge,
   faWrench,
 } from '@fortawesome/free-solid-svg-icons';
+import { Button } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
+import AcpCopyButton from '/@/kaiden/lib/acp-sessions/flow/AcpCopyButton.svelte';
 import { getAgentIcon } from '/@/kaiden/lib/agent-workspaces/agent-utis';
+import { findRegisteredSshHost, registerSshHost } from '/@/kaiden/lib/agent-workspaces/ssh-registration';
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
 import { agentInfos } from '/@/kaiden/stores/agents';
 import { catalogModels } from '/@/kaiden/stores/models';
@@ -82,6 +86,41 @@ const networkLabel = $derived.by(() => {
   if (networkHosts.length > 0) return 'Developer Preset';
   return 'Deny All';
 });
+
+// Alias a sandbox was registered under from this page, so the column flips
+// from the register action to the host name without a round trip.
+let registeredSshHost = $state<{ name: string; gateway: string; alias: string } | undefined>(undefined);
+let registeringSshHost = $state(false);
+
+// The sandbox list polls and replaces every row with a new object, so track
+// only the primitives the lookup depends on: equal values keep the promise
+// stable and the column does not flash "Checking…" on every refresh.
+const sshHostName = $derived(workspaceSummary?.name);
+const sshHostGateway = $derived(workspaceSummary?.gatewayName);
+
+const sshHostPromise = $derived.by(async () => {
+  const name = sshHostName;
+  const gateway = sshHostGateway;
+  if (!name || !gateway) return undefined;
+  if (registeredSshHost?.name === name && registeredSshHost.gateway === gateway) {
+    return registeredSshHost.alias;
+  }
+  return findRegisteredSshHost(name, gateway);
+});
+
+async function handleRegisterSshHost(): Promise<void> {
+  const target = workspaceSummary;
+  if (!target) return;
+  registeringSshHost = true;
+  try {
+    const alias = await registerSshHost(target.name, target.gatewayName);
+    if (alias) {
+      registeredSshHost = { name: target.name, gateway: target.gatewayName, alias };
+    }
+  } finally {
+    registeringSshHost = false;
+  }
+}
 
 const skillsList = $derived(
   (configuration?.skills ?? []).map(path => {
@@ -173,7 +212,7 @@ function formatRelativeTime(ts: string | undefined): string {
       <h3 class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)] flex items-center gap-2 mb-3.5">
         Details
       </h3>
-      <div class="flex gap-6">
+      <div class="flex flex-wrap items-start gap-6">
         <div class="flex flex-col gap-0.5" aria-label="Status">
           <div class="text-[10px] text-[var(--pd-content-text)] opacity-60 uppercase tracking-wider">Status</div>
           <div class="text-[13px] font-semibold {statusStyle.stateColor}">
@@ -191,6 +230,35 @@ function formatRelativeTime(ts: string | undefined): string {
           <div class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">
             {networkLabel}
           </div>
+        </div>
+        <div class="flex flex-col gap-0.5 min-w-0" aria-label="SSH Host">
+          <div class="text-[10px] text-[var(--pd-content-text)] opacity-60 uppercase tracking-wider">SSH Host</div>
+          {#await sshHostPromise}
+            <div class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)] opacity-60">Checking…</div>
+          {:then sshHost}
+            {#if sshHost}
+              <div class="flex items-center gap-1 text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">
+                <span class="font-mono truncate" title={sshHost}>{sshHost}</span>
+                <AcpCopyButton text={sshHost} compact />
+              </div>
+            {:else}
+              <Button
+                type="link"
+                padding="p-0"
+                class="flex h-5 items-center text-[13px] font-semibold"
+                icon={faPlug}
+                inProgress={registeringSshHost}
+                onclick={handleRegisterSshHost}>
+                Register as SSH Host
+              </Button>
+            {/if}
+          {:catch error}
+            <div
+              class="text-[13px] font-semibold text-[var(--pd-status-terminated)]"
+              title={String(error)}>
+              Unavailable
+            </div>
+          {/await}
         </div>
       </div>
     </div>
