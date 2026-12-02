@@ -251,6 +251,8 @@ const openShellRegistry: OpenShellRegistry = {
   onDidRegisterGateway: vi.fn(),
   onDidUnregisterGateway: vi.fn(),
   onDidUpdateGateway: vi.fn(),
+  onWillStartGateway: vi.fn(),
+  onDidStopGateway: vi.fn(),
   onDidRegisterCLI: vi.fn(),
   onDidUnregisterCLI: vi.fn(),
   onDidRegisterProfile: vi.fn(),
@@ -2236,6 +2238,15 @@ test('registerGateway', async () => {
   expect(disposables.length).toBe(1);
 
   expect(openShellRegistry.registerGateway).toHaveBeenCalledWith(gateway);
+});
+
+test.each(['onWillStartGateway', 'onDidStopGateway'] as const)('openshell.%s delegates to the registry', event => {
+  const api = createApi([]);
+  const listener = vi.fn();
+
+  api.openshell[event](listener);
+
+  expect(openShellRegistry[event]).toHaveBeenCalledWith(listener, undefined, undefined);
 });
 
 test('registerCLI', async () => {

@@ -28,6 +28,8 @@ import type {
   CancellationToken,
   OpenShellCLI,
   OpenShellGateway,
+  OpenShellGatewayDidStopEvent,
+  OpenShellGatewayWillStartEvent,
   ProviderConnectionStatus,
   ProviderProfile,
 } from '@openkaiden/api';
@@ -42,17 +44,6 @@ import type { Event } from '/@api/event.js';
 
 import { Emitter } from './events/emitter.js';
 import { Disposable } from './types/disposable.js';
-
-export interface OpenShellGatewayLifecycleEvent {
-  readonly id: string;
-}
-
-export interface OpenShellGatewayWillStartEvent extends OpenShellGatewayLifecycleEvent {
-  readonly token: CancellationToken;
-  waitUntil(promise: Promise<unknown>): void;
-}
-
-export type OpenShellGatewayDidStopEvent = OpenShellGatewayLifecycleEvent;
 
 @injectable()
 export class OpenShellRegistry implements IDisposable {

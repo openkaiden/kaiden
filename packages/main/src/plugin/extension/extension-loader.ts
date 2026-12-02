@@ -1760,6 +1760,12 @@ export class ExtensionLoader implements IAsyncDisposable {
       onDidUpdateGateway: (listener, thisArg, disposableArr) => {
         return instance.openShellRegistry.onDidUpdateGateway(listener, thisArg, disposableArr);
       },
+      onWillStartGateway: (listener, thisArg, disposableArr) => {
+        return instance.openShellRegistry.onWillStartGateway(listener, thisArg, disposableArr);
+      },
+      onDidStopGateway: (listener, thisArg, disposableArr) => {
+        return instance.openShellRegistry.onDidStopGateway(listener, thisArg, disposableArr);
+      },
       registerCLI(cli: containerDesktopAPI.OpenShellCLI): containerDesktopAPI.Disposable {
         const disposable = instance.openShellRegistry.registerCLI(cli);
         disposables.push(disposable);
