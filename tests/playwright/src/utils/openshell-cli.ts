@@ -73,7 +73,7 @@ export class OpenshellCli {
   }
 
   /** Waits until the gateway answers CLI requests (Kaiden starts it asynchronously). */
-  async waitForGateway(timeout: number = TIMEOUTS.WORKSPACE_READY): Promise<void> {
+  async waitForGateway(timeout: number = TIMEOUTS.SANDBOX_READY): Promise<void> {
     await expect
       .poll(
         async () => {
@@ -95,7 +95,7 @@ export class OpenshellCli {
    * keeps it Ready; a command that exits right away leaves it Completed.
    */
   async createSandbox(name: string, command: string[]): Promise<void> {
-    await this.run(['sandbox', 'create', '--detach', '--name', name, '--', ...command], TIMEOUTS.WORKSPACE_READY);
+    await this.run(['sandbox', 'create', '--detach', '--name', name, '--', ...command], TIMEOUTS.SANDBOX_READY);
   }
 
   async deleteSandbox(name: string): Promise<void> {

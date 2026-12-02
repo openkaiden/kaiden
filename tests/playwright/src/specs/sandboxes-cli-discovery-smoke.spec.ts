@@ -17,7 +17,7 @@
  ***********************************************************************/
 
 import { workerTest as test } from '/@/fixtures/electron-app';
-import { TIMEOUTS, WORKSPACE_STATUS } from '/@/model/core/types';
+import { SANDBOX_STATUS, TIMEOUTS } from '/@/model/core/types';
 import { waitForNavigationReady } from '/@/utils/app-ready';
 import { OpenshellCli } from '/@/utils/openshell-cli';
 
@@ -31,24 +31,24 @@ let cli: OpenshellCli;
 
 const SCENARIOS = [
   {
-    id: 'WKS-DISC-01',
+    id: 'SBX-DISC-01',
     title: 'Running sandbox appears and is removed after CLI delete',
     prefix: 'cli-run',
     command: ['sleep', 'infinity'],
-    status: WORKSPACE_STATUS.RUNNING,
+    status: SANDBOX_STATUS.RUNNING,
   },
   {
-    id: 'WKS-DISC-02',
+    id: 'SBX-DISC-02',
     title: 'Sandbox whose command exited shows as completed and is removed after CLI delete',
     prefix: 'cli-done',
     command: ['true'],
-    status: WORKSPACE_STATUS.COMPLETED,
+    status: SANDBOX_STATUS.COMPLETED,
   },
 ];
 
-test.describe('Workspaces page - sandboxes created from the OpenShell CLI', { tag: '@smoke' }, () => {
-  // gateway start + sandbox create + UI status wait can each take up to WORKSPACE_READY on a cold runner
-  test.describe.configure({ timeout: TIMEOUTS.WORKSPACE_READY * 4 });
+test.describe('Sandboxes page - sandboxes created from the OpenShell CLI', { tag: '@smoke' }, () => {
+  // gateway start + sandbox create + UI status wait can each take up to SANDBOX_READY on a cold runner
+  test.describe.configure({ timeout: TIMEOUTS.SANDBOX_READY * 4 });
 
   test.beforeAll(async ({ electronApp, page, navigationBar }) => {
     await waitForNavigationReady(page);
@@ -58,18 +58,18 @@ test.describe('Workspaces page - sandboxes created from the OpenShell CLI', { ta
   });
 
   test.beforeEach(async ({ navigationBar }) => {
-    await navigationBar.navigateToWorkspacesPage();
+    await navigationBar.navigateToSandboxesPage();
   });
 
   for (const scenario of SCENARIOS) {
-    test(`[${scenario.id}] ${scenario.title}`, async ({ agentWorkspacesPage }) => {
+    test(`[${scenario.id}] ${scenario.title}`, async ({ agentSandboxesPage }) => {
       const name = `${scenario.prefix}-${Date.now().toString(36)}`;
       try {
         await cli.createSandbox(name, scenario.command);
-        await agentWorkspacesPage.waitForWorkspaceStatus(name, scenario.status);
+        await agentSandboxesPage.waitForSandboxStatus(name, scenario.status);
 
         await cli.deleteSandbox(name);
-        await agentWorkspacesPage.ensureRowDoesNotExist(name, TIMEOUTS.STANDARD);
+        await agentSandboxesPage.ensureRowDoesNotExist(name, TIMEOUTS.STANDARD);
       } finally {
         await cli.deleteSandboxIfPresent(name);
       }
