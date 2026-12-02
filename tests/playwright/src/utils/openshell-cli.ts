@@ -23,15 +23,15 @@ import { type ElectronApplication, expect, type Page } from '@playwright/test';
 
 import { TIMEOUTS } from '/@/model/core/types';
 
-const execFileAsync = promisify(execFile);
-/** Default gateway Kaiden starts and registers for the OpenShell CLI. */
-const GATEWAY = 'kaiden-local';
-
 /**
  * Drives the OpenShell CLI that Kaiden resolved, against the gateway that Kaiden started.
  * The CLI resolves gateways from the same config dir as Kaiden, so it runs with Kaiden's (isolated test) HOME.
  */
 export class OpenshellCli {
+  private static readonly execFileAsync = promisify(execFile);
+  /** Default gateway Kaiden starts and registers for the OpenShell CLI; must match KAIDEN_LOCAL_GATEWAY_NAME in packages/api. */
+  private static readonly LOCAL_GATEWAY_NAME = 'kaiden-local';
+
   private constructor(
     private readonly binaryPath: string,
     private readonly env: NodeJS.ProcessEnv,
@@ -68,7 +68,11 @@ export class OpenshellCli {
   }
 
   private async run(args: string[], timeout: number = TIMEOUTS.STANDARD): Promise<string> {
-    const { stdout } = await execFileAsync(this.binaryPath, ['-g', GATEWAY, ...args], { env: this.env, timeout });
+    const { stdout } = await OpenshellCli.execFileAsync(
+      this.binaryPath,
+      ['-g', OpenshellCli.LOCAL_GATEWAY_NAME, ...args],
+      { env: this.env, timeout },
+    );
     return stdout;
   }
 
@@ -81,11 +85,15 @@ export class OpenshellCli {
             await this.run(['sandbox', 'list'], TIMEOUTS.SHORT);
             return true;
           } catch (err: unknown) {
-            console.log(`[openshell-cli] gateway "${GATEWAY}" not reachable yet:`, err);
+            console.log(`[openshell-cli] gateway "${OpenshellCli.LOCAL_GATEWAY_NAME}" not reachable yet:`, err);
             return false;
           }
         },
-        { timeout, intervals: [2_000], message: `OpenShell gateway "${GATEWAY}" not reachable from the CLI` },
+        {
+          timeout,
+          intervals: [2_000],
+          message: `OpenShell gateway "${OpenshellCli.LOCAL_GATEWAY_NAME}" not reachable from the CLI`,
+        },
       )
       .toBe(true);
   }
