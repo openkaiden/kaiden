@@ -27,6 +27,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { inject, injectable, preDestroy } from 'inversify';
 import Mustache from 'mustache';
+import { gte } from 'semver';
 import { parse as parseToml } from 'smol-toml';
 import z from 'zod';
 
@@ -60,7 +61,10 @@ const STOP_TIMEOUT_MS = 5000;
 // A gateway killed before its graceful shutdown completes keeps its supervisor session ownership,
 // so the next gateway rejects the sandbox supervisors until that ownership expires.
 const GRACEFUL_STOP_TIMEOUT_MS = 60_000;
-const SUPERVISOR_IMAGE_BASE = 'ghcr.io/nvidia/openshell/supervisor';
+// OpenShell publishes images to Quay starting with 0.1.10; earlier releases stay on GHCR only.
+const SUPERVISOR_IMAGE_BASE = 'quay.io/ai-openshell/supervisor';
+const LEGACY_SUPERVISOR_IMAGE_BASE = 'ghcr.io/nvidia/openshell/supervisor';
+const SUPERVISOR_IMAGE_QUAY_MIN_VERSION = '0.1.10';
 const GATEWAY_LOG_FILENAME = 'gateway.log';
 const GATEWAY_PID_FILENAME = 'gateway.pid';
 const GATEWAY_CONFIG_FILENAME = 'gateway.toml';
@@ -1100,6 +1104,11 @@ export class OpenshellGateway implements IAsyncDisposable {
     return token;
   }
 
+  private getSupervisorImage(version: string): string {
+    const base = gte(version, SUPERVISOR_IMAGE_QUAY_MIN_VERSION) ? SUPERVISOR_IMAGE_BASE : LEGACY_SUPERVISOR_IMAGE_BASE;
+    return `${base}:${version}`;
+  }
+
   private async createGatewayConfig(
     binaryPath: string,
     driver: LocalGatewayDriver,
@@ -1111,7 +1120,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       if (!image) {
         try {
           const version = await this.getGatewayVersion(binaryPath, signal);
-          image = `${SUPERVISOR_IMAGE_BASE}:${version}`;
+          image = this.getSupervisorImage(version);
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           console.warn(`[openshell-gateway] unable to detect version for supervisor pinning: ${message}`);
@@ -1296,7 +1305,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     await this.generateCerts(binaryPath, storageDirectory, signal, true);
     let supervisorImage: string | undefined;
     try {
-      supervisorImage = `${SUPERVISOR_IMAGE_BASE}:${await this.getGatewayVersion(binaryPath, signal)}`;
+      supervisorImage = this.getSupervisorImage(await this.getGatewayVersion(binaryPath, signal));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn(`[openshell-gateway] unable to detect version for supervisor pinning: ${message}`);

@@ -804,6 +804,18 @@ describe('createLocalGateway', () => {
     expect(gatewayManager.addGateway).not.toHaveBeenCalled();
   });
 
+  test('pins the Quay supervisor image for a podman gateway on 0.1.10', async () => {
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.1.10'));
+
+    await gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675, driver: 'podman' });
+
+    expect(writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('gateway.toml'),
+      expect.stringContaining('supervisor_image = "quay.io/ai-openshell/supervisor:0.1.10"'),
+      'utf-8',
+    );
+  });
+
   test('allows a port number used by a remote gateway', async () => {
     vi.mocked(gatewayManager.listGateways).mockResolvedValue([
       listed('remote-gw', 'https://gateway.example.com:17675', { is_remote: true }),
@@ -2671,6 +2683,22 @@ describe('gateway config generation', () => {
     expect(writeFile).toHaveBeenCalledWith(
       GATEWAY_CONFIG_PATH,
       expect.stringContaining('supervisor_image = "ghcr.io/nvidia/openshell/supervisor:0.0.69"'),
+      'utf-8',
+    );
+  });
+
+  test.each([
+    { version: '0.1.9', image: 'ghcr.io/nvidia/openshell/supervisor:0.1.9' },
+    { version: '0.1.10', image: 'quay.io/ai-openshell/supervisor:0.1.10' },
+    { version: '0.2.0', image: 'quay.io/ai-openshell/supervisor:0.2.0' },
+  ])('pins supervisor image $image for gateway version $version', async ({ version, image }) => {
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult(`openshell-gateway ${version}`));
+
+    await gateway.start({ driver: 'podman' });
+
+    expect(writeFile).toHaveBeenCalledWith(
+      GATEWAY_CONFIG_PATH,
+      expect.stringContaining(`supervisor_image = "${image}"`),
       'utf-8',
     );
   });
