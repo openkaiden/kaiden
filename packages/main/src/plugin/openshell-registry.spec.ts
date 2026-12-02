@@ -24,13 +24,19 @@ import {
   ProviderCredentialRefreshStrategy,
   ProviderProfileCategory,
 } from '@nvidia/openshell-sdk/raw';
-import type { OpenShellCLI, OpenShellGateway, ProviderConnectionStatus, ProviderProfile } from '@openkaiden/api';
+import type {
+  OpenShellCLI,
+  OpenShellGateway,
+  OpenShellGatewayWillStartEvent,
+  ProviderConnectionStatus,
+  ProviderProfile,
+} from '@openkaiden/api';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 
 import { CancellationTokenSource } from './cancellation-token.js';
-import { type OpenShellGatewayWillStartEvent, OpenShellRegistry } from './openshell-registry.js';
+import { OpenShellRegistry } from './openshell-registry.js';
 import { Properties } from './util/properties.js';
 
 const apiSender: ApiSenderType = {

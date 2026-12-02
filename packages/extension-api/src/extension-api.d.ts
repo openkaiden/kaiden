@@ -5637,6 +5637,23 @@ declare module '@openkaiden/api' {
     readonly features: OpenShellGatewayFeatures;
   }
 
+  export interface OpenShellGatewayLifecycleEvent {
+    /** Gateway name, e.g. `kaiden-local`; stable across restarts. */
+    readonly id: string;
+  }
+
+  export interface OpenShellGatewayWillStartEvent extends OpenShellGatewayLifecycleEvent {
+    /** Cancelled when the start is cancelled. */
+    readonly token: CancellationToken;
+    /**
+     * Delay the start until `promise` settles. Call it synchronously from the listener, it throws otherwise.
+     * The start fails if `promise` rejects or does not settle within 60s.
+     */
+    waitUntil(promise: Promise<unknown>): void;
+  }
+
+  export type OpenShellGatewayDidStopEvent = OpenShellGatewayLifecycleEvent;
+
   export interface OpenShellSandboxInfo {
     readonly id: string;
     readonly name: string;
@@ -5705,6 +5722,10 @@ declare module '@openkaiden/api' {
     export const onDidRegisterGateway: Event<OpenShellGateway>;
     export const onDidUnregisterGateway: Event<OpenShellGateway>;
     export const onDidUpdateGateway: Event<OpenShellGateway>;
+    /** Fired before each start of a gateway process managed by Kaiden. */
+    export const onWillStartGateway: Event<OpenShellGatewayWillStartEvent>;
+    /** Fired once a managed gateway process has stopped, including after a failed start. Not awaited. */
+    export const onDidStopGateway: Event<OpenShellGatewayDidStopEvent>;
     export function registerCLI(cli: OpenShellCLI): Disposable;
     export const onDidRegisterCLI: Event<OpenShellCLI>;
     export const onDidUnregisterCLI: Event<OpenShellCLI>;
