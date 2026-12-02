@@ -63,14 +63,19 @@ describe('activate', () => {
 
   // TODO: enable openshell runtime once goose is wired into the image builder
 
-  test('registered agent supports non-vertexai model types', async () => {
+  test.each([
+    { provider: 'openai', supported: true },
+    { provider: 'gemini', supported: true },
+    { provider: 'ollama', supported: true },
+    { provider: 'anthropic', supported: true },
+    { provider: 'cursor', supported: false },
+    { provider: 'mistral', supported: false },
+    { provider: 'vertexai', supported: false },
+  ])('registered agent $provider model type support is $supported', async ({ provider, supported }) => {
     await activate(extensionContextMock);
 
     const agent = vi.mocked(agents.registerAgent).mock.calls[0]![0];
-    expect(agent.isSupportedModelType!({ name: 'gemini' })).toBeTruthy();
-    expect(agent.isSupportedModelType!({ name: 'openai' })).toBeTruthy();
-    expect(agent.isSupportedModelType!({ name: 'anthropic' })).toBeTruthy();
-    expect(agent.isSupportedModelType!({ name: 'vertexai' })).toBeFalsy();
+    expect(agent.isSupportedModelType!({ name: provider })).toBe(supported);
   });
 
   test('registers agent with config.yaml configuration file', async () => {

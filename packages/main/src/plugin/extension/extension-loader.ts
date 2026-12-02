@@ -420,7 +420,6 @@ export class ExtensionLoader implements IAsyncDisposable {
         'kaiden.copilot',
         'kaiden.cursor',
         'kaiden.gemini',
-        'kaiden.goose',
         'kaiden.mistral',
         'kaiden.openclaw',
       ]);

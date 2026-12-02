@@ -864,13 +864,24 @@ test('should enable a subset of agents by default', () => {
   expect(disabled).toContain('kaiden.copilot');
   expect(disabled).toContain('kaiden.cursor');
   expect(disabled).toContain('kaiden.gemini');
-  expect(disabled).toContain('kaiden.goose');
   expect(disabled).toContain('kaiden.mistral');
   expect(disabled).toContain('kaiden.openclaw');
   // Ensure the default-enabled agents are NOT in the disabled list
   expect(disabled).not.toContain('kaiden.claude');
   expect(disabled).not.toContain('kaiden.opencode');
   expect(disabled).not.toContain('kaiden.codex');
+  expect(disabled).not.toContain('kaiden.goose');
+});
+
+test('should honor a user-configured disabled extensions list over the default', () => {
+  const savedList = ['kaiden.goose'];
+  configurationRegistryGetConfigurationMock.mockReturnValue({
+    get: () => savedList,
+  });
+
+  const disabled = extensionLoader.getDisabledExtensionIds();
+
+  expect(disabled).toEqual(savedList);
 });
 
 test('Verify disable extension updates configuration', async () => {

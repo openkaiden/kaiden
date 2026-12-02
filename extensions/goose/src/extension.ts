@@ -27,6 +27,8 @@ const GOOSE_PROVIDER_MAPPING: Record<string, string> = {
   gemini: 'openai',
 };
 
+const GOOSE_UNSUPPORTED_PROVIDERS: ReadonlySet<string> = new Set(['cursor', 'mistral', 'vertexai']);
+
 const GooseExtensionEntrySchema = z.looseObject({
   name: z.string(),
   type: z.string(),
@@ -95,7 +97,7 @@ export async function activate(extensionContext: ExtensionContext): Promise<void
     ],
     destinationSkillsFolder: '${HOME}/.agents/skills',
     isSupportedModelType(type: ModelType): boolean {
-      return type.name !== 'vertexai';
+      return !GOOSE_UNSUPPORTED_PROVIDERS.has(type.name);
     },
     async preWorkspaceStart(context: AgentWorkspaceContext): Promise<void> {
       const provider = context.model.llmMetadata?.name;
