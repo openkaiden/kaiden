@@ -4,15 +4,17 @@
 
 Kaiden runs OpenShell sandboxes; people reach them from host tools: a terminal, Visual Studio Code, an agentic development environment (ADE). Kaiden does not implement remote access itself: extensions provide it.
 
-An extension advertises the `remote-access` capability and contributes what its tool needs:
+Extensions advertise one of two independent capabilities: `remote-access` for a way into the sandbox, and `sandbox-policy-contributor` for paths that processes inside the sandbox need.
 
-| Extension           | Depends on          | Contributes                                      |
-| ------------------- | ------------------- | ------------------------------------------------ |
-| SSH Host            | —                   | SSH host entries in the user's SSH configuration |
-| Generic ADE Support | SSH Host            | read-write `/dev/pts` in the sandbox policy      |
-| Visual Studio Code  | Generic ADE Support | read-write `/dev/ptmx` in the sandbox policy     |
+| Extension           | Depends on          | Advertises                   | Contributes                                      |
+| ------------------- | ------------------- | ---------------------------- | ------------------------------------------------ |
+| SSH Host            | —                   | `remote-access`              | SSH host entries in the user's SSH configuration |
+| Generic ADE Support | SSH Host            | `sandbox-policy-contributor` | read-write `/dev/pts` in the sandbox policy      |
+| Visual Studio Code  | Generic ADE Support | `sandbox-policy-contributor` | read-write `/dev/ptmx` in the sandbox policy     |
 
-Kaiden owns the UI: one **Enable remote access** checkbox in the creation wizard and one remote access section in the sandbox details, shown only while a provider is active. Checking the box applies every provider's policy grants to the new sandbox and lets each provider register it.
+The two capabilities are separate on purpose: a read-write path is a sandbox policy concern, and Kaiden applies it without knowing what the connection is.
+
+Kaiden owns the UI: one **Enable remote access** checkbox in the creation wizard and one remote access section in the sandbox details. The checkbox appears only while a remote-access provider is available; checking it merges every active policy contribution into the new sandbox and lets the provider register it.
 
 Interactive SSH needs no grant: OpenShell allocates the session PTY outside the sandbox. The grants serve processes inside the sandbox, such as VS Code Server, that allocate their own.
 
@@ -20,23 +22,23 @@ Out of scope: SSH servers or SSH configuration inside the sandbox, SSH clients t
 
 ## 2. Composition
 
-Providers depend on each other with the extension manifest's `extensionDependencies`, which Kaiden already enforces: a provider activates only when its dependencies are active. Remote access therefore always includes SSH, and the ADE grants stack on top of it.
+Extensions depend on each other with the extension manifest's `extensionDependencies`, which Kaiden already enforces: an extension activates only when its dependencies are active. Remote access therefore always includes SSH, and the ADE grants stack on top of it.
 
-When a sandbox is created with remote access enabled, Kaiden merges the grants of every active provider into the create request, then notifies each provider once the sandbox exists. With SSH Host alone the sandbox gets an SSH entry and no policy; installing an ADE extension adds its grant to every sandbox created with the checkbox ticked. Grants can only be applied at creation, so the box means "make this sandbox usable by my development tools".
+When a sandbox is created with remote access enabled, Kaiden merges every active policy contribution into the create request, then lets the remote-access provider register the sandbox once it exists. With SSH Host alone the sandbox gets an SSH entry and no policy; installing an ADE extension adds its grant to every sandbox created with the checkbox ticked. Grants can only be applied at creation, so the box means "make this sandbox usable by my development tools".
 
 ## 3. Requirements
 
 ### 3.1 Capability and UI
 
-- **R1** — Kaiden shows the wizard checkbox and the details section only while at least one installed, enabled extension advertises `remote-access`, and hides both otherwise. With no provider, Kaiden reads and writes no SSH configuration and sends no grants.
+- **R1** — Kaiden shows the wizard checkbox only while an installed, enabled extension advertises `remote-access` and can act (R9); it shows the details section only while such an extension is installed and enabled. With no remote-access provider, Kaiden reads and writes no SSH configuration and applies no policy contribution.
 - **R2** — The wizard shows one **Enable remote access** checkbox, not one per extension, naming no provider and showing no icon. It starts unchecked, including on "Use all defaults and create sandbox", and no setting changes that. Its description says that tools in the sandbox get PTY access that cannot be revoked, and that an SSH host entry will be written.
-- **R3** — The details show one **Remote access** section while a provider is active. Providers supply the state and perform the operations; Kaiden owns the label, layout and placement. The section shows the connection string with a one-action copy when enabled, an explicit "not enabled" state otherwise, and exactly one action at a time: **Enable remote access** when not enabled or in error, **Disable remote access** when enabled. The state is read live. Enabling from the details writes or repairs the SSH entry only; it never changes the sandbox policy.
-- **R4** — A provider that cannot activate contributes no grants, no state and no action, and Kaiden reports the missing dependency as it does for any extension. Disabling SSH Host therefore disables the ADE providers too.
+- **R3** — The details show one **Remote access** section while a remote-access provider is active. Providers supply the state and perform the operations; Kaiden owns the label, layout and placement. The section shows the connection string with a one-action copy when enabled, an explicit "not enabled" state otherwise, and exactly one action at a time: **Enable remote access** when not enabled or in error, **Disable remote access** when enabled. The state is read live. Enabling from the details writes or repairs the SSH entry only; it never changes the sandbox policy.
+- **R4** — An extension that cannot activate contributes no grants, no state and no action, and Kaiden reports the missing dependency as it does for any extension. Disabling SSH Host therefore disables the ADE providers too.
 
 ### 3.2 Policy grants
 
-- **R5** — A provider declares its grants as absolute, read-write sandbox paths. Kaiden merges them, deduplicates them, and applies them on top of OpenShell's default policy when the checkbox is ticked. Grants are additive: no provider can remove, weaken or redefine a default path or another provider's grant. An invalid grant is refused with an error naming the provider and the path.
-- **R6** — With the checkbox unticked, no policy is sent and the sandbox keeps OpenShell's default, exactly as if Kaiden had no providers.
+- **R5** — Grants are contributed through `sandbox-policy-contributor`, independently of `remote-access`: a contributor declares absolute, read-write sandbox paths and nothing else, and a remote-access provider never declares one. Kaiden validates every path (absolute, non-empty, deduplicated) and applies the merged set on top of OpenShell's default policy when the checkbox is ticked. Grants are additive: none can remove, weaken or redefine a default path or another extension's grant. An invalid grant is refused with an error naming the extension and the path.
+- **R6** — With the checkbox unticked, no policy is sent and the sandbox keeps OpenShell's default, exactly as if no extension were installed.
 - **R7** — Grants are create-time only. Kaiden must not offer to add, change or remove them on an existing sandbox, and must not recreate a sandbox to gain them. The wizard description states that they last for the sandbox's lifetime, cannot be revoked, and are readable and writable by every process in the sandbox running as the sandbox user.
 - **R8** — Plain SSH must never warn about missing grants: interactive SSH does not need them. Only a client that needs a grant may report it, naming itself and reading the sandbox's effective policy. A missing grant must never be described as breaking `ssh`.
 
@@ -53,16 +55,16 @@ When a sandbox is created with remote access enabled, Kaiden merges the grants o
 
 ### 3.4 Generic ADE Support extension
 
-- **R17** — Generic ADE Support depends on SSH Host and advertises `remote-access`. It contributes exactly one grant, read-write `/dev/pts`, for ADEs that allocate PTYs inside the sandbox. It contributes no SSH configuration and no UI of its own.
+- **R17** — Generic ADE Support depends on SSH Host and advertises `sandbox-policy-contributor`. It contributes exactly one grant, read-write `/dev/pts`, for ADEs that allocate PTYs inside the sandbox. It advertises no `remote-access`, contributes no SSH configuration and has no UI of its own.
 
 ### 3.5 Visual Studio Code extension
 
-- **R18** — The Visual Studio Code extension depends on Generic ADE Support and advertises `remote-access`. It contributes exactly one grant, read-write `/dev/ptmx`, and ships the Visual Studio Code logo as its extension icon. It contributes no SSH configuration and no UI of its own.
+- **R18** — The Visual Studio Code extension depends on Generic ADE Support and advertises `sandbox-policy-contributor`. It contributes exactly one grant, read-write `/dev/ptmx`, and ships the Visual Studio Code logo as its extension icon. It advertises no `remote-access`, contributes no SSH configuration and has no UI of its own.
 
 ## 4. Acceptance criteria
 
-**AC1 — No provider installed**
-The wizard shows no checkbox, the details show no section, no SSH configuration is read or written, and every sandbox keeps the default policy.
+**AC1 — No remote-access provider**
+The wizard shows no checkbox, the details show no section, no SSH configuration is read or written, and every sandbox keeps the default policy, whatever policy contributors are installed.
 
 **AC2 — SSH Host only**
 With the checkbox ticked, the sandbox gets one entry, `ssh -tt <alias> tty` succeeds, and the policy is unchanged.
