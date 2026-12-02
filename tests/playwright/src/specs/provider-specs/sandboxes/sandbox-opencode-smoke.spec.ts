@@ -19,13 +19,13 @@
 import { expect, test } from '/@/fixtures/provider-fixtures';
 import { CODING_AGENT, OPENAI_SMOKE_MODEL, TERMINAL_READY_PATTERNS, TIMEOUTS } from '/@/model/core/types';
 
-import { registerWorkspaceLifecycleTests } from './helpers/workspace-lifecycle-helper';
+import { registerSandboxLifecycleTests } from './helpers/sandbox-lifecycle-helper';
 
 test.describe
-  .serial('OpenCode agent workspace with OpenAI model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OPENAI',
-      workspaceName: 'opencode-openai',
+  .serial('OpenCode agent sandbox with OpenAI model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OPENAI',
+      sandboxName: 'opencode-openai',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'openai',
       selectModel: async createPage => createPage.searchAndSelectModel(OPENAI_SMOKE_MODEL),
@@ -39,10 +39,10 @@ test.describe
   });
 
 test.describe
-  .serial('OpenCode agent workspace without a project folder', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OPENAI-NOFOLDER',
-      workspaceName: 'opencode-nofolder',
+  .serial('OpenCode agent sandbox without a project folder', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OPENAI-NOFOLDER',
+      sandboxName: 'opencode-nofolder',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'openai',
       noProjectFolder: true,
@@ -57,12 +57,12 @@ test.describe
   });
 
 test.describe
-  .serial('OpenCode agent workspace with Gemini model', { tag: '@workspace-provider' }, () => {
+  .serial('OpenCode agent sandbox with Gemini model', { tag: '@sandbox-provider' }, () => {
     test.skip(true, 'Gemini is not part of the 0.4.0 release');
 
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-GEMINI',
-      workspaceName: 'opencode-gemini',
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-GEMINI',
+      sandboxName: 'opencode-gemini',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'gemini',
       selectModel: async createPage => createPage.searchAndSelectDefault('gemini', 'Gemini'),
@@ -75,10 +75,10 @@ test.describe
   });
 
 test.describe
-  .serial('OpenCode agent workspace with Anthropic model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-ANTHROPIC',
-      workspaceName: 'opencode-anthropic',
+  .serial('OpenCode agent sandbox with Anthropic model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-ANTHROPIC',
+      sandboxName: 'opencode-anthropic',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'claude',
       selectModel: async createPage => createPage.searchAndSelectDefault('claude', 'Claude'),
@@ -91,10 +91,10 @@ test.describe
   });
 
 test.describe
-  .serial('OpenCode agent workspace with Mistral model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-MISTRAL',
-      workspaceName: 'opencode-mistral',
+  .serial('OpenCode agent sandbox with Mistral model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-MISTRAL',
+      sandboxName: 'opencode-mistral',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'mistral',
       selectModel: async createPage => createPage.searchAndSelectDefault('mistral', 'Mistral'),
@@ -107,10 +107,10 @@ test.describe
   });
 
 test.describe
-  .serial('OpenCode agent workspace with Ollama model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OLLAMA',
-      workspaceName: 'opencode-ollama',
+  .serial('OpenCode agent sandbox with Ollama model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OLLAMA',
+      sandboxName: 'opencode-ollama',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'ollama',
       selectModel: async createPage => createPage.searchAndSelectByRuntime('ollama', 'Ollama'),
@@ -124,10 +124,10 @@ test.describe
   });
 
 test.describe
-  .serial('OpenCode agent workspace with RamaLama model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-RAMALAMA',
-      workspaceName: 'opencode-ramalama',
+  .serial('OpenCode agent sandbox with RamaLama model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-RAMALAMA',
+      sandboxName: 'opencode-ramalama',
       agent: CODING_AGENT.OPENCODE,
       requiredResource: 'ramalama',
       selectModel: async createPage => createPage.searchAndSelectByRuntime('ramalama', 'RamaLama'),

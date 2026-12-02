@@ -15,8 +15,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-summary: Run the workspace provider Playwright project
-test: bash ../scripts/workspace-provider.sh
+summary: Run the sandbox provider Playwright project
+test: bash ../scripts/sandbox-provider.sh
 # Below the action's ~200m polling window, itself below the 240m job timeout,
 # so an overrunning test still returns a Testing Farm result.
 duration: 180m

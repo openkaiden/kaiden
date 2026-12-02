@@ -26,12 +26,12 @@ import {
   type NetworkAccessLevel,
   PROVIDERS,
   type ResourceId,
+  type SandboxCustomMount,
   TIMEOUTS,
-  type WorkspaceCustomMount,
 } from '/@/model/core/types';
-import type { AgentWorkspaceCreatePage } from '/@/model/pages/agent-workspace-create-page';
+import type { AgentSandboxCreatePage } from '/@/model/pages/agent-sandbox-create-page';
 
-import { registerWorkspaceLifecycleTests } from './workspace-lifecycle-helper';
+import { registerSandboxLifecycleTests } from './sandbox-lifecycle-helper';
 
 export const CUSTOM_MOUNT_TARGET = '$SOURCES/e2e-custom';
 export const CUSTOM_MOUNT_TARGET_2 = '$SOURCES/e2e-custom-2';
@@ -45,12 +45,10 @@ function skipTestTitle(scenarioId: string, skipReason: string): string {
 /** Must match packages/api SANDBOX_NAME_MAX_LENGTH (OpenShell DNS-1123 limit). */
 export const SANDBOX_NAME_MAX_LENGTH = 19;
 
-export const CUSTOM_RW_MOUNT: WorkspaceCustomMount[] = [{ host: '', target: CUSTOM_MOUNT_TARGET, readOnly: false }];
-export const CUSTOM_RO_MOUNT: WorkspaceCustomMount[] = [{ host: '', target: CUSTOM_MOUNT_TARGET, readOnly: true }];
-export const CUSTOM_DEFAULT_TARGET_MOUNT: WorkspaceCustomMount[] = [
-  { host: CUSTOM_MOUNT_DEFAULT_HOST, readOnly: false },
-];
-export const CUSTOM_MULTI_MOUNTS: WorkspaceCustomMount[] = [
+export const CUSTOM_RW_MOUNT: SandboxCustomMount[] = [{ host: '', target: CUSTOM_MOUNT_TARGET, readOnly: false }];
+export const CUSTOM_RO_MOUNT: SandboxCustomMount[] = [{ host: '', target: CUSTOM_MOUNT_TARGET, readOnly: true }];
+export const CUSTOM_DEFAULT_TARGET_MOUNT: SandboxCustomMount[] = [{ host: CUSTOM_MOUNT_DEFAULT_HOST, readOnly: false }];
+export const CUSTOM_MULTI_MOUNTS: SandboxCustomMount[] = [
   { host: '', target: CUSTOM_MOUNT_TARGET, readOnly: false },
   { host: '', target: CUSTOM_MOUNT_TARGET_2, readOnly: false },
 ];
@@ -66,17 +64,17 @@ const NETWORK_TAG: Record<NetworkAccessLevel, string> = {
 };
 
 export interface SandboxScenario {
-  /** Test ID segment after WKS-{AGENT}-, aligned with @fs-* / @net-* tags. */
+  /** Test ID segment after SBX-{AGENT}-, aligned with @fs-* / @net-* tags. */
   id: string;
   /**
    * Short kebab-case segment for the OpenShell sandbox name.
    * Final name is `{prefix}-{slug}` (≤ 19 chars). Prefer readable slugs
    * like `none-dev`, `cust-multi`, `deny-host` over single-letter codes.
    */
-  workspaceSlug: string;
+  sandboxSlug: string;
   fileAccess: FileAccessLevel;
   network: NetworkAccessLevel;
-  customMounts?: WorkspaceCustomMount[];
+  customMounts?: SandboxCustomMount[];
   denyHosts?: string[];
   additionalHosts?: string[];
   skipReason?: string;
@@ -85,10 +83,10 @@ export interface SandboxScenario {
 export interface SandboxAgentSetup {
   testIdBase: string;
   describeAgent: string;
-  agent: Parameters<typeof registerWorkspaceLifecycleTests>[2]['agent'];
+  agent: Parameters<typeof registerSandboxLifecycleTests>[2]['agent'];
   requiredResource: ResourceId;
-  workspacePrefix: string;
-  selectModel: (createPage: AgentWorkspaceCreatePage) => Promise<string | undefined>;
+  sandboxPrefix: string;
+  selectModel: (createPage: AgentSandboxCreatePage) => Promise<string | undefined>;
   terminalReadyPatterns: readonly RegExp[];
   promptTest: {
     prompt: string;
@@ -171,7 +169,7 @@ function networkModifierTags(scenario: SandboxScenario): string[] {
 
 export function buildScenarioTags(scenario: SandboxScenario): string[] {
   return [
-    '@workspace-sandbox',
+    '@sandbox-policy',
     FILESYSTEM_TAG[scenario.fileAccess],
     NETWORK_TAG[scenario.network],
     ...filesystemModifierTags(scenario),
@@ -179,15 +177,15 @@ export function buildScenarioTags(scenario: SandboxScenario): string[] {
   ];
 }
 
-export function buildWorkspaceName(workspacePrefix: string, slug: string): string {
-  const workspaceName = `${workspacePrefix}-${slug}`;
-  if (workspaceName.length > SANDBOX_NAME_MAX_LENGTH) {
+export function buildSandboxName(sandboxPrefix: string, slug: string): string {
+  const sandboxName = `${sandboxPrefix}-${slug}`;
+  if (sandboxName.length > SANDBOX_NAME_MAX_LENGTH) {
     throw new Error(
-      `Workspace name "${workspaceName}" is ${workspaceName.length} chars; ` +
+      `Sandbox name "${sandboxName}" is ${sandboxName.length} chars; ` +
         `must be ≤ ${SANDBOX_NAME_MAX_LENGTH} (OpenShell sandbox name limit)`,
     );
   }
-  return workspaceName;
+  return sandboxName;
 }
 
 export function registerSandboxMatrixTests(
@@ -211,7 +209,7 @@ export function registerSandboxMatrixTests(
           }
           const settingsPage = await workerNavigationBar.navigateToSettingsPage();
           await settingsPage.createResource(agent.requiredResource, credentials);
-          await workerNavigationBar.navigateToWorkspacesPage();
+          await workerNavigationBar.navigateToSandboxesPage();
         }
       });
 
@@ -228,7 +226,7 @@ export function registerSandboxMatrixTests(
       });
 
       for (const scenario of scenarios) {
-        const workspaceName = buildWorkspaceName(agent.workspacePrefix, scenario.workspaceSlug);
+        const sandboxName = buildSandboxName(agent.sandboxPrefix, scenario.sandboxSlug);
         const description = scenarioDescription(scenario);
         const describeOptions = { tag: buildScenarioTags(scenario) };
 
@@ -240,10 +238,10 @@ export function registerSandboxMatrixTests(
         }
 
         test.describe.serial(scenario.id, describeOptions, () => {
-          registerWorkspaceLifecycleTests(test, expect, {
-            testIdPrefix: `WKS-${agent.testIdBase}-${scenario.id}`,
+          registerSandboxLifecycleTests(test, expect, {
+            testIdPrefix: `SBX-${agent.testIdBase}-${scenario.id}`,
             scenarioId: scenario.id,
-            workspaceName,
+            sandboxName,
             agent: agent.agent,
             requiredResource: agent.requiredResource,
             manageResource: false,

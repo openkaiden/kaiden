@@ -22,7 +22,7 @@ import { type FilesystemBadge, type NetworkAccessLevel, TIMEOUTS } from '/@/mode
 
 import { BasePage } from './base-page';
 
-export class AgentWorkspaceOverviewPage extends BasePage {
+export class AgentSandboxOverviewPage extends BasePage {
   readonly filesystemCard: Locator;
   readonly networkSection: Locator;
 

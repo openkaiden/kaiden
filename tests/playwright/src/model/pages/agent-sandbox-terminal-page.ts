@@ -22,7 +22,7 @@ import { TIMEOUTS } from '/@/model/core/types';
 
 import { BasePage } from './base-page';
 
-export class AgentWorkspaceTerminalPage extends BasePage {
+export class AgentSandboxTerminalPage extends BasePage {
   readonly tabContentRegion: Locator;
   readonly terminalContainer: Locator;
   readonly emptyTerminalMessage: Locator;
@@ -41,14 +41,11 @@ export class AgentWorkspaceTerminalPage extends BasePage {
 
   async waitForLoad(): Promise<void> {
     await expect(this.terminalContainer.or(this.emptyTerminalMessage)).toBeVisible({
-      timeout: TIMEOUTS.WORKSPACE_READY,
+      timeout: TIMEOUTS.SANDBOX_READY,
     });
   }
 
-  async waitForTerminalContent(
-    textOrRegex: string | RegExp,
-    timeout: number = TIMEOUTS.WORKSPACE_READY,
-  ): Promise<void> {
+  async waitForTerminalContent(textOrRegex: string | RegExp, timeout: number = TIMEOUTS.SANDBOX_READY): Promise<void> {
     const matches = (text: string): boolean =>
       typeof textOrRegex === 'string' ? text.includes(textOrRegex) : textOrRegex.test(text);
 
@@ -73,13 +70,13 @@ export class AgentWorkspaceTerminalPage extends BasePage {
    */
   async dismissAnthropicApiKeyPromptIfVisible(preReadText?: string): Promise<void> {
     const text = preReadText ?? (await this.getTerminalText());
-    if (!AgentWorkspaceTerminalPage.ANTHROPIC_API_KEY_PROMPT.test(text)) {
+    if (!AgentSandboxTerminalPage.ANTHROPIC_API_KEY_PROMPT.test(text)) {
       return;
     }
 
     await this.focusTerminalInput();
 
-    const yesSelected = AgentWorkspaceTerminalPage.ANTHROPIC_API_KEY_YES_SELECTED.test(text);
+    const yesSelected = AgentSandboxTerminalPage.ANTHROPIC_API_KEY_YES_SELECTED.test(text);
     if (!yesSelected) {
       // Default highlight is "No (recommended)" — move up to "Yes".
       await this.page.keyboard.press('ArrowUp');
@@ -89,7 +86,7 @@ export class AgentWorkspaceTerminalPage extends BasePage {
     await this.page.keyboard.press('Enter');
 
     await expect
-      .poll(async () => !AgentWorkspaceTerminalPage.ANTHROPIC_API_KEY_PROMPT.test(await this.getTerminalText()), {
+      .poll(async () => !AgentSandboxTerminalPage.ANTHROPIC_API_KEY_PROMPT.test(await this.getTerminalText()), {
         timeout: TIMEOUTS.STANDARD,
         message: 'Anthropic API key prompt did not dismiss after selecting Yes',
       })
@@ -115,7 +112,7 @@ export class AgentWorkspaceTerminalPage extends BasePage {
     if (box) {
       await this.page.mouse.click(
         box.x + box.width / 2,
-        box.y + box.height - AgentWorkspaceTerminalPage.XTERM_BOTTOM_ROW_OFFSET_PX,
+        box.y + box.height - AgentSandboxTerminalPage.XTERM_BOTTOM_ROW_OFFSET_PX,
       );
     } else {
       await textarea.click();

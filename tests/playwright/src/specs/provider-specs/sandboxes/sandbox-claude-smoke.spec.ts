@@ -19,13 +19,13 @@
 import { expect, test } from '/@/fixtures/provider-fixtures';
 import { CODING_AGENT, TERMINAL_READY_PATTERNS } from '/@/model/core/types';
 
-import { registerWorkspaceLifecycleTests } from './helpers/workspace-lifecycle-helper';
+import { registerSandboxLifecycleTests } from './helpers/sandbox-lifecycle-helper';
 
 test.describe
-  .serial('Claude Code agent workspace with Anthropic model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-CLAUDE',
-      workspaceName: 'claude-default',
+  .serial('Claude Code agent sandbox with Anthropic model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-CLAUDE',
+      sandboxName: 'claude-default',
       agent: CODING_AGENT.CLAUDE,
       requiredResource: 'claude',
       selectModel: async createPage => {
@@ -41,10 +41,10 @@ test.describe
   });
 
 test.describe
-  .serial('Claude Code agent workspace without a project folder', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-CLAUDE-NOFOLDER',
-      workspaceName: 'claude-nofolder',
+  .serial('Claude Code agent sandbox without a project folder', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-CLAUDE-NOFOLDER',
+      sandboxName: 'claude-nofolder',
       agent: CODING_AGENT.CLAUDE,
       requiredResource: 'claude',
       noProjectFolder: true,

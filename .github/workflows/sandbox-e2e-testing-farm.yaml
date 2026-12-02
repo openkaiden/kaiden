@@ -15,12 +15,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-name: workspace e2e tests (Testing Farm)
+name: sandbox e2e tests (Testing Farm)
 run-name: >-
-  ${{ inputs.npm_target == 'test:e2e:workspaces:opencode' && 'workspace e2e tests (Testing Farm, opencode agent)'
-    || inputs.npm_target == 'test:e2e:workspaces:goose' && 'workspace e2e tests (Testing Farm, goose agent)'
-    || inputs.npm_target == 'test:e2e:workspaces:filesystem-network' && 'workspace e2e tests (Testing Farm, filesystem/network policies, opencode agent)'
-    || 'workspace e2e tests (Testing Farm)' }}
+  ${{ inputs.npm_target == 'test:e2e:sandboxes:opencode' && 'sandbox e2e tests (Testing Farm, opencode agent)'
+    || inputs.npm_target == 'test:e2e:sandboxes:goose' && 'sandbox e2e tests (Testing Farm, goose agent)'
+    || inputs.npm_target == 'test:e2e:sandboxes:filesystem-network' && 'sandbox e2e tests (Testing Farm, filesystem/network policies, opencode agent)'
+    || 'sandbox e2e tests (Testing Farm)' }}
 
 on:
   schedule:
@@ -32,16 +32,16 @@ on:
         required: false
         type: string
       npm_target:
-        default: 'test:e2e:workspaces'
+        default: 'test:e2e:sandboxes'
         description: 'npm target to run tests (use :opencode, :goose or :filesystem-network for a single smoke test)'
         type: choice
         # Specs with scenarios that run here; Claude needs ANTHROPIC_API_KEY
         # (unavailable) and OpenClaw/Copilot are skipped for 0.4.0.
         options:
-          - 'test:e2e:workspaces'
-          - 'test:e2e:workspaces:opencode'
-          - 'test:e2e:workspaces:goose'
-          - 'test:e2e:workspaces:filesystem-network'
+          - 'test:e2e:sandboxes'
+          - 'test:e2e:sandboxes:opencode'
+          - 'test:e2e:sandboxes:goose'
+          - 'test:e2e:sandboxes:filesystem-network'
         required: false
       testing_build:
         description: 'openkaiden/testing-prereleases tag (e.g. v0.4.0-202611050813-f5fd986e6) to test its Linux x64 binary, with the specs from the commit it was built from'
@@ -52,8 +52,8 @@ permissions:
   contents: read
 
 jobs:
-  workspace-e2e:
-    name: workspace provider e2e tests (Fedora 44, ${{ matrix.inference }})
+  sandbox-e2e:
+    name: sandbox provider e2e tests (Fedora 44, ${{ matrix.inference }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -66,7 +66,7 @@ jobs:
         # RamaLama: out of scope for 0.5.0), so they run the cloud-providers leg
         # only. The whole matrix is one JSON value because a static include entry
         # would re-add the local legs for those targets.
-        include: ${{ fromJSON(contains(fromJSON('["test:e2e:workspaces:filesystem-network","test:e2e:workspaces:goose"]'), inputs.npm_target) && '[{"inference":"cloud-providers"}]' || '[{"inference":"cloud-providers"},{"inference":"ollama","ollama_model":"granite3.2:2b"},{"inference":"ramalama","ramalama_model":"granite3.2:2b"}]') }}
+        include: ${{ fromJSON(contains(fromJSON('["test:e2e:sandboxes:filesystem-network","test:e2e:sandboxes:goose"]'), inputs.npm_target) && '[{"inference":"cloud-providers"}]' || '[{"inference":"cloud-providers"},{"inference":"ollama","ollama_model":"granite3.2:2b"},{"inference":"ramalama","ramalama_model":"granite3.2:2b"}]') }}
     # Run only on the upstream repo: forks lack TEST_FARM_TOKEN and the
     # openkaiden/* allow-list means a fork dispatch could only test upstream
     # code anyway, so it could only fail.
@@ -97,7 +97,7 @@ jobs:
           CURRENT_REF: ${{ github.ref_name }}
         run: .github/scripts/testing-farm/resolve-source.sh
 
-      - name: Submit workspace provider tests to Testing Farm
+      - name: Submit sandbox provider tests to Testing Farm
         id: tf
         uses: sclorg/testing-farm-as-github-action@230555baceb860aa468d216f1822974836b965d1 # v4
         with:
@@ -107,14 +107,14 @@ jobs:
           # commit so older build commits can use them; other runs keep the
           # tested ref's own plan.
           git_ref: ${{ inputs.testing_build != '' && github.sha || steps.source.outputs.sha }}
-          tmt_plan_regex: workspace-provider
+          tmt_plan_regex: sandbox-provider
           tmt_path: tests/tmt
           compose: ${{ env.TESTING_FARM_COMPOSE }}
           arch: x86_64
           # Scheduled runs have no inputs, so they keep running the full suite.
-          variables: KAIDEN_REPOSITORY=${{ steps.source.outputs.repository }};KAIDEN_REF=${{ steps.source.outputs.sha }};KAIDEN_NPM_TARGET=${{ inputs.npm_target || 'test:e2e:workspaces' }}${{ steps.build.outputs.url && format(';KAIDEN_BUILD_URL={0};KAIDEN_BUILD_SHA256={1}', steps.build.outputs.url, steps.build.outputs.sha256) }}${{ matrix.ollama_model && format(';KAIDEN_OLLAMA_MODEL={0}', matrix.ollama_model) || '' }}${{ matrix.ramalama_model && format(';KAIDEN_RAMALAMA_MODEL={0}', matrix.ramalama_model) || '' }}
+          variables: KAIDEN_REPOSITORY=${{ steps.source.outputs.repository }};KAIDEN_REF=${{ steps.source.outputs.sha }};KAIDEN_NPM_TARGET=${{ inputs.npm_target || 'test:e2e:sandboxes' }}${{ steps.build.outputs.url && format(';KAIDEN_BUILD_URL={0};KAIDEN_BUILD_SHA256={1}', steps.build.outputs.url, steps.build.outputs.sha256) }}${{ matrix.ollama_model && format(';KAIDEN_OLLAMA_MODEL={0}', matrix.ollama_model) || '' }}${{ matrix.ramalama_model && format(';KAIDEN_RAMALAMA_MODEL={0}', matrix.ramalama_model) || '' }}
           # Covered providers only, and only to the leg that uses them; see
-          # tests/tmt/scripts/workspace-provider.sh.
+          # tests/tmt/scripts/sandbox-provider.sh.
           secrets: ${{ matrix.inference == 'cloud-providers' && format('OPENAI_API_KEY={0};GEMINI_API_KEY={1}', secrets.OPENAI_API_KEY, secrets.GEMINI_API_KEY) || '' }}
           # The action polls for ~timeout x 4 minutes (~200m), between the test
           # duration (180m) and the job timeout (240m).

@@ -31,9 +31,9 @@ import {
 import {
   type AgentModelSetup,
   agentModelSetupSkipMessage,
-  AgentWorkspaceCreatePage,
+  AgentSandboxCreatePage,
   resolveAgentModelConnection,
-} from '/@/model/pages/agent-workspace-create-page';
+} from '/@/model/pages/agent-sandbox-create-page';
 import { waitForNavigationReady } from '/@/utils/app-ready';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -44,60 +44,60 @@ const TEST_SKILL = {
 
 test.skip(
   !!process.env.GITHUB_ACTIONS && process.platform !== 'linux' && !process.env.PODMAN_ENABLED,
-  'Workspaces smoke requires an OpenShell gateway with the Podman driver, which is not available on macOS/Windows GitHub Actions runners',
+  'Sandboxes smoke requires an OpenShell gateway with the Podman driver, which is not available on macOS/Windows GitHub Actions runners',
 );
 
-const completeAgentModelStep: AgentModelSetup = async (createPage: AgentWorkspaceCreatePage): Promise<void> => {
+const completeAgentModelStep: AgentModelSetup = async (createPage: AgentSandboxCreatePage): Promise<void> => {
   const connection = resolveAgentModelConnection();
   test.skip(!connection, agentModelSetupSkipMessage());
   await createPage.completeAvailableAgentModelStep(connection!);
 };
 
 test.afterEach(async ({ page }) => {
-  await new AgentWorkspaceCreatePage(page).closeIfOpen();
+  await new AgentSandboxCreatePage(page).closeIfOpen();
 });
 
-test.describe('Workspaces page - initial state', { tag: '@smoke' }, () => {
+test.describe('Sandboxes page - initial state', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ page, navigationBar }) => {
     await waitForNavigationReady(page);
-    await navigationBar.navigateToWorkspacesPage();
+    await navigationBar.navigateToSandboxesPage();
   });
 
-  test('[WKS-INIT-01] Renders with heading, create button, search and empty state', async ({ agentWorkspacesPage }) => {
-    await expect(agentWorkspacesPage.heading).toBeVisible();
-    await expect(agentWorkspacesPage.createButton).toBeVisible();
-    await expect(agentWorkspacesPage.createButton).toBeEnabled();
-    await expect(agentWorkspacesPage.searchInput).toBeVisible();
-    await expect(agentWorkspacesPage.noWorkspacesMessage).toBeVisible();
-    await expect(agentWorkspacesPage.table).not.toBeVisible();
+  test('[SBX-INIT-01] Renders with heading, create button, search and empty state', async ({ agentSandboxesPage }) => {
+    await expect(agentSandboxesPage.heading).toBeVisible();
+    await expect(agentSandboxesPage.createButton).toBeVisible();
+    await expect(agentSandboxesPage.createButton).toBeEnabled();
+    await expect(agentSandboxesPage.searchInput).toBeVisible();
+    await expect(agentSandboxesPage.noSandboxesMessage).toBeVisible();
+    await expect(agentSandboxesPage.table).not.toBeVisible();
   });
 
-  test('[WKS-INIT-02] Search shows no-results state and clears filter', async ({ agentWorkspacesPage }) => {
-    await agentWorkspacesPage.search('non-existent-workspace-xyz');
-    await expect(agentWorkspacesPage.filteredEmptyMessage).toBeVisible();
-    await expect(agentWorkspacesPage.clearFilterButton).toBeVisible();
+  test('[SBX-INIT-02] Search shows no-results state and clears filter', async ({ agentSandboxesPage }) => {
+    await agentSandboxesPage.search('non-existent-sandbox-xyz');
+    await expect(agentSandboxesPage.filteredEmptyMessage).toBeVisible();
+    await expect(agentSandboxesPage.clearFilterButton).toBeVisible();
 
-    await agentWorkspacesPage.clearFilterButton.click();
-    await expect(agentWorkspacesPage.filteredEmptyMessage).not.toBeVisible();
-    await expect(agentWorkspacesPage.searchInput).toHaveValue('');
+    await agentSandboxesPage.clearFilterButton.click();
+    await expect(agentSandboxesPage.filteredEmptyMessage).not.toBeVisible();
+    await expect(agentSandboxesPage.searchInput).toHaveValue('');
   });
 });
 
-test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
-  const testWorkspace = {
-    name: 'test-workspace',
+test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
+  const testSandbox = {
+    name: 'test-sandbox',
     workingDir: '/tmp/test-project',
-    description: 'A test workspace',
+    description: 'A test sandbox',
   };
 
   test.beforeEach(async ({ page, navigationBar }) => {
     await waitForNavigationReady(page);
     await navigationBar.ensureExtensionsRunning();
-    await navigationBar.navigateToWorkspacesPage();
+    await navigationBar.navigateToSandboxesPage();
   });
 
-  test('[WKS-WIZ-01] Opens with form, stepper and Continue disabled', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-01] Opens with form, stepper and Continue disabled', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await expect(createPage.heading).toBeVisible();
     await expect(createPage.sessionNameInput).toBeVisible();
@@ -111,23 +111,23 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
     for (const step of WIZARD_STEPS) {
       await expect(createPage.getStepButton(step)).toBeVisible();
     }
-    await createPage.expectStepActive(WIZARD_STEP.WORKSPACE);
+    await createPage.expectStepActive(WIZARD_STEP.SANDBOX);
   });
 
-  test('[WKS-WIZ-02] Form fields retain filled values', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-02] Form fields retain filled values', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.sessionNameInput.fill(testWorkspace.name);
-    await createPage.workingDirInput.fill(testWorkspace.workingDir);
-    await createPage.fillDescription(testWorkspace.description);
+    await createPage.sessionNameInput.fill(testSandbox.name);
+    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.fillDescription(testSandbox.description);
 
-    await expect(createPage.sessionNameInput).toHaveValue(testWorkspace.name);
-    await expect(createPage.workingDirInput).toHaveValue(testWorkspace.workingDir);
-    await expect(createPage.descriptionInput).toHaveValue(testWorkspace.description);
+    await expect(createPage.sessionNameInput).toHaveValue(testSandbox.name);
+    await expect(createPage.workingDirInput).toHaveValue(testSandbox.workingDir);
+    await expect(createPage.descriptionInput).toHaveValue(testSandbox.description);
   });
 
-  test('[WKS-WIZ-03] Displays all coding agents and allows selection', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-03] Displays all coding agents and allows selection', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.workingDirInput.fill('/tmp/test');
     await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
@@ -139,8 +139,8 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
     }
   });
 
-  test('[WKS-WIZ-04] Shows summary and collapsed Customize section', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-04] Shows summary and collapsed Customize section', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.workingDirInput.fill('/tmp/test');
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
@@ -149,10 +149,10 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
     await expect(createPage.customizeExpandable).toBeVisible();
   });
 
-  test('[WKS-WIZ-05] Shows custom path inputs only for Custom Paths access level', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-05] Shows custom path inputs only for Custom Paths access level', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill(testWorkspace.workingDir);
+    await createPage.workingDirInput.fill(testSandbox.workingDir);
     await createPage.navigateToStep(WIZARD_STEP.FILE_SYSTEM, completeAgentModelStep);
 
     await expect(createPage.fileAccessHeading).toBeVisible();
@@ -168,10 +168,10 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
     }
   });
 
-  test('[WKS-WIZ-06] Replaces Continue with Start Workspace button on last step', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-06] Replaces Continue with Start Sandbox button on last step', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill(testWorkspace.workingDir);
+    await createPage.workingDirInput.fill(testSandbox.workingDir);
     await createPage.navigateToStep(WIZARD_STEP.NETWORKING, completeAgentModelStep);
 
     await expect(createPage.submitButton).toBeVisible();
@@ -180,32 +180,32 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
     await expect(createPage.backButton).toBeVisible();
   });
 
-  test('[WKS-WIZ-07] Back returns to previous step', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-07] Back returns to previous step', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.workingDirInput.fill('/tmp/test');
     await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
     await createPage.expectStepActive(WIZARD_STEP.AGENT_MODEL);
 
-    await createPage.backToStep(WIZARD_STEP.WORKSPACE);
+    await createPage.backToStep(WIZARD_STEP.SANDBOX);
     await expect(createPage.sessionNameInput).toBeVisible();
   });
 
-  test('[WKS-WIZ-08] Cancel exits the wizard', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-08] Cancel exits the wizard', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
     await createPage.cancel();
-    await expect(agentWorkspacesPage.heading).toBeVisible();
+    await expect(agentSandboxesPage.heading).toBeVisible();
   });
 
-  test('[WKS-WIZ-09] Use-defaults enables after folder is set and model is available', async ({
-    agentWorkspacesPage,
+  test('[SBX-WIZ-09] Use-defaults enables after folder is set and model is available', async ({
+    agentSandboxesPage,
   }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await expect(createPage.continueButton).toBeDisabled();
     await expect(createPage.useDefaultsButton).toBeDisabled();
 
-    await createPage.workingDirInput.fill(testWorkspace.workingDir);
+    await createPage.workingDirInput.fill(testSandbox.workingDir);
 
     await expect(createPage.continueButton).toBeEnabled();
 
@@ -213,16 +213,16 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
     await createPage.completeAgentModelStepIfNeeded(completeAgentModelStep);
 
     await expect(createPage.continueButton).toBeEnabled();
-    await createPage.backToStep(WIZARD_STEP.WORKSPACE);
+    await createPage.backToStep(WIZARD_STEP.SANDBOX);
     await expect(createPage.useDefaultsButton).toBeEnabled();
   });
 
-  test('[WKS-WIZ-10] Completes all steps and Start Workspace is available', async ({ agentWorkspacesPage }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+  test('[SBX-WIZ-10] Completes all steps and Start Sandbox is available', async ({ agentSandboxesPage }) => {
+    const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.sessionNameInput.fill(testWorkspace.name);
-    await createPage.workingDirInput.fill(testWorkspace.workingDir);
-    await createPage.fillDescription(testWorkspace.description);
+    await createPage.sessionNameInput.fill(testSandbox.name);
+    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.fillDescription(testSandbox.description);
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
     await createPage.continueToStep(WIZARD_STEP.FILE_SYSTEM);
 
@@ -234,19 +234,19 @@ test.describe('Workspaces page - create wizard', { tag: '@smoke' }, () => {
   });
 });
 
-test.describe('Workspaces page - create wizard without project folder', { tag: '@smoke' }, () => {
+test.describe('Sandboxes page - create wizard without project folder', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ page, navigationBar }) => {
     await waitForNavigationReady(page);
     await navigationBar.ensureExtensionsRunning();
-    await navigationBar.navigateToWorkspacesPage();
+    await navigationBar.navigateToSandboxesPage();
   });
 
-  test('[WKS-NOFOLDER-01] Completes full wizard navigation without a project folder', async ({
-    agentWorkspacesPage,
+  test('[SBX-NOFOLDER-01] Completes full wizard navigation without a project folder', async ({
+    agentSandboxesPage,
   }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+    const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.sessionNameInput.fill('no-folder-workspace');
+    await createPage.sessionNameInput.fill('no-folder-sandbox');
     await createPage.navigateToStep(WIZARD_STEP.NETWORKING, completeAgentModelStep);
 
     await expect(createPage.submitButton).toBeVisible();
@@ -254,10 +254,10 @@ test.describe('Workspaces page - create wizard without project folder', { tag: '
     await expect(createPage.continueButton).not.toBeVisible();
   });
 
-  test('[WKS-NOFOLDER-02] Use-defaults enables with session name and model but no folder', async ({
-    agentWorkspacesPage,
+  test('[SBX-NOFOLDER-02] Use-defaults enables with session name and model but no folder', async ({
+    agentSandboxesPage,
   }) => {
-    const createPage = await agentWorkspacesPage.openCreatePage();
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await expect(createPage.useDefaultsButton).toBeDisabled();
 
@@ -265,12 +265,12 @@ test.describe('Workspaces page - create wizard without project folder', { tag: '
     await createPage.continueToStep(WIZARD_STEP.AGENT_MODEL);
     await createPage.completeAgentModelStepIfNeeded(completeAgentModelStep);
 
-    await createPage.backToStep(WIZARD_STEP.WORKSPACE);
+    await createPage.backToStep(WIZARD_STEP.SANDBOX);
     await expect(createPage.useDefaultsButton).toBeEnabled();
   });
 });
 
-test.describe('Workspaces page - skills integration', { tag: '@smoke' }, () => {
+test.describe('Sandboxes page - skills integration', { tag: '@smoke' }, () => {
   test.beforeAll(async ({ page, electronApp, navigationBar, skillsPage }) => {
     await waitForNavigationReady(page);
     const settingsPage = await navigationBar.navigateToSettingsPage();
@@ -290,12 +290,12 @@ test.describe('Workspaces page - skills integration', { tag: '@smoke' }, () => {
     await waitForNavigationReady(page);
   });
 
-  test('[WKS-SKILL-01] Imported skill appears in the Customize section', async ({
+  test('[SBX-SKILL-01] Imported skill appears in the Customize section', async ({
     navigationBar,
-    agentWorkspacesPage,
+    agentSandboxesPage,
   }) => {
-    await navigationBar.navigateToWorkspacesPage();
-    const createPage = await agentWorkspacesPage.openCreatePage();
+    await navigationBar.navigateToSandboxesPage();
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.workingDirInput.fill('/tmp/test');
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
@@ -305,7 +305,7 @@ test.describe('Workspaces page - skills integration', { tag: '@smoke' }, () => {
   });
 });
 
-test.describe('Workspaces page - MCP integration', { tag: '@smoke' }, () => {
+test.describe('Sandboxes page - MCP integration', { tag: '@smoke' }, () => {
   const githubServer = MCP_SERVERS.github;
   const hasGithubToken = !!process.env[githubServer.envVarName];
 
@@ -328,12 +328,12 @@ test.describe('Workspaces page - MCP integration', { tag: '@smoke' }, () => {
     await waitForNavigationReady(page);
   });
 
-  test('[WKS-MCP-01] Configured server appears in the Customize section', async ({
+  test('[SBX-MCP-01] Configured server appears in the Customize section', async ({
     navigationBar,
-    agentWorkspacesPage,
+    agentSandboxesPage,
   }) => {
-    await navigationBar.navigateToWorkspacesPage();
-    const createPage = await agentWorkspacesPage.openCreatePage();
+    await navigationBar.navigateToSandboxesPage();
+    const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.workingDirInput.fill('/tmp/test');
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);

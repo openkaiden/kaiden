@@ -19,15 +19,15 @@
 import { expect, test } from '/@/fixtures/provider-fixtures';
 import { CODING_AGENT, OPENAI_SMOKE_MODEL, TERMINAL_READY_PATTERNS } from '/@/model/core/types';
 
-import { registerWorkspaceLifecycleTests } from './helpers/workspace-lifecycle-helper';
+import { registerSandboxLifecycleTests } from './helpers/sandbox-lifecycle-helper';
 
 test.skip(true, 'GitHub Copilot is not part of the 0.4.0 release');
 
 test.describe
-  .serial('GitHub Copilot agent workspace with OpenAI model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OPENAI',
-      workspaceName: 'copilot-openai',
+  .serial('GitHub Copilot agent sandbox with OpenAI model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OPENAI',
+      sandboxName: 'copilot-openai',
       agent: CODING_AGENT.COPILOT,
       requiredResource: 'openai',
       selectModel: async createPage => createPage.searchAndSelectModel(OPENAI_SMOKE_MODEL),
@@ -40,10 +40,10 @@ test.describe
   });
 
 test.describe
-  .serial('GitHub Copilot agent workspace with Anthropic model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-ANTHROPIC',
-      workspaceName: 'copilot-anthropic',
+  .serial('GitHub Copilot agent sandbox with Anthropic model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-ANTHROPIC',
+      sandboxName: 'copilot-anthropic',
       agent: CODING_AGENT.COPILOT,
       requiredResource: 'claude',
       selectModel: async createPage => createPage.searchAndSelectDefault('claude', 'Claude'),

@@ -24,17 +24,17 @@ import {
   type FileAccessLevel,
   NETWORK_ACCESS_LEVEL,
   type NetworkAccessLevel,
+  type SandboxCustomMount,
   TIMEOUTS,
   WIZARD_STEP,
   WIZARD_STEPS,
   type WizardStep,
-  type WorkspaceCustomMount,
 } from '/@/model/core/types';
 
 import type { InlineConnectionField, ResolvedAgentModelSetup } from './agent-model-setup';
 import { BasePage } from './base-page';
 
-export type AgentModelSetup = (createPage: AgentWorkspaceCreatePage) => Promise<void>;
+export type AgentModelSetup = (createPage: AgentSandboxCreatePage) => Promise<void>;
 
 export {
   agentModelSetupSkipMessage,
@@ -48,7 +48,7 @@ export {
   type ResolvedAgentModelSetup,
 } from './agent-model-setup';
 
-export class AgentWorkspaceCreatePage extends BasePage {
+export class AgentSandboxCreatePage extends BasePage {
   readonly heading: Locator;
   readonly sessionNameInput: Locator;
   readonly workingDirInput: Locator;
@@ -104,9 +104,9 @@ export class AgentWorkspaceCreatePage extends BasePage {
   async waitForLoad(): Promise<void> {
     await expect(this.heading).toBeVisible({ timeout: TIMEOUTS.SHORT });
     // The wizard draft store persists currentStepIndex across mounts, so
-    // re-opening the wizard may land on a non-first step. Reset to Workspace.
+    // re-opening the wizard may land on a non-first step. Reset to Sandbox.
     if (!(await this.workingDirInput.isVisible())) {
-      await this.getStepButton(WIZARD_STEP.WORKSPACE).click();
+      await this.getStepButton(WIZARD_STEP.SANDBOX).click();
     }
     await expect(this.workingDirInput).toBeVisible({ timeout: TIMEOUTS.SHORT });
   }
@@ -120,12 +120,12 @@ export class AgentWorkspaceCreatePage extends BasePage {
   }
 
   async continueToStep(step: WizardStep): Promise<void> {
-    // Only the Workspace step's Continue button is gated on gateway availability, so restrict
+    // Only the Sandbox step's Continue button is gated on gateway availability, so restrict
     // this diagnostic to that transition to avoid misattributing unrelated disabled-button
     // causes on other steps. Wait for Continue first: a fresh app profile can show the
     // no-gateway banner while the local gateway is still starting.
-    const leavesWorkspaceStep = WIZARD_STEPS[WIZARD_STEPS.indexOf(step) - 1] === WIZARD_STEP.WORKSPACE;
-    if (leavesWorkspaceStep) {
+    const leavesSandboxStep = WIZARD_STEPS[WIZARD_STEPS.indexOf(step) - 1] === WIZARD_STEP.SANDBOX;
+    if (leavesSandboxStep) {
       try {
         await expect(this.continueButton).toBeEnabled({ timeout: TIMEOUTS.STANDARD });
       } catch (error) {
@@ -226,7 +226,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
     return this.page.getByLabel(`Target path ${index + 1}`);
   }
 
-  async fillCustomMount(mount: WorkspaceCustomMount, index = 0): Promise<void> {
+  async fillCustomMount(mount: SandboxCustomMount, index = 0): Promise<void> {
     await this.getCustomMountHostInput(index).fill(mount.host);
     if (mount.target !== undefined) {
       await this.getCustomMountTargetInput(index).fill(mount.target);
@@ -240,7 +240,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
     }
   }
 
-  async configureCustomMount(mount: WorkspaceCustomMount, index = 0): Promise<void> {
+  async configureCustomMount(mount: SandboxCustomMount, index = 0): Promise<void> {
     await this.selectFileAccess(FILE_ACCESS_LEVEL.CUSTOM_PATHS);
     await this.fillCustomMount(mount, index);
   }
@@ -293,7 +293,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
     }
   }
 
-  async configureFileSystemStep(fileAccess: FileAccessLevel, customMounts?: WorkspaceCustomMount[]): Promise<void> {
+  async configureFileSystemStep(fileAccess: FileAccessLevel, customMounts?: SandboxCustomMount[]): Promise<void> {
     if (fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS) {
       const mounts = customMounts ?? [];
       if (mounts.length === 0) {
@@ -311,7 +311,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
 
   async completeSandboxWizardSteps(options: {
     fileAccess: FileAccessLevel;
-    customMounts?: WorkspaceCustomMount[];
+    customMounts?: SandboxCustomMount[];
     network: NetworkAccessLevel;
     denyHosts?: string[];
     additionalHosts?: string[];
@@ -342,7 +342,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
     await this.useDefaultsButton.click();
   }
 
-  async startWorkspace(): Promise<void> {
+  async startSandbox(): Promise<void> {
     await expect(this.submitButton).toBeEnabled();
     await this.submitButton.click();
   }
@@ -356,7 +356,7 @@ export class AgentWorkspaceCreatePage extends BasePage {
       .poll(async () => await this.getModelTableRows().count(), {
         timeout,
         intervals: [500, 1_000, 2_000],
-        message: 'Model catalog did not populate in workspace wizard',
+        message: 'Model catalog did not populate in sandbox wizard',
       })
       .toBeGreaterThan(0);
     await expect(this.modelList.first()).toBeVisible({ timeout: TIMEOUTS.STANDARD });

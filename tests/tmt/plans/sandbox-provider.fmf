@@ -15,7 +15,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-summary: Run Kaiden workspace provider E2E tests on Fedora
+summary: Run Kaiden sandbox provider E2E tests on Fedora
 discover:
   how: fmf
 execute:

@@ -207,7 +207,7 @@ export const PROVIDERS = {
 
 export type ResourceId = keyof typeof PROVIDERS;
 
-export type WorkspaceInferenceProviderConfig = ResourceConfig & {
+export type SandboxInferenceProviderConfig = ResourceConfig & {
   readonly providerPickerName: string;
   readonly inlineConnectionFields: readonly InlineConnectionFieldSpec[];
 };
@@ -243,7 +243,7 @@ export const TERMINAL_READY_PATTERNS = {
   OPENCLAW: [/openclaw/i],
 } as const;
 
-// OpenAI model selected by the workspace smoke specs; update here when OpenAI retires it.
+// OpenAI model selected by the sandbox smoke specs; update here when OpenAI retires it.
 export const OPENAI_SMOKE_MODEL = 'gpt-4.1-mini';
 
 // Ollama models served for the run (INFERENCE_MODEL / INFERENCE_SECOND_MODEL, set by the setup-ollama action).
@@ -271,16 +271,16 @@ export const AGENT_MODEL_SETUPS = [
   { agent: CODING_AGENT.COPILOT, providerIds: ['openai', 'claude'], localRuntimeFallback: true },
 ] as const;
 
-export type WorkspaceInferenceProviderId = (typeof AGENT_MODEL_SETUPS)[number]['providerIds'][number];
+export type SandboxInferenceProviderId = (typeof AGENT_MODEL_SETUPS)[number]['providerIds'][number];
 
 export interface AgentModelSetupConfig {
   readonly agent: CodingAgent;
-  readonly providerIds: readonly WorkspaceInferenceProviderId[];
+  readonly providerIds: readonly SandboxInferenceProviderId[];
   readonly localRuntimeFallback: boolean;
 }
 
 export const WIZARD_STEP = {
-  WORKSPACE: 'Sandbox',
+  SANDBOX: 'Sandbox',
   AGENT_MODEL: 'Agent & Model',
   TOOLS_SECRETS: 'Tools & Secrets',
   FILE_SYSTEM: 'File System',
@@ -309,7 +309,7 @@ export const NETWORK_ACCESS_LEVEL = {
 export const NETWORK_ACCESS_LEVELS = Object.values(NETWORK_ACCESS_LEVEL);
 export type NetworkAccessLevel = (typeof NETWORK_ACCESS_LEVEL)[keyof typeof NETWORK_ACCESS_LEVEL];
 
-export interface WorkspaceCustomMount {
+export interface SandboxCustomMount {
   host: string;
   target?: string;
   readOnly?: boolean;
@@ -324,7 +324,7 @@ export const SELECTORS = {
   NAVIGATION: { role: 'navigation' as const, name: 'AppNavigation' },
 } as const;
 
-export const WORKSPACE_STATUS = {
+export const SANDBOX_STATUS = {
   RUNNING: 'running',
   STOPPED: 'stopped',
   STARTING: 'starting',
@@ -341,6 +341,6 @@ export const TIMEOUTS = {
   STANDARD: 30_000,
   SHORT: 10_000,
   MODEL_RESPONSE: 90_000,
-  WORKSPACE_READY: 180_000,
+  SANDBOX_READY: 180_000,
   IMAGE_PULL: 600_000,
 } as const;

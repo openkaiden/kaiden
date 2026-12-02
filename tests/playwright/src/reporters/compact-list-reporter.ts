@@ -15,7 +15,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Compact terminal reporter for long workspace E2E titles.
+ * Compact terminal reporter for long sandbox E2E titles.
  * Prints test.title only (no file path, describe chain, or tags) so
  * semantic step IDs are not truncated by fitToWidth in the list reporter.
  ***********************************************************************/
@@ -25,28 +25,28 @@ import type { FullConfig, Reporter, Suite, TestCase, TestResult } from '@playwri
 const POSITIVE_MARK = process.platform === 'win32' && process.env.TERM_PROGRAM !== 'vscode' ? 'ok' : '\u2713';
 const NEGATIVE_MARK = process.platform === 'win32' && process.env.TERM_PROGRAM !== 'vscode' ? 'x' : '\u2718';
 
-const DESCRIBE_AGENT_TO_WKS: Record<string, string> = {
-  OpenCode: 'WKS-OPENAI',
-  'Claude Code': 'WKS-CLAUDE',
+const DESCRIBE_AGENT_TO_SBX: Record<string, string> = {
+  OpenCode: 'SBX-OPENAI',
+  'Claude Code': 'SBX-CLAUDE',
 };
 
-function resolveWksLabel(test: TestCase): string {
+function resolveSbxLabel(test: TestCase): string {
   for (const segment of test.titlePath().slice(3, -1)) {
-    const wks = DESCRIBE_AGENT_TO_WKS[segment];
-    if (wks) {
-      return wks;
+    const sbx = DESCRIBE_AGENT_TO_SBX[segment];
+    if (sbx) {
+      return sbx;
     }
   }
 
   const parsed = parseBracketedId(test.title);
-  if (parsed?.id.startsWith('WKS-')) {
+  if (parsed?.id.startsWith('SBX-')) {
     const agent = parsed.id.slice(4).split('-')[0];
     if (agent) {
-      return `WKS-${agent}`;
+      return `SBX-${agent}`;
     }
   }
 
-  return 'WKS';
+  return 'SBX';
 }
 
 function parseBracketedId(title: string): { id: string; action: string } | undefined {
@@ -77,21 +77,21 @@ function compactStepLabel(title: string): string {
   return title;
 }
 
-/** e.g. OpenCode › FS-NONE-NET-DEVELOPER › [01] creation → WKS-OPENAI [FS-NONE-NET-DEVELOPER] creation */
+/** e.g. OpenCode › FS-NONE-NET-DEVELOPER › [01] creation → SBX-OPENAI [FS-NONE-NET-DEVELOPER] creation */
 function formatCompactTitle(test: TestCase): string {
-  const wks = resolveWksLabel(test);
+  const sbx = resolveSbxLabel(test);
 
   if (test.title.startsWith('[SKIP] ')) {
     const rest = test.title.slice('[SKIP] '.length);
     const dash = rest.indexOf(' — ');
     if (dash > 0) {
-      return `${wks} [${rest.slice(0, dash)}] skip — ${rest.slice(dash + 3)}`;
+      return `${sbx} [${rest.slice(0, dash)}] skip — ${rest.slice(dash + 3)}`;
     }
   }
 
   const scenarioId = scenarioIdFromPath(test);
   if (scenarioId) {
-    return `${wks} [${scenarioId}] ${compactStepLabel(test.title)}`;
+    return `${sbx} [${scenarioId}] ${compactStepLabel(test.title)}`;
   }
 
   return test.title;

@@ -22,7 +22,7 @@ import type { CodingAgent } from '/@/model/core/types';
 import { WIZARD_STEP } from '/@/model/core/types';
 import { NavigationBar } from '/@/model/navigation/navigation';
 import { agentModelSetupSkipMessageFor, isAgentModelSetupAvailable } from '/@/model/pages/agent-model-setup';
-import { AgentWorkspacesPage } from '/@/model/pages/agent-workspaces-page';
+import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
 import type { GuidedSetupPage } from '/@/model/pages/guided-setup-page';
 
 /** Uses the describe title itself to surface the skip reason, so it's visible in the test report. */
@@ -42,15 +42,11 @@ export async function completeGuidedSetupFor(guidedSetup: GuidedSetupPage, agent
   return selectedModel;
 }
 
-export async function expectDefaultsInWorkspaceWizard(
-  page: Page,
-  agent: CodingAgent,
-  modelLabel: string,
-): Promise<void> {
+export async function expectDefaultsInSandboxWizard(page: Page, agent: CodingAgent, modelLabel: string): Promise<void> {
   const navigationBar = new NavigationBar(page);
-  const agentWorkspacesPage = new AgentWorkspacesPage(page);
-  await navigationBar.navigateToWorkspacesPage();
-  const createPage = await agentWorkspacesPage.openCreatePage();
+  const agentSandboxesPage = new AgentSandboxesPage(page);
+  await navigationBar.navigateToSandboxesPage();
+  const createPage = await agentSandboxesPage.openCreatePage();
   await createPage.sessionNameInput.fill('guided-setup-test');
   await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
   await createPage.expectAgentSelected(agent);

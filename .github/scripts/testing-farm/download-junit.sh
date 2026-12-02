@@ -26,19 +26,19 @@ artifacts_url="${TF_ARTIFACTS_URL:?TF_ARTIFACTS_URL is required}"
 
 curl --fail --silent --show-error --location -o tf-results.xml "${artifacts_url}/results.xml"
 # results.xml links each test case's $TMT_TEST_DATA dir as <log name="data">;
-# tests/tmt/scripts/workspace-provider.sh copies the sanitized Playwright
+# tests/tmt/scripts/sandbox-provider.sh copies the sanitized Playwright
 # reports into its playwright-output/ subdirectory.
 test_data_url="$(python3 -I -c '
 import sys, xml.etree.ElementTree as ET
 for case in ET.parse(sys.argv[1]).iter("testcase"):
-    if case.get("name") == "/tests/workspace-provider":
+    if case.get("name") == "/tests/sandbox-provider":
         for log in case.iter("log"):
             if log.get("name") == "data":
                 print(log.get("href"))
                 sys.exit()
 ' tf-results.xml)"
 if [[ -z "$test_data_url" ]]; then
-  echo "::error::No /tests/workspace-provider data link found in ${artifacts_url}/results.xml" >&2
+  echo "::error::No /tests/sandbox-provider data link found in ${artifacts_url}/results.xml" >&2
   exit 1
 fi
 curl --fail --silent --show-error --location -o junit-playwright-results.xml \
