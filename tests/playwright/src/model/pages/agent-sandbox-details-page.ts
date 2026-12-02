@@ -20,10 +20,10 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TIMEOUTS } from '/@/model/core/types';
 
-import { AgentWorkspaceTerminalPage } from './agent-workspace-terminal-page';
+import { AgentSandboxTerminalPage } from './agent-sandbox-terminal-page';
 import { BasePage } from './base-page';
 
-export class AgentWorkspaceDetailsPage extends BasePage {
+export class AgentSandboxDetailsPage extends BasePage {
   readonly header: Locator;
   readonly pageTabsRegion: Locator;
   readonly terminalTabLink: Locator;
@@ -42,11 +42,11 @@ export class AgentWorkspaceDetailsPage extends BasePage {
     await expect(this.pageTabsRegion).toBeVisible();
   }
 
-  async openTerminalTab(): Promise<AgentWorkspaceTerminalPage> {
-    return this.openTab(this.terminalTabLink, AgentWorkspaceTerminalPage);
+  async openTerminalTab(): Promise<AgentSandboxTerminalPage> {
+    return this.openTab(this.terminalTabLink, AgentSandboxTerminalPage);
   }
 
-  getTerminalPage(): AgentWorkspaceTerminalPage {
-    return new AgentWorkspaceTerminalPage(this.page);
+  getTerminalPage(): AgentSandboxTerminalPage {
+    return new AgentSandboxTerminalPage(this.page);
   }
 }

@@ -15,14 +15,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-name: workspace e2e tests (windows azure)
+name: sandbox e2e tests (windows azure)
 run-name: >-
-  ${{ github.event.inputs.npm_target == 'test:e2e:workspaces:claude' && 'workspace e2e tests(claude agent)'
-    || github.event.inputs.npm_target == 'test:e2e:workspaces:opencode' && 'workspace e2e tests(opencode agent)'
-    || github.event.inputs.npm_target == 'test:e2e:workspaces:goose' && 'workspace e2e tests(goose agent)'
-    || github.event.inputs.npm_target == 'test:e2e:workspaces:openclaw' && 'workspace e2e tests(openclaw agent)'
-    || github.event.inputs.npm_target == 'test:e2e:workspaces:copilot' && 'workspace e2e tests(copilot agent)'
-    || 'workspace e2e tests' }}
+  ${{ github.event.inputs.npm_target == 'test:e2e:sandboxes:claude' && 'sandbox e2e tests(claude agent)'
+    || github.event.inputs.npm_target == 'test:e2e:sandboxes:opencode' && 'sandbox e2e tests(opencode agent)'
+    || github.event.inputs.npm_target == 'test:e2e:sandboxes:goose' && 'sandbox e2e tests(goose agent)'
+    || github.event.inputs.npm_target == 'test:e2e:sandboxes:openclaw' && 'sandbox e2e tests(openclaw agent)'
+    || github.event.inputs.npm_target == 'test:e2e:sandboxes:copilot' && 'sandbox e2e tests(copilot agent)'
+    || 'sandbox e2e tests' }}
   · prerelease ${{ github.event.inputs.prerelease_override || 'latest' }}
   · with podman ${{ github.event.inputs.podman_provider == 'wsl' && 'wsl'
     || github.event.inputs.podman_provider == 'hyperv' && 'hyperv'
@@ -40,16 +40,16 @@ on:
         type: string
         required: true
       npm_target:
-        default: 'test:e2e:workspaces'
+        default: 'test:e2e:sandboxes'
         description: 'npm target to run tests (use :claude etc. for a single smoke test)'
         type: choice
         options:
-          - 'test:e2e:workspaces'
-          - 'test:e2e:workspaces:claude'
-          - 'test:e2e:workspaces:opencode'
-          - 'test:e2e:workspaces:goose'
-          - 'test:e2e:workspaces:openclaw'
-          - 'test:e2e:workspaces:copilot'
+          - 'test:e2e:sandboxes'
+          - 'test:e2e:sandboxes:claude'
+          - 'test:e2e:sandboxes:opencode'
+          - 'test:e2e:sandboxes:goose'
+          - 'test:e2e:sandboxes:openclaw'
+          - 'test:e2e:sandboxes:copilot'
         required: true
       env_vars:
         default: 'PODMAN_ENABLED=true'
@@ -122,8 +122,8 @@ jobs:
         echo "providers=$providers" >> "$GITHUB_OUTPUT"
         echo "Podman provider matrix: $providers"
 
-  workspace-e2e:
-    name: workspace-e2e (${{ matrix.podman_provider }})
+  sandbox-e2e:
+    name: sandbox-e2e (${{ matrix.podman_provider }})
     needs: resolve-matrix
     timeout-minutes: 150
     runs-on: ubuntu-24.04
@@ -163,7 +163,7 @@ jobs:
     - name: Set default environment variables
       env:
         DEFAULT_REPO_BRANCH: 'FORK=openkaiden,BRANCH=main'
-        DEFAULT_NPM_TARGET: 'test:e2e:workspaces'
+        DEFAULT_NPM_TARGET: 'test:e2e:sandboxes'
         DEFAULT_ENV_VARS: 'PODMAN_ENABLED=true,NPM_CONFIG_LOGLEVEL=warn'
         DEFAULT_IMAGE_VERSION: 'v0.1.1'
         DEFAULT_TARGET_REPO: 'kaiden'
@@ -206,8 +206,8 @@ jobs:
         install_mode="${INPUT_PRERELEASE_INSTALL_MODE:-setup}"
         echo "PRERELEASE_INSTALL_MODE=$install_mode" >> $GITHUB_ENV
 
-        if [ "$npm_target" = "test:e2e:workspaces" ]; then
-          pde2e_npm_target="test:e2e:pde2e:workspaces:run"
+        if [ "$npm_target" = "test:e2e:sandboxes" ]; then
+          pde2e_npm_target="test:e2e:pde2e:sandboxes:run"
         else
           pde2e_npm_target="test:e2e:pde2e:${npm_target#test:e2e:}"
         fi
@@ -340,7 +340,7 @@ jobs:
         encoded=$(printf '%s' "$SCRIPT" | iconv -t UTF-16LE | base64 -w 0)
         ssh $SSH_OPTS "$HOST" "powershell -NoProfile -EncodedCommand $encoded"
 
-    - name: Run Kaiden Workspace Playwright E2E tests
+    - name: Run Kaiden Sandbox Playwright E2E tests
       timeout-minutes: 90
       shell: bash
       env:
@@ -480,7 +480,7 @@ jobs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: failure()
       with:
-        name: workspace-e2e-win${{ env.WINDOWS_VERSION }}-${{ env.PODMAN_PROVIDER }}-pde2e
+        name: sandbox-e2e-win${{ env.WINDOWS_VERSION }}-${{ env.PODMAN_PROVIDER }}-pde2e
         path: |
           results/**
           pde2e-runner.log

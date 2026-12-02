@@ -19,13 +19,13 @@
 import { expect, test } from '/@/fixtures/provider-fixtures';
 import { CODING_AGENT, OPENAI_SMOKE_MODEL, TERMINAL_READY_PATTERNS } from '/@/model/core/types';
 
-import { registerWorkspaceLifecycleTests } from './helpers/workspace-lifecycle-helper';
+import { registerSandboxLifecycleTests } from './helpers/sandbox-lifecycle-helper';
 
 test.describe
-  .serial('Goose agent workspace with OpenAI model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OPENAI',
-      workspaceName: 'goose-openai',
+  .serial('Goose agent sandbox with OpenAI model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OPENAI',
+      sandboxName: 'goose-openai',
       agent: CODING_AGENT.GOOSE,
       requiredResource: 'openai',
       selectModel: async createPage => createPage.searchAndSelectModel(OPENAI_SMOKE_MODEL),
@@ -38,10 +38,10 @@ test.describe
   });
 
 test.describe
-  .serial('Goose agent workspace without a project folder', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OPENAI-NOFOLDER',
-      workspaceName: 'goose-nofolder',
+  .serial('Goose agent sandbox without a project folder', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OPENAI-NOFOLDER',
+      sandboxName: 'goose-nofolder',
       agent: CODING_AGENT.GOOSE,
       requiredResource: 'openai',
       noProjectFolder: true,
@@ -55,10 +55,10 @@ test.describe
   });
 
 test.describe
-  .serial('Goose agent workspace with Mistral model', { tag: '@workspace-provider' }, () => {
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-MISTRAL',
-      workspaceName: 'goose-mistral',
+  .serial('Goose agent sandbox with Mistral model', { tag: '@sandbox-provider' }, () => {
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-MISTRAL',
+      sandboxName: 'goose-mistral',
       agent: CODING_AGENT.GOOSE,
       requiredResource: 'mistral',
       selectModel: async createPage => createPage.searchAndSelectDefault('mistral', 'Mistral'),
@@ -71,12 +71,12 @@ test.describe
   });
 
 test.describe
-  .serial('Goose agent workspace with Ollama model', { tag: '@workspace-provider' }, () => {
+  .serial('Goose agent sandbox with Ollama model', { tag: '@sandbox-provider' }, () => {
     test.skip(true, 'Skipped until https://github.com/openkaiden/kaiden/issues/1780 is fixed');
 
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-OLLAMA',
-      workspaceName: 'goose-ollama',
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-OLLAMA',
+      sandboxName: 'goose-ollama',
       agent: CODING_AGENT.GOOSE,
       requiredResource: 'ollama',
       selectModel: async createPage => createPage.searchAndSelectByRuntime('ollama', 'Ollama'),
@@ -90,12 +90,12 @@ test.describe
   });
 
 test.describe
-  .serial('Goose agent workspace with RamaLama model', { tag: '@workspace-provider' }, () => {
+  .serial('Goose agent sandbox with RamaLama model', { tag: '@sandbox-provider' }, () => {
     test.skip(true, 'Goose with RamaLama is out of scope for the 0.5.0 release');
 
-    registerWorkspaceLifecycleTests(test, expect, {
-      testIdPrefix: 'WKS-RAMALAMA',
-      workspaceName: 'goose-ramalama',
+    registerSandboxLifecycleTests(test, expect, {
+      testIdPrefix: 'SBX-RAMALAMA',
+      sandboxName: 'goose-ramalama',
       agent: CODING_AGENT.GOOSE,
       requiredResource: 'ramalama',
       selectModel: async createPage => createPage.searchAndSelectByRuntime('ramalama', 'RamaLama'),

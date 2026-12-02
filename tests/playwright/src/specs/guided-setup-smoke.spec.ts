@@ -20,12 +20,12 @@ import { bindGuidedSetupSession, expect, test } from '/@/fixtures/guided-setup-f
 import { CODING_AGENT, ENABLED_CODING_AGENTS, INFERENCE_MODELS, WIZARD_STEP } from '/@/model/core/types';
 import { NavigationBar } from '/@/model/navigation/navigation';
 import { resolveAgentModelConnectionFor } from '/@/model/pages/agent-model-setup';
-import { AgentWorkspacesPage } from '/@/model/pages/agent-workspaces-page';
+import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
 import { GuidedSetupPage } from '/@/model/pages/guided-setup-page';
 import {
   completeGuidedSetupFor,
   describeAgentOnboarding,
-  expectDefaultsInWorkspaceWizard,
+  expectDefaultsInSandboxWizard,
 } from '/@/model/pages/guided-setup-workflow';
 
 test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
@@ -87,7 +87,7 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
       test.describe.configure({ mode: 'serial' });
       const session = bindGuidedSetupSession();
 
-      test('[OGS-FLOW-03] Skipping guided setup onboarding keeps workspace wizard defaults', async () => {
+      test('[OGS-FLOW-03] Skipping guided setup onboarding keeps sandbox wizard defaults', async () => {
         const guidedSetup = new GuidedSetupPage(session.page!);
         await guidedSetup.startFromWelcome();
         await guidedSetup.selectAgent(CODING_AGENT.OPENCODE);
@@ -100,9 +100,9 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
         await guidedSetup.skip();
 
         const navigationBar = new NavigationBar(session.page!);
-        const agentWorkspacesPage = new AgentWorkspacesPage(session.page!);
-        await navigationBar.navigateToWorkspacesPage();
-        const createPage = await agentWorkspacesPage.openCreatePage();
+        const agentSandboxesPage = new AgentSandboxesPage(session.page!);
+        await navigationBar.navigateToSandboxesPage();
+        const createPage = await agentSandboxesPage.openCreatePage();
         await createPage.workingDirInput.fill('/tmp/guide-skip-test');
         await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
         await createPage.expectAgentSelected(CODING_AGENT.OPENCODE);
@@ -117,7 +117,7 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
         test.describe(`model: ${modelLabel}`, () => {
           const session = bindGuidedSetupSession();
 
-          test(`[OGS-PERSIST-01] Guided setup persistence: ${modelLabel} appears in workspace wizard`, async () => {
+          test(`[OGS-PERSIST-01] Guided setup persistence: ${modelLabel} appears in sandbox wizard`, async () => {
             const guidedSetup = new GuidedSetupPage(session.page!);
             await guidedSetup.startFromWelcome();
             await guidedSetup.completeAgentModelFor(CODING_AGENT.OPENCODE);
@@ -125,7 +125,7 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
 
             await guidedSetup.selectModelByLabel(modelLabel);
             await guidedSetup.complete();
-            await expectDefaultsInWorkspaceWizard(session.page!, CODING_AGENT.OPENCODE, modelLabel);
+            await expectDefaultsInSandboxWizard(session.page!, CODING_AGENT.OPENCODE, modelLabel);
           });
         });
       }
@@ -133,10 +133,10 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
       test.describe('default model', () => {
         const session = bindGuidedSetupSession();
 
-        test('[OGS-PERSIST-02] Guided setup persistence: OpenCode model appears in workspace wizard', async () => {
+        test('[OGS-PERSIST-02] Guided setup persistence: OpenCode model appears in sandbox wizard', async () => {
           const guidedSetup = new GuidedSetupPage(session.page!);
           const persistedModel = await completeGuidedSetupFor(guidedSetup, CODING_AGENT.OPENCODE);
-          await expectDefaultsInWorkspaceWizard(session.page!, CODING_AGENT.OPENCODE, persistedModel);
+          await expectDefaultsInSandboxWizard(session.page!, CODING_AGENT.OPENCODE, persistedModel);
         });
       });
     });
@@ -164,10 +164,10 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
 
       const session = bindGuidedSetupSession();
 
-      test('[OGS-PERSIST-03] Guided setup persistence: Claude model appears in workspace wizard', async () => {
+      test('[OGS-PERSIST-03] Guided setup persistence: Claude model appears in sandbox wizard', async () => {
         const guidedSetup = new GuidedSetupPage(session.page!);
         const selectedModel = await completeGuidedSetupFor(guidedSetup, CODING_AGENT.CLAUDE);
-        await expectDefaultsInWorkspaceWizard(session.page!, CODING_AGENT.CLAUDE, selectedModel);
+        await expectDefaultsInSandboxWizard(session.page!, CODING_AGENT.CLAUDE, selectedModel);
       });
     });
   });

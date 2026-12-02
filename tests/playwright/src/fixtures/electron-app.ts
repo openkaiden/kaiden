@@ -26,7 +26,7 @@ import { _electron as electron, type ElectronApplication, type Page, test as bas
 
 import { TIMEOUTS } from '/@/model/core/types';
 import { NavigationBar } from '/@/model/navigation/navigation';
-import { AgentWorkspacesPage } from '/@/model/pages/agent-workspaces-page';
+import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
 import { ExtensionsPage } from '/@/model/pages/extensions-page';
 import { KnowledgePage } from '/@/model/pages/knowledge-page';
 import { SettingsMcpPage } from '/@/model/pages/settings-mcp-tab-page';
@@ -53,7 +53,7 @@ export interface ElectronFixtures {
   mcpPage: SettingsMcpPage;
   skillsPage: SettingsSkillsPage;
   extensionsPage: ExtensionsPage;
-  agentWorkspacesPage: AgentWorkspacesPage;
+  agentSandboxesPage: AgentSandboxesPage;
 }
 
 export interface WorkerElectronFixtures {
@@ -134,9 +134,9 @@ export const test = base.extend<ElectronFixtures>({
     await use(extensionsPage);
   },
 
-  agentWorkspacesPage: async ({ page }, use): Promise<void> => {
-    const agentWorkspacesPage = new AgentWorkspacesPage(page);
-    await use(agentWorkspacesPage);
+  agentSandboxesPage: async ({ page }, use): Promise<void> => {
+    const agentSandboxesPage = new AgentSandboxesPage(page);
+    await use(agentSandboxesPage);
   },
 });
 

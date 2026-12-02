@@ -20,8 +20,8 @@ import {
   AGENT_MODEL_SETUPS,
   type CodingAgent,
   PROVIDERS,
-  type WorkspaceInferenceProviderConfig,
-  type WorkspaceInferenceProviderId,
+  type SandboxInferenceProviderConfig,
+  type SandboxInferenceProviderId,
 } from '/@/model/core/types';
 
 export interface InlineConnectionField {
@@ -35,12 +35,12 @@ export interface ResolvedAgentModelSetup {
   fields: InlineConnectionField[];
 }
 
-function getWorkspaceInferenceProvider(providerId: WorkspaceInferenceProviderId): WorkspaceInferenceProviderConfig {
-  return PROVIDERS[providerId] as WorkspaceInferenceProviderConfig;
+function getSandboxInferenceProvider(providerId: SandboxInferenceProviderId): SandboxInferenceProviderConfig {
+  return PROVIDERS[providerId] as SandboxInferenceProviderConfig;
 }
 
-export function buildInlineConnectionFields(providerId: WorkspaceInferenceProviderId): InlineConnectionField[] {
-  const provider = getWorkspaceInferenceProvider(providerId);
+export function buildInlineConnectionFields(providerId: SandboxInferenceProviderId): InlineConnectionField[] {
+  const provider = getSandboxInferenceProvider(providerId);
 
   return provider.inlineConnectionFields.map(field => {
     const value = field.useBaseURL ? provider.baseURL : field.useEnvVar ? process.env[provider.envVarName] : undefined;
@@ -53,7 +53,7 @@ export function buildInlineConnectionFields(providerId: WorkspaceInferenceProvid
 
 export function resolveAgentModelConnectionFor(
   agent: CodingAgent,
-  preferredProviderId?: WorkspaceInferenceProviderId,
+  preferredProviderId?: SandboxInferenceProviderId,
 ): ResolvedAgentModelSetup | undefined {
   const setup = AGENT_MODEL_SETUPS.find(entry => entry.agent === agent);
   if (!setup) {
@@ -61,10 +61,10 @@ export function resolveAgentModelConnectionFor(
   }
   const candidateProviderIds = preferredProviderId ? [preferredProviderId] : setup.providerIds;
   for (const providerId of candidateProviderIds) {
-    if (!(setup.providerIds as readonly WorkspaceInferenceProviderId[]).includes(providerId)) {
+    if (!(setup.providerIds as readonly SandboxInferenceProviderId[]).includes(providerId)) {
       continue;
     }
-    const provider = getWorkspaceInferenceProvider(providerId);
+    const provider = getSandboxInferenceProvider(providerId);
     if (process.env[provider.envVarName]) {
       return {
         agent: setup.agent,
@@ -99,11 +99,11 @@ export function agentModelSetupSkipMessage(): string {
       PROVIDERS.ollama.envVarName,
       PROVIDERS.ramalama.envVarName,
       ...AGENT_MODEL_SETUPS.flatMap(setup =>
-        setup.providerIds.map(providerId => getWorkspaceInferenceProvider(providerId).envVarName),
+        setup.providerIds.map(providerId => getSandboxInferenceProvider(providerId).envVarName),
       ),
     ]),
   ).join(', ');
-  return `One of ${envVars} is required for workspace wizard model step`;
+  return `One of ${envVars} is required for sandbox wizard model step`;
 }
 
 /** Ollama/RamaLama are auto-detected local runtimes - no API key or inline connection form needed. */

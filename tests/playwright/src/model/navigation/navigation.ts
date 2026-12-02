@@ -19,7 +19,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { builtInExtensions, ExtensionStatus } from '/@/model/core/types';
-import { AgentWorkspacesPage } from '/@/model/pages/agent-workspaces-page';
+import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
 import type { BasePage } from '/@/model/pages/base-page';
 import { ExtensionsPage } from '/@/model/pages/extensions-page';
 import { KnowledgePage } from '/@/model/pages/knowledge-page';
@@ -30,7 +30,7 @@ export class NavigationBar {
   readonly navigationLocator: Locator;
   readonly knowledgesLink: Locator;
   readonly extensionsLink: Locator;
-  readonly workspacesLink: Locator;
+  readonly sandboxesLink: Locator;
   readonly settingsLink: Locator;
   private readonly links: Locator[];
 
@@ -39,11 +39,11 @@ export class NavigationBar {
     this.navigationLocator = this.page.getByRole('navigation', { name: 'AppNavigation' });
     this.knowledgesLink = this.navigationLocator.getByRole('link', { name: 'Knowledges', exact: true });
     this.extensionsLink = this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
-    this.workspacesLink = this.navigationLocator.getByRole('link', { name: 'Sandboxes', exact: true });
+    this.sandboxesLink = this.navigationLocator.getByRole('link', { name: 'Sandboxes', exact: true });
     this.settingsLink = this.navigationLocator.getByRole('link', { name: 'Settings', exact: true });
     // Knowledges link is conditionally hidden when no RAG/chunk providers exist,
     // so it is excluded from the always-visible links list.
-    this.links = [this.extensionsLink, this.workspacesLink, this.settingsLink];
+    this.links = [this.extensionsLink, this.sandboxesLink, this.settingsLink];
   }
 
   getAllLinks(): Locator[] {
@@ -87,8 +87,8 @@ export class NavigationBar {
     }
   }
 
-  async navigateToWorkspacesPage(): Promise<AgentWorkspacesPage> {
-    return this.navigateTo(this.workspacesLink, AgentWorkspacesPage);
+  async navigateToSandboxesPage(): Promise<AgentSandboxesPage> {
+    return this.navigateTo(this.sandboxesLink, AgentSandboxesPage);
   }
 
   async navigateToSettingsPage(): Promise<SettingsPage> {

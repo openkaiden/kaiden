@@ -86,10 +86,10 @@ const config: PlaywrightTestConfig & {
       testIgnore: process.env.OPENAI_API_KEY ? ['**/provider-specs/chat-smoke.spec.ts'] : ['**/*'],
     },
     {
-      name: 'Workspace-Provider',
-      testMatch: ['**/provider-specs/workspaces/*.spec.ts'],
+      name: 'Sandbox-Provider',
+      testMatch: ['**/provider-specs/sandboxes/*.spec.ts'],
       use: {
-        // Auto-detected provider makes resourceSetup a no-op; workspace tests manage their own providers
+        // Auto-detected provider makes resourceSetup a no-op; sandbox tests manage their own providers
         resource: 'ollama',
         video: 'retain-on-failure',
         screenshot: 'on',

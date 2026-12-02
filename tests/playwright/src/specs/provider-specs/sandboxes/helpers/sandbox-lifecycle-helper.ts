@@ -15,8 +15,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Shared lifecycle for Coding Agent Workspace provider E2E tests.
- * See .agents/skills/playwright-testing/workspace-provider-e2e.md
+ * Shared lifecycle for Coding Agent Sandbox provider E2E tests.
+ * See .agents/skills/playwright-testing/sandbox-provider-e2e.md
  ***********************************************************************/
 
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -33,31 +33,31 @@ import {
   type NetworkAccessLevel,
   PROVIDERS,
   type ResourceId,
+  SANDBOX_STATUS,
+  type SandboxCustomMount,
   TIMEOUTS,
   WIZARD_STEP,
-  WORKSPACE_STATUS,
-  type WorkspaceCustomMount,
 } from '/@/model/core/types';
-import type { AgentWorkspaceCreatePage } from '/@/model/pages/agent-workspace-create-page';
+import type { AgentSandboxCreatePage } from '/@/model/pages/agent-sandbox-create-page';
 import { waitForNavigationReady } from '/@/utils/app-ready';
 
-export interface WorkspaceSandboxOptions {
+export interface SandboxPolicyOptions {
   fileAccess: FileAccessLevel;
   network: NetworkAccessLevel;
-  customMounts?: WorkspaceCustomMount[];
+  customMounts?: SandboxCustomMount[];
   denyHosts?: string[];
   additionalHosts?: string[];
   summary: string;
 }
 
-export interface WorkspaceLifecycleConfig {
+export interface SandboxLifecycleConfig {
   testIdPrefix: string;
   /** Sandbox matrix scenario ID (e.g. FS-NONE-NET-DEVELOPER) for short step titles. */
   scenarioId?: string;
-  workspaceName: string;
+  sandboxName: string;
   agent: CodingAgent;
   requiredResource?: ResourceId;
-  selectModel: (createPage: AgentWorkspaceCreatePage) => Promise<string | undefined>;
+  selectModel: (createPage: AgentSandboxCreatePage) => Promise<string | undefined>;
   terminalReadyPatterns: readonly RegExp[];
   prePrompts?: { command: string; expectedResponse: RegExp }[];
   promptTimeout?: number;
@@ -66,10 +66,10 @@ export interface WorkspaceLifecycleConfig {
     expectedResponse: RegExp;
   };
   /** When set, configures filesystem/network wizard steps and skips stat-card assertions. */
-  sandbox?: WorkspaceSandboxOptions;
+  sandbox?: SandboxPolicyOptions;
   /** When false, caller owns create/delete (sandbox matrix agent scope). Default true. */
   manageResource?: boolean;
-  /** When true, creates the workspace without a project folder (sourcePath left empty). */
+  /** When true, creates the sandbox without a project folder (sourcePath left empty). */
   noProjectFolder?: boolean;
 }
 
@@ -85,24 +85,24 @@ function sandboxStepTitle(step: string): string {
   return SANDBOX_STEP_TITLES[step] ?? `[${step}] ${step}`;
 }
 
-function lifecycleStepTitle(config: WorkspaceLifecycleConfig, step: string, legacyTitle: string): string {
+function lifecycleStepTitle(config: SandboxLifecycleConfig, step: string, legacyTitle: string): string {
   if (config.sandbox && config.scenarioId) {
     return sandboxStepTitle(step);
   }
   return `[${config.testIdPrefix}-${step}] ${legacyTitle}`;
 }
 
-export function registerWorkspaceLifecycleTests(
+export function registerSandboxLifecycleTests(
   test: typeof providerTest,
   expect: Expect,
-  config: WorkspaceLifecycleConfig,
+  config: SandboxLifecycleConfig,
 ): void {
   const podmanAvailable = !!process.env.PODMAN_ENABLED;
   const hasSandbox = config.sandbox !== undefined;
 
   test.skip(
     process.platform !== 'linux' && !podmanAvailable,
-    'Workspace tests require Podman (set PODMAN_ENABLED=true on non-Linux)',
+    'Sandbox tests require Podman (set PODMAN_ENABLED=true on non-Linux)',
   );
 
   if (config.requiredResource) {
@@ -128,7 +128,7 @@ export function registerWorkspaceLifecycleTests(
       if (!('autoDetected' in provider && provider.autoDetected)) {
         const settingsPage = await workerNavigationBar.navigateToSettingsPage();
         await settingsPage.createResource(config.requiredResource, process.env[provider.envVarName]!);
-        await workerNavigationBar.navigateToWorkspacesPage();
+        await workerNavigationBar.navigateToSandboxesPage();
       }
     }
 
@@ -179,23 +179,23 @@ export function registerWorkspaceLifecycleTests(
     await waitForNavigationReady(page);
   });
 
-  const createStepTitle = hasSandbox ? `Creates a workspace with ${config.sandbox!.summary}` : 'Creates a workspace';
+  const createStepTitle = hasSandbox ? `Creates a sandbox with ${config.sandbox!.summary}` : 'Creates a sandbox';
 
-  test(lifecycleStepTitle(config, '01', createStepTitle), async ({ navigationBar, agentWorkspacesPage }) => {
+  test(lifecycleStepTitle(config, '01', createStepTitle), async ({ navigationBar, agentSandboxesPage }) => {
     if (hasSandbox) {
-      await navigationBar.navigateToWorkspacesPage();
-      await agentWorkspacesPage.removeWorkspaceIfPresent(config.workspaceName);
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.removeSandboxIfPresent(config.sandboxName);
     } else {
-      await navigationBar.navigateToWorkspacesPage();
+      await navigationBar.navigateToSandboxesPage();
       await navigationBar.navigateToSettingsPage();
-      await navigationBar.navigateToWorkspacesPage();
-      await agentWorkspacesPage.removeWorkspaceIfPresent(config.workspaceName);
-      countsBefore = await agentWorkspacesPage.getStatCounts();
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.removeSandboxIfPresent(config.sandboxName);
+      countsBefore = await agentSandboxesPage.getStatCounts();
     }
 
-    const createPage = await agentWorkspacesPage.openCreatePage();
+    const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.sessionNameInput.fill(config.workspaceName);
+    await createPage.sessionNameInput.fill(config.sandboxName);
     if (!config.noProjectFolder) {
       await createPage.workingDirInput.fill(workingDir!);
     }
@@ -220,50 +220,46 @@ export function registerWorkspaceLifecycleTests(
         denyHosts: config.sandbox!.denyHosts,
         additionalHosts: config.sandbox!.additionalHosts,
       });
-      await createPage.startWorkspace();
-      await agentWorkspacesPage.expectWorkspaceCreated(config.workspaceName);
+      await createPage.startSandbox();
+      await agentSandboxesPage.expectSandboxCreated(config.sandboxName);
     } else {
       await createPage.continueToStep(WIZARD_STEP.TOOLS_SECRETS);
       await createPage.continueToStep(WIZARD_STEP.FILE_SYSTEM);
       await createPage.continueToStep(WIZARD_STEP.NETWORKING);
-      await createPage.startWorkspace();
-      await expect(agentWorkspacesPage.heading).toBeVisible({ timeout: TIMEOUTS.WORKSPACE_READY });
+      await createPage.startSandbox();
+      await expect(agentSandboxesPage.heading).toBeVisible({ timeout: TIMEOUTS.SANDBOX_READY });
     }
   });
 
   test(
-    lifecycleStepTitle(config, '02', 'Workspace appears with Running status'),
-    async ({ navigationBar, agentWorkspacesPage }) => {
-      await navigationBar.navigateToWorkspacesPage();
-      await agentWorkspacesPage.ensureRowExists(config.workspaceName, TIMEOUTS.WORKSPACE_READY);
-      await agentWorkspacesPage.waitForWorkspaceStatus(
-        config.workspaceName,
-        WORKSPACE_STATUS.RUNNING,
-        TIMEOUTS.WORKSPACE_READY,
-      );
+    lifecycleStepTitle(config, '02', 'Sandbox appears with Running status'),
+    async ({ navigationBar, agentSandboxesPage }) => {
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.ensureRowExists(config.sandboxName, TIMEOUTS.SANDBOX_READY);
+      await agentSandboxesPage.waitForSandboxStatus(config.sandboxName, SANDBOX_STATUS.RUNNING, TIMEOUTS.SANDBOX_READY);
     },
   );
 
   if (!hasSandbox) {
-    test(`[${config.testIdPrefix}-${steps.statAfterCreate}] Stat cards reflect the new workspace`, async ({
+    test(`[${config.testIdPrefix}-${steps.statAfterCreate}] Stat cards reflect the new sandbox`, async ({
       navigationBar,
-      agentWorkspacesPage,
+      agentSandboxesPage,
     }) => {
-      await navigationBar.navigateToWorkspacesPage();
-      await agentWorkspacesPage.waitForStatCounts({
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.waitForStatCounts({
         totalSessions: countsBefore.totalSessions + 1,
         activeSessions: countsBefore.activeSessions + 1,
       });
-      const countsAfter = await agentWorkspacesPage.getStatCounts();
+      const countsAfter = await agentSandboxesPage.getStatCounts();
       expect(countsAfter.configuredAgents).toBeGreaterThanOrEqual(countsBefore.configuredAgents);
     });
   }
 
   test(
     lifecycleStepTitle(config, steps.terminal, 'Terminal shows agent is loaded'),
-    async ({ navigationBar, agentWorkspacesPage }) => {
-      await navigationBar.navigateToWorkspacesPage();
-      const detailsPage = await agentWorkspacesPage.openWorkspaceTerminal(config.workspaceName);
+    async ({ navigationBar, agentSandboxesPage }) => {
+      await navigationBar.navigateToSandboxesPage();
+      const detailsPage = await agentSandboxesPage.openSandboxTerminal(config.sandboxName);
       const terminalPage = detailsPage.getTerminalPage();
       for (const pattern of config.terminalReadyPatterns) {
         await terminalPage.waitForTerminalContent(pattern, TIMEOUTS.MODEL_RESPONSE);
@@ -273,10 +269,10 @@ export function registerWorkspaceLifecycleTests(
 
   test(
     lifecycleStepTitle(config, steps.prompt, 'Sends a prompt and receives a response'),
-    async ({ navigationBar, agentWorkspacesPage }) => {
+    async ({ navigationBar, agentSandboxesPage }) => {
       const promptTimeout = config.promptTimeout ?? TIMEOUTS.MODEL_RESPONSE;
-      await navigationBar.navigateToWorkspacesPage();
-      const detailsPage = await agentWorkspacesPage.openWorkspaceTerminal(config.workspaceName);
+      await navigationBar.navigateToSandboxesPage();
+      const detailsPage = await agentSandboxesPage.openSandboxTerminal(config.sandboxName);
       const terminalPage = detailsPage.getTerminalPage();
 
       await terminalPage.waitForTerminalContent(config.terminalReadyPatterns[0]!, TIMEOUTS.MODEL_RESPONSE);
@@ -300,21 +296,21 @@ export function registerWorkspaceLifecycleTests(
   );
 
   test(
-    lifecycleStepTitle(config, steps.remove, 'Removes the workspace'),
-    async ({ navigationBar, agentWorkspacesPage }) => {
-      await navigationBar.navigateToWorkspacesPage();
-      await agentWorkspacesPage.removeWorkspace(config.workspaceName);
-      await expect(agentWorkspacesPage.noWorkspacesMessage.or(agentWorkspacesPage.table)).toBeVisible();
+    lifecycleStepTitle(config, steps.remove, 'Removes the sandbox'),
+    async ({ navigationBar, agentSandboxesPage }) => {
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.removeSandbox(config.sandboxName);
+      await expect(agentSandboxesPage.noSandboxesMessage.or(agentSandboxesPage.table)).toBeVisible();
     },
   );
 
   if (!hasSandbox) {
-    test(`[${config.testIdPrefix}-${steps.statAfterRemove}] Stat cards reflect workspace removal`, async ({
+    test(`[${config.testIdPrefix}-${steps.statAfterRemove}] Stat cards reflect sandbox removal`, async ({
       navigationBar,
-      agentWorkspacesPage,
+      agentSandboxesPage,
     }) => {
-      await navigationBar.navigateToWorkspacesPage();
-      await agentWorkspacesPage.waitForStatCounts({
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.waitForStatCounts({
         totalSessions: countsBefore.totalSessions,
         activeSessions: countsBefore.activeSessions,
       });

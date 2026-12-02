@@ -25,10 +25,10 @@ set -euo pipefail
 # Mirrors the Windows workflow's npm_target input, limited to specs
 # with scenarios that run here; unset (scheduled runs, local tmt) means the full
 # suite. Fail fast on anything else.
-KAIDEN_NPM_TARGET="${KAIDEN_NPM_TARGET:-test:e2e:workspaces}"
+KAIDEN_NPM_TARGET="${KAIDEN_NPM_TARGET:-test:e2e:sandboxes}"
 case "$KAIDEN_NPM_TARGET" in
-  test:e2e:workspaces) run_target="test:e2e:workspaces:run" ;;
-  test:e2e:workspaces:opencode | test:e2e:workspaces:goose | test:e2e:workspaces:filesystem-network)
+  test:e2e:sandboxes) run_target="test:e2e:sandboxes:run" ;;
+  test:e2e:sandboxes:opencode | test:e2e:sandboxes:goose | test:e2e:sandboxes:filesystem-network)
     run_target="$KAIDEN_NPM_TARGET"
     ;;
   *)
@@ -46,7 +46,7 @@ if [ "$(id -u)" -eq 0 ]; then
   # rather than failing later on the hardcoded linux-x64 Node tarball.
   arch="$(uname -m)"
   if [ "$arch" != "x86_64" ]; then
-    echo "workspace-provider plan supports x86_64 only (got ${arch})" >&2
+    echo "sandbox-provider plan supports x86_64 only (got ${arch})" >&2
     exit 1
   fi
 
@@ -101,7 +101,7 @@ if [ "$(id -u)" -eq 0 ]; then
   mkdir -p "$TMT_TEST_DATA"
   chown -R "$KAIDEN_TEST_USER" "$TMT_TEST_DATA"
   # Copy the script where the user can read it; cleanup deletes the copy.
-  KAIDEN_SCRIPT_COPY="$(mktemp /tmp/workspace-provider.XXXXXX.sh)"
+  KAIDEN_SCRIPT_COPY="$(mktemp /tmp/sandbox-provider.XXXXXX.sh)"
   cp "$0" "$KAIDEN_SCRIPT_COPY"
   chown "$KAIDEN_TEST_USER" "$KAIDEN_SCRIPT_COPY"
   export KAIDEN_SCRIPT_COPY
@@ -143,6 +143,9 @@ git -C "$repo_dir" remote add origin "https://github.com/${KAIDEN_REPOSITORY}.gi
 git -C "$repo_dir" fetch --depth 1 origin "$KAIDEN_REF"
 git -C "$repo_dir" checkout --detach FETCH_HEAD
 cd "$repo_dir"
+# testing_build runs check out the build's commit; builds from before the
+# workspace -> sandbox rename only have the test:e2e:workspaces* scripts.
+grep -q "\"${run_target}\":" package.json || run_target="${run_target/sandboxes/workspaces}"
 pnpm --version
 
 mkdir -p "$test_data_dir"
@@ -301,5 +304,5 @@ else
 fi
 pnpm exec playwright install chromium
 mkdir -p tests/playwright/output
-echo "Workspace-Provider run output (${KAIDEN_NPM_TARGET}): playwright-output/workspace-provider-run.log"
-pnpm run "$run_target" "${playwright_args[@]}" > tests/playwright/output/workspace-provider-run.log 2>&1
+echo "Sandbox-Provider run output (${KAIDEN_NPM_TARGET}): playwright-output/sandbox-provider-run.log"
+pnpm run "$run_target" "${playwright_args[@]}" > tests/playwright/output/sandbox-provider-run.log 2>&1

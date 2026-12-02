@@ -25,7 +25,7 @@ import {
   TERMINAL_READY_PATTERNS,
 } from '/@/model/core/types';
 
-// Sandbox matrix lifecycle tests — see .agents/skills/playwright-testing/workspace-provider-e2e.md
+// Sandbox matrix lifecycle tests — see .agents/skills/playwright-testing/sandbox-provider-e2e.md
 import {
   CUSTOM_ALLOWED_HOST,
   CUSTOM_DEFAULT_TARGET_MOUNT,
@@ -35,7 +35,7 @@ import {
   registerSandboxMatrixTests,
   type SandboxAgentSetup,
   type SandboxScenario,
-} from './helpers/workspace-sandbox-matrix';
+} from './helpers/sandbox-policy-matrix';
 
 const AGENT_SETUPS: SandboxAgentSetup[] = [
   {
@@ -43,7 +43,7 @@ const AGENT_SETUPS: SandboxAgentSetup[] = [
     describeAgent: 'OpenCode',
     agent: CODING_AGENT.OPENCODE,
     requiredResource: 'openai',
-    workspacePrefix: 'opencode',
+    sandboxPrefix: 'opencode',
     selectModel: async createPage => createPage.searchAndSelectModel(OPENAI_SMOKE_MODEL),
     terminalReadyPatterns: TERMINAL_READY_PATTERNS.OPENCODE,
     promptTest: {
@@ -56,7 +56,7 @@ const AGENT_SETUPS: SandboxAgentSetup[] = [
     describeAgent: 'Claude Code',
     agent: CODING_AGENT.CLAUDE,
     requiredResource: 'claude',
-    workspacePrefix: 'claude',
+    sandboxPrefix: 'claude',
     selectModel: async (createPage): Promise<string | undefined> => {
       await createPage.verifyModelRuntimes('Claude');
       return createPage.selectDefaultModel();
@@ -71,37 +71,37 @@ const AGENT_SETUPS: SandboxAgentSetup[] = [
 
 const SANDBOX_SCENARIOS: SandboxScenario[] = [
   // --- Core matrix ---
-  // Names are `{agent}-{workspaceSlug}`; slug must keep total ≤ 19 chars.
+  // Names are `{agent}-{sandboxSlug}`; slug must keep total ≤ 19 chars.
   {
     id: 'FS-NONE-NET-DEVELOPER',
-    workspaceSlug: 'none-dev',
+    sandboxSlug: 'none-dev',
     fileAccess: FILE_ACCESS_LEVEL.NO_HOST_ACCESS,
     network: NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET,
   },
   {
     id: 'FS-CUSTOM-NET-DEVELOPER',
-    workspaceSlug: 'cust-dev',
+    sandboxSlug: 'cust-dev',
     fileAccess: FILE_ACCESS_LEVEL.CUSTOM_PATHS,
     customMounts: CUSTOM_RW_MOUNT,
     network: NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET,
   },
   {
     id: 'FS-NONE-NET-DENY',
-    workspaceSlug: 'none-deny',
+    sandboxSlug: 'none-deny',
     fileAccess: FILE_ACCESS_LEVEL.NO_HOST_ACCESS,
     network: NETWORK_ACCESS_LEVEL.DENY_ALL,
   },
   // --- Extended filesystem × network ---
   {
     id: 'FS-CUSTOM-NET-DENY',
-    workspaceSlug: 'cust-deny',
+    sandboxSlug: 'cust-deny',
     fileAccess: FILE_ACCESS_LEVEL.CUSTOM_PATHS,
     customMounts: CUSTOM_RW_MOUNT,
     network: NETWORK_ACCESS_LEVEL.DENY_ALL,
   },
   {
     id: 'FS-CUSTOM-RO-NET-DEVELOPER',
-    workspaceSlug: 'cust-ro',
+    sandboxSlug: 'cust-ro',
     fileAccess: FILE_ACCESS_LEVEL.CUSTOM_PATHS,
     customMounts: CUSTOM_RO_MOUNT,
     network: NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET,
@@ -109,14 +109,14 @@ const SANDBOX_SCENARIOS: SandboxScenario[] = [
   // --- Custom mount edge cases ---
   {
     id: 'FS-CUSTOM-DEFAULT-TARGET-NET-DEVELOPER',
-    workspaceSlug: 'cust-def',
+    sandboxSlug: 'cust-def',
     fileAccess: FILE_ACCESS_LEVEL.CUSTOM_PATHS,
     customMounts: CUSTOM_DEFAULT_TARGET_MOUNT,
     network: NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET,
   },
   {
     id: 'FS-CUSTOM-MULTI-NET-DEVELOPER',
-    workspaceSlug: 'cust-multi',
+    sandboxSlug: 'cust-multi',
     fileAccess: FILE_ACCESS_LEVEL.CUSTOM_PATHS,
     customMounts: CUSTOM_MULTI_MOUNTS,
     network: NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET,
@@ -124,14 +124,14 @@ const SANDBOX_SCENARIOS: SandboxScenario[] = [
   // --- Network host allowlist edge cases ---
   {
     id: 'FS-NONE-NET-DENY-CUSTOM-HOST',
-    workspaceSlug: 'deny-host',
+    sandboxSlug: 'deny-host',
     fileAccess: FILE_ACCESS_LEVEL.NO_HOST_ACCESS,
     network: NETWORK_ACCESS_LEVEL.DENY_ALL,
     denyHosts: [CUSTOM_ALLOWED_HOST],
   },
   {
     id: 'FS-NONE-NET-DEVELOPER-ADDITIONAL-HOST',
-    workspaceSlug: 'dev-extra',
+    sandboxSlug: 'dev-extra',
     fileAccess: FILE_ACCESS_LEVEL.NO_HOST_ACCESS,
     network: NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET,
     additionalHosts: [CUSTOM_ALLOWED_HOST],
