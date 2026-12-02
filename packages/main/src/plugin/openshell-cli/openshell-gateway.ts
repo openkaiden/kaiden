@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type { WriteStream } from 'node:fs';
 import { createWriteStream } from 'node:fs';
-import { access, mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -80,6 +80,11 @@ const GatewayConfigSchema = z.object({
   }),
 });
 
+export interface DeleteGatewayResult {
+  /** True when the gateway was Kaiden's own and its local files were removed, false when only its registration was. */
+  ownedByKaiden: boolean;
+}
+
 interface GatewayBookkeeping {
   process?: ChildProcess;
   logStream?: WriteStream;
@@ -112,6 +117,8 @@ export class OpenshellGateway implements IAsyncDisposable {
   ]);
 
   #disposed = false;
+  // Gateways being deleted; starting or creating one is rejected so it cannot outlive the delete.
+  readonly #deletingGateways = new Set<string>();
 
   private getOrCreateGatewayBookkeeping(name: string): GatewayBookkeeping {
     let gateway = this.#gatewayBookkeeping.get(name);
@@ -375,6 +382,9 @@ export class OpenshellGateway implements IAsyncDisposable {
   async createLocalGateway(options: CreateLocalGatewayOptions): Promise<void> {
     const name = options.name.trim();
     this.validateGatewayName(name, false);
+    if (this.#deletingGateways.has(name)) {
+      throw new Error(`Gateway "${name}" is being deleted`);
+    }
     const driver = options.driver ?? this.getDefaultLocalGatewayDriver();
     const gateway = this.getOrCreateGatewayBookkeeping(name);
     await this.runGatewayStartup(gateway, signal => this.createContainerGateway(name, options, driver, signal));
@@ -652,6 +662,10 @@ export class OpenshellGateway implements IAsyncDisposable {
   }
 
   private async startGateway(name: string, start: (signal: AbortSignal) => Promise<void>): Promise<void> {
+    // An AbortError, so the kaiden-local auto-start in init() is skipped rather than reported as a failure.
+    if (this.#deletingGateways.has(name)) {
+      throw new DOMException(`Gateway "${name}" is being deleted`, 'AbortError');
+    }
     const gateway = this.getOrCreateGatewayBookkeeping(name);
     const startup = gateway.startups.values().next().value;
     if (startup) {
@@ -814,7 +828,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     if (bookkeeping?.process || bookkeeping?.startups.size) {
       return false;
     }
-    return gateway.name === DEFAULT_GATEWAY_NAME || this.isCreatedGateway(gateway.name);
+    return this.isKaidenGateway(gateway.name);
   }
 
   async startManagedGateway(name: string): Promise<void> {
@@ -840,6 +854,95 @@ export class OpenshellGateway implements IAsyncDisposable {
       await this.startCreatedGateway(name, endpoint);
     }
     this._onDidGatewayStart.fire();
+  }
+
+  /** True for kaiden-local and gateways created from Kaiden, whose storage Kaiden owns. */
+  private async isKaidenGateway(name: string): Promise<boolean> {
+    return name === DEFAULT_GATEWAY_NAME || this.isCreatedGateway(name);
+  }
+
+  /**
+   * Deletes a registered gateway.
+   *
+   * A gateway Kaiden runs (kaiden-local, or one created in Kaiden that is still registered with a local
+   * endpoint) is stopped, then its VM driver state, storage folder and whole registration folder are removed,
+   * which also removes the sandboxes of a VM gateway. kaiden-local may be registered again on a later launch.
+   * The delete is refused, before anything is changed, when a process recorded by an earlier session is
+   * still alive, and it stops when the gateway cannot be stopped, so the process stays tracked.
+   *
+   * Any other gateway only loses its registration metadata, like `openshell gateway remove`.
+   */
+  async deleteManagedGateway(name: string): Promise<DeleteGatewayResult> {
+    if (this.#deletingGateways.has(name)) {
+      throw new Error(`Gateway "${name}" is already being deleted`);
+    }
+    // Marked before the first await so a start admitted from now on is rejected.
+    this.#deletingGateways.add(name);
+    try {
+      const registration = (await this.gatewayManager.listGateways()).find(gw => gw.metadata.name === name);
+      if (!registration) {
+        throw new Error(`Gateway "${name}" is not registered`);
+      }
+      if (registration.source === 'system') {
+        throw new Error(`Gateway "${name}" is installed by the system and cannot be deleted`);
+      }
+      // A name Kaiden once created can be re-registered to another gateway, so ownership also needs a
+      // local registration, as for Start.
+      const ownedByKaiden =
+        !registration.metadata.is_remote &&
+        this.isLocalEndpoint(registration.metadata.gateway_endpoint) &&
+        (await this.isKaidenGateway(name));
+      if (!ownedByKaiden) {
+        await this.gatewayManager.removeGateway(name);
+        return { ownedByKaiden };
+      }
+
+      // The PID of a process this instance runs is stopped below; any other live PID is left alone.
+      const pid = await this.readAndValidatePid(name);
+      if (pid !== undefined && pid !== this.#gatewayBookkeeping.get(name)?.process?.pid) {
+        throw new Error(`A process recorded for ${name} is still alive (PID ${pid}). Stop it before deleting.`);
+      }
+      // Covers a start admitted before the delete was marked, including one that finished meanwhile.
+      await this.stopAndDrainGateway(name);
+      if (name === DEFAULT_GATEWAY_NAME) {
+        // The log stream would otherwise keep writing into the deleted folder after a restart.
+        this.closeGatewayLog();
+      }
+      // Storage goes before the registration so a failed removal can be retried.
+      const vmStateDirectory = this.getVmDriverStateDirectory(name, 'vm');
+      if (vmStateDirectory) {
+        await rm(vmStateDirectory, { recursive: true, force: true });
+      }
+      await this.removeGatewayStorage(name);
+      await this.gatewayManager.deleteGateway(name);
+      if (name !== DEFAULT_GATEWAY_NAME) {
+        this.#gatewayBookkeeping.delete(name);
+      }
+      return { ownedByKaiden };
+    } finally {
+      this.#deletingGateways.delete(name);
+    }
+  }
+
+  // gateway.toml marks the folder as Kaiden's, so it is removed last: if removing another entry fails,
+  // a retry still recognises the gateway as Kaiden's and finishes the cleanup.
+  private async removeGatewayStorage(name: string): Promise<void> {
+    const storageDirectory = this.getGatewayStorageDirectory(name);
+    let entries: string[];
+    try {
+      entries = await readdir(storageDirectory);
+    } catch (err: unknown) {
+      if (this.isFileNotFoundError(err)) {
+        return;
+      }
+      throw err;
+    }
+    for (const entry of entries) {
+      if (entry !== GATEWAY_CONFIG_FILENAME) {
+        await rm(join(storageDirectory, entry), { recursive: true, force: true });
+      }
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
   }
 
   // Cancels any in-flight startup, then waits for both the process exit and the startup to settle.
