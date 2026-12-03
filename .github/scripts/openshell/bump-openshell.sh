@@ -37,4 +37,9 @@ for f in package.json packages/extension-api/package.json; do
   set_json "$f" "$SDK" 'select(.dependencies | has("@nvidia/openshell-sdk")) | .dependencies["@nvidia/openshell-sdk"] = $v'
 done
 
+# Keep the root @bufbuild/protobuf on the SDK's range so pnpm resolves a single copy;
+# two copies make create() reject the SDK's generated message schemas.
+PROTOBUF=$(npm view "${SDK#npm:}" 'dependencies.@bufbuild/protobuf')
+set_json package.json "${PROTOBUF:?no @bufbuild/protobuf dependency found for ${SDK#npm:}}" 'select(.dependencies | has("@bufbuild/protobuf")) | .dependencies["@bufbuild/protobuf"] = $v'
+
 pnpm install --lockfile-only
