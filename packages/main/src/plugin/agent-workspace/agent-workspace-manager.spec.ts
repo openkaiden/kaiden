@@ -342,7 +342,7 @@ beforeEach(() => {
     openshellNetworkPolicy,
     TEST_SHELL_COMMAND,
     new OpenshellGatewayPoller(openshellGatewayStateManager),
-    new WorkspaceConfigWriter(),
+    new WorkspaceConfigWriter(openshellNetworkPolicy),
   );
   manager.init();
 });

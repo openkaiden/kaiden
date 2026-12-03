@@ -22,6 +22,7 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
 
 import { WorkspaceConfigWriter } from './workspace-config-writer.js';
@@ -45,7 +46,7 @@ let writer: WorkspaceConfigWriter;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  writer = new WorkspaceConfigWriter();
+  writer = new WorkspaceConfigWriter(new OpenshellNetworkPolicy());
 });
 
 describe('writeWorkspaceConfig', () => {
@@ -282,6 +283,180 @@ describe('writeWorkspaceConfig', () => {
     expect(parsed.mcp.servers).toEqual([{ name: 'github', url: 'https://mcp.github.com/sse' }]);
     expect(parsed.mcp.commands).toEqual([{ name: 'playwright', command: 'npx', args: ['-y', '@playwright/mcp'] }]);
     expect(parsed.features).toEqual({ 'ghcr.io/devcontainers/features/node:1': { version: '22' } });
+  });
+
+  test('allows the hosts of remote MCP servers when network access is restricted', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['mcp.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'known', url: 'https://mcp.example.com/mcp' },
+          { name: 'other', url: 'https://other.example.com/mcp' },
+          { name: 'same-host', url: 'https://other.example.com/sse' },
+          { name: 'custom-port', url: 'http://internal.example.com:8080/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({
+      mode: 'deny',
+      hosts: ['mcp.example.com', 'other.example.com', 'internal.example.com:8080'],
+    });
+  });
+
+  test('allows the host of a remote MCP server in an existing restricted workspace.json', async () => {
+    vi.mocked(readFile).mockResolvedValue(JSON.stringify({ network: { mode: 'deny', hosts: ['a.example.com'] } }));
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      mcp: { servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+  });
+
+  test.each([
+    'not a url',
+    'file:///tmp/mcp',
+    'stdio:',
+  ])('warns and skips a remote MCP server with url %s', async url => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['a.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'broken', url },
+          { name: 'remote', url: 'https://mcp.example.com/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+    expect(warn).toHaveBeenCalledWith("cannot allow host of MCP server 'broken': invalid url");
+  });
+
+  test('does not allow loopback hosts of remote MCP servers', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['a.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'localhost', url: 'http://localhost:3000/mcp' },
+          { name: 'ipv4', url: 'http://127.0.0.1:3000/mcp' },
+          { name: 'ipv6', url: 'http://[::1]:3000/mcp' },
+          { name: 'any', url: 'http://0.0.0.0:3000/mcp' },
+          { name: 'remote', url: 'https://mcp.example.com/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+  });
+
+  test('warns and skips a remote MCP server with an IPv6 host', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['a.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'ipv6', url: 'https://[2001:db8::1]/mcp' },
+          { name: 'remote', url: 'https://mcp.example.com/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+    expect(warn).toHaveBeenCalledWith(
+      "cannot allow host of MCP server 'ipv6': host not supported by the network policy",
+    );
+  });
+
+  test.each([
+    { name: 'without allowlist', network: { mode: 'deny' as const } },
+    { name: 'with an empty allowlist', network: { mode: 'deny' as const, hosts: [] } },
+  ])('allows the host of a remote MCP server on a Deny All network $name', async ({ network }) => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network,
+      mcp: { servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['mcp.example.com'] });
+  });
+
+  test('allows only the remote MCP server host, not package registries, on a Deny All network', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny' },
+      mcp: {
+        servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }],
+        commands: [{ name: 'local', command: 'npx', args: ['some-mcp'] }],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['mcp.example.com'] });
+  });
+
+  test.each([
+    { name: 'absent', network: undefined },
+    { name: 'allow', network: { mode: 'allow' as const } },
+  ])('does not change a $name network when a remote MCP server is selected', async ({ network }) => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network,
+      mcp: { servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual(network);
   });
 
   test('preserves existing feature config rather than overwriting', async () => {

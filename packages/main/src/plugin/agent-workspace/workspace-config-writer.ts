@@ -20,16 +20,22 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { components as workspaceComponents } from '@openkaiden/workspace-configuration';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
 import type { WorkspaceRequirements } from '/@/plugin/mcp/package/mcp-spawner.js';
 import { mcpSpawnerFactoryRegistry } from '/@/plugin/mcp/package/mcp-spawner-factory-registry.js';
+import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
 
 export type WorkspaceConfiguration = workspaceComponents['schemas']['WorkspaceConfiguration'];
 
 @injectable()
 export class WorkspaceConfigWriter {
+  constructor(
+    @inject(OpenshellNetworkPolicy)
+    private readonly openshellNetworkPolicy: OpenshellNetworkPolicy,
+  ) {}
+
   async writeWorkspaceConfig(
     options: AgentWorkspaceCreateOptions,
     overrideConfigDir?: string,
@@ -155,9 +161,27 @@ export class WorkspaceConfigWriter {
       }
 
       const network = existing.network;
-      const hosts = network?.hosts;
-      if (requiredHosts.length > 0 && network?.mode === 'deny' && Array.isArray(hosts)) {
-        const missingHosts = requiredHosts.filter(h => !hosts.includes(h));
+      // a selected remote MCP server has to be reachable from the sandbox, even with Deny All
+      const mcpHosts: string[] = [];
+      for (const server of network?.mode === 'deny' ? (mcpServers ?? []) : []) {
+        const url = URL.parse(server.url);
+        if (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+          console.warn(`cannot allow host of MCP server '${server.name}': invalid url`);
+        } else if (!this.openshellNetworkPolicy.isLocalhostHost(url.hostname)) {
+          if (this.openshellNetworkPolicy.parseNetworkDestination(url.host)) {
+            // without an explicit port, the policy allows both 80 and 443
+            mcpHosts.push(url.host);
+          } else {
+            console.warn(`cannot allow host of MCP server '${server.name}': host not supported by the network policy`);
+          }
+        }
+      }
+
+      if (network?.mode === 'deny') {
+        const hosts = network.hosts ?? [];
+        // package registries are only added to a network that has an allowlist
+        const hostsToAdd = Array.isArray(network.hosts) ? [...requiredHosts, ...mcpHosts] : mcpHosts;
+        const missingHosts = [...new Set(hostsToAdd)].filter(h => !hosts.includes(h));
         if (missingHosts.length > 0) {
           existing.network = {
             ...network,
