@@ -101,6 +101,7 @@ describe('downloadBinaries', () => {
     fileMap.set('/output/openshell-gateway', true);
     fileMap.set('/output/openshell-sandbox', true);
     fileMap.set('/output/openshell-driver-vm', true);
+    fileMap.set('/output/openshell-driver-podman', true);
     vi.mocked(readFile).mockResolvedValue('0.0.55-linux-x64');
     vi.stubGlobal(
       'fetch',
@@ -118,6 +119,7 @@ describe('downloadBinaries', () => {
     fileMap.set('/output/openshell', true);
     fileMap.set('/output/openshell-gateway', true);
     fileMap.set('/output/openshell-driver-vm', true);
+    fileMap.set('/output/openshell-driver-podman', true);
     vi.mocked(readFile).mockResolvedValue('0.0.55-darwin-arm64');
     stubDownloadFetch();
 
@@ -148,6 +150,7 @@ describe('downloadBinaries', () => {
       ['openshell-gateway-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
       ['openshell-sandbox-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
       ['openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
+      ['openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'linux', 'x64', '/output', digests);
@@ -167,17 +170,18 @@ describe('downloadBinaries', () => {
       ['openshell-gateway-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
       ['openshell-sandbox-x86_64-unknown-linux-musl.tar.gz', 'abc123'],
       ['openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
+      ['openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'linux', 'x64', '/output', digests);
 
-    expect(vi.mocked(tar.extract)).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(tar.extract)).toHaveBeenCalledTimes(5);
     expect(writeFile).toHaveBeenCalledWith(
       expect.stringContaining('.openshell-version'),
       '0.0.55-linux-x64',
       expect.any(Object),
     );
-    expect(chmod).toHaveBeenCalledTimes(4);
+    expect(chmod).toHaveBeenCalledTimes(5);
     expect(addHypervisorEntitlement).not.toHaveBeenCalled();
   });
 
@@ -222,6 +226,7 @@ describe('downloadBinaries', () => {
       ['openshell-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-gateway-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-vm-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-driver-podman-aarch64-apple-darwin.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'darwin', 'arm64', '/output', digests);
@@ -232,6 +237,57 @@ describe('downloadBinaries', () => {
     expect(writeFile).toHaveBeenCalledAfter(vi.mocked(addHypervisorEntitlement));
   });
 
+  test.each([
+    { platform: 'darwin', arch: 'arm64', triple: 'aarch64-apple-darwin' },
+    { platform: 'linux', arch: 'x64', triple: 'x86_64-unknown-linux-gnu' },
+    { platform: 'linux', arch: 'arm64', triple: 'aarch64-unknown-linux-gnu' },
+  ])('bundles the Podman driver next to the gateway for $platform-$arch', async ({ platform, arch, triple }) => {
+    stubDownloadFetch();
+    stubOpenShellExtraction();
+    const assetNames = OPENSHELL_DOWNLOAD.assets[`${platform}-${arch}`]?.flatMap(asset => asset.assetName) ?? [];
+    const digests = new Map(assetNames.map(name => [name, 'abc123']));
+
+    await downloadBinaries(OPENSHELL_DOWNLOAD, '0.1.11', platform, arch, '/output', digests);
+
+    expect(fetch).toHaveBeenCalledWith(
+      `https://github.com/NVIDIA/OpenShell/releases/download/v0.1.11/openshell-driver-podman-${triple}.tar.gz`,
+      expect.any(Object),
+    );
+    expect(tar.extract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: path.join('/output', `openshell-driver-podman-${triple}.tar.gz`),
+        cwd: '/output',
+      }),
+    );
+    expect(fileMap.get('/output/openshell-driver-podman')).toBe(true);
+    expect(chmod).toHaveBeenCalledWith(path.join('/output', 'openshell-driver-podman'), 0o755);
+    expect(addHypervisorEntitlement).not.toHaveBeenCalledWith(path.join('/output', 'openshell-driver-podman'));
+  });
+
+  test('re-downloads OpenShell when the cached version is missing the Podman driver', async () => {
+    fileMap.set('/output/.openshell-version', true);
+    fileMap.set('/output/openshell', true);
+    fileMap.set('/output/openshell-gateway', true);
+    fileMap.set('/output/openshell-driver-vm', true);
+    vi.mocked(readFile).mockResolvedValue('0.1.11-darwin-arm64');
+    stubDownloadFetch();
+    stubOpenShellExtraction();
+    const digests = new Map([
+      ['openshell-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-gateway-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-driver-vm-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-driver-podman-aarch64-apple-darwin.tar.gz', 'abc123'],
+    ]);
+
+    await downloadBinaries(OPENSHELL_DOWNLOAD, '0.1.11', 'darwin', 'arm64', '/output', digests);
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('openshell-driver-podman-aarch64-apple-darwin.tar.gz'),
+      expect.any(Object),
+    );
+    expect(fileMap.get('/output/openshell-driver-podman')).toBe(true);
+  });
+
   test('does not mark the download ready if adding the entitlement fails', async () => {
     stubDownloadFetch();
     stubOpenShellExtraction();
@@ -240,6 +296,7 @@ describe('downloadBinaries', () => {
       ['openshell-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-gateway-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-vm-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-driver-podman-aarch64-apple-darwin.tar.gz', 'abc123'],
     ]);
 
     await expect(downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'darwin', 'arm64', '/output', digests)).rejects.toThrow(
