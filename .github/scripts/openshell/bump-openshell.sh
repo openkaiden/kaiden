@@ -16,13 +16,16 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# Bump the OpenShell binary version and the matching SDK, then refresh the lockfile.
+# Bump the OpenShell binary version, the matching SDK and the podman gateway image
+# (pinned by digest), then refresh the lockfile.
 # Usage: bump-openshell.sh <version>
 
 set -euo pipefail
 
 NEW="${1:?usage: $0 <version>}"
 SDK="npm:@openkaiden/opnshll-sdk@$NEW"
+GATEWAY_IMAGE_REPO="quay.io/ai-openshell/gateway"
+GATEWAY_MANAGER="extensions/openshell-podman-gateway/src/manager/gateway-container-manager.ts"
 
 # set_json <file> <value> <jq filter using $v>; fails (jq -e) if the filter yields false/null
 set_json() {
@@ -36,5 +39,22 @@ set_json extensions/openshell/package.json "$NEW" 'select(has("openshellVersion"
 for f in package.json packages/extension-api/package.json; do
   set_json "$f" "$SDK" 'select(.dependencies | has("@nvidia/openshell-sdk")) | .dependencies["@nvidia/openshell-sdk"] = $v'
 done
+
+# Resolve the (multi-arch) manifest digest of the gateway image without pulling it;
+# fails if the tag is not published.
+DIGEST=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$GATEWAY_IMAGE_REPO:$NEW")
+if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  echo "Unexpected digest for $GATEWAY_IMAGE_REPO:$NEW: '$DIGEST'" >&2
+  exit 1
+fi
+IMAGE_REF="$GATEWAY_IMAGE_REPO:$NEW@$DIGEST"
+
+# Rewrite the GATEWAY_IMAGE constant; fail if the line is not found exactly once.
+IMAGE_LINE_RE="^export const GATEWAY_IMAGE = '[^']*';\$"
+if [ "$(grep -c "$IMAGE_LINE_RE" "$GATEWAY_MANAGER")" -ne 1 ]; then
+  echo "Expected exactly one GATEWAY_IMAGE declaration in $GATEWAY_MANAGER" >&2
+  exit 1
+fi
+sed -i "s|$IMAGE_LINE_RE|export const GATEWAY_IMAGE = '$IMAGE_REF';|" "$GATEWAY_MANAGER"
 
 pnpm install --lockfile-only
