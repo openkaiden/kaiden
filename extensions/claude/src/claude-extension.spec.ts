@@ -303,7 +303,7 @@ describe('ClaudeExtension', () => {
       const written = JSON.parse(updateMock.mock.calls[0]![0] as string);
       expect(written.mcpServers).toEqual({
         github: {
-          type: 'sse',
+          type: 'http',
           url: 'https://api.github.com/mcp',
           headers: { Authorization: 'Bearer tok' },
         },
@@ -330,7 +330,7 @@ describe('ClaudeExtension', () => {
       await agent.preWorkspaceStart(createContext([configFile], undefined, workspace));
 
       const written = JSON.parse(updateMock.mock.calls[0]![0] as string);
-      expect(written.mcpServers.github).toEqual({ type: 'sse', url: 'https://api.github.com/mcp' });
+      expect(written.mcpServers.github).toEqual({ type: 'http', url: 'https://api.github.com/mcp' });
     });
 
     test('does not set mcpServers when workspace has no MCP config', async () => {
