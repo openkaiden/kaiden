@@ -22,7 +22,7 @@
 set -euo pipefail
 
 NEW="${1:?usage: $0 <version>}"
-SDK="npm:@openkaiden/opnshll-sdk@$NEW"
+SDK="npm:@ai-openshell/sdk@$NEW"
 
 # set_json <file> <value> <jq filter using $v>; fails (jq -e) if the filter yields false/null
 set_json() {
