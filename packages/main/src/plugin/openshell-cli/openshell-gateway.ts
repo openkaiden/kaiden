@@ -65,7 +65,9 @@ const SUPERVISOR_IMAGE_BASE = 'ghcr.io/nvidia/openshell/supervisor';
 const GATEWAY_LOG_FILENAME = 'gateway.log';
 const GATEWAY_PID_FILENAME = 'gateway.pid';
 const GATEWAY_CONFIG_FILENAME = 'gateway.toml';
-const VM_DRIVER_STATE_FOLDER = 'state';
+const SHORT_STATE_FOLDER = 'state';
+// OpenShell keeps its state in $XDG_STATE_HOME/openshell.
+const OPENSHELL_STATE_FOLDER = 'openshell';
 const DEFAULT_GATEWAY_NAME = KAIDEN_LOCAL_GATEWAY_NAME;
 
 const GatewayConfigSchema = z.object({
@@ -618,6 +620,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     signal: AbortSignal,
   ): Promise<{ gatewayProcess: ChildProcess; processState: { spawnError?: Error } }> {
     const args = this.buildArgs(true, configPath, storageDirectory, gateway);
+    await this.moveLegacyGatewayState(name);
     const logFile = await open(join(storageDirectory, GATEWAY_LOG_FILENAME), logFlags);
     const processState: { spawnError?: Error } = {};
     let gatewayProcess: ChildProcess;
@@ -626,7 +629,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       gatewayProcess = spawn(binaryPath, args, {
         stdio: ['ignore', logFile.fd, logFile.fd],
         detached: false,
-        env: this.getGatewayEnvironment(binaryPath, storageDirectory),
+        env: this.getGatewayEnvironment(binaryPath, name),
       });
       gatewayProcess.once('error', err => (processState.spawnError = err));
       this.trackGatewayProcess(name, gatewayProcess);
@@ -641,9 +644,9 @@ export class OpenshellGateway implements IAsyncDisposable {
     return isMac() || isLinux() ? 'vm' : 'podman';
   }
 
-  private getGatewayEnvironment(binaryPath: string, storageDirectory: string): NodeJS.ProcessEnv {
+  private getGatewayEnvironment(binaryPath: string, name: string): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: '1' };
-    env['XDG_STATE_HOME'] = join(storageDirectory, 'state');
+    env['XDG_STATE_HOME'] = this.getShortStateDirectory(name);
     if (isMac() || isLinux()) {
       // The VM driver finds the bundled e2fsprogs wrappers through PATH.
       env['PATH'] = [dirname(binaryPath), env['PATH']].filter(Boolean).join(delimiter);
@@ -793,12 +796,13 @@ export class OpenshellGateway implements IAsyncDisposable {
     const args = this.buildArgs(options?.disableTls ?? true, configPath);
     console.log(`[openshell-gateway] starting: ${binaryPath} ${args.join(' ')}`);
     await this.initializeGatewayLog();
+    await this.moveLegacyGatewayState(DEFAULT_GATEWAY_NAME);
     signal.throwIfAborted();
 
     const gatewayProcess = spawn(binaryPath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: false,
-      env: this.getGatewayEnvironment(binaryPath, this.getGatewayStorageDirectory(DEFAULT_GATEWAY_NAME)),
+      env: this.getGatewayEnvironment(binaryPath, DEFAULT_GATEWAY_NAME),
     });
     this.trackGatewayProcess(DEFAULT_GATEWAY_NAME, gatewayProcess);
 
@@ -1328,16 +1332,53 @@ export class OpenshellGateway implements IAsyncDisposable {
   }
 
   /**
+   * A short state folder for a gateway. Driver sockets are created below it, and Unix socket paths
+   * are limited to 104 bytes on macOS and 108 on Linux. A name prefix plus a hash keeps the folder
+   * short for any gateway name.
+   */
+  private getShortStateDirectory(name: string): string {
+    const hash = createHash('sha256').update(name).digest('hex').slice(0, 8);
+    return join(this.directories.getDataDirectory(), SHORT_STATE_FOLDER, `${name.slice(0, 8)}-${hash}`);
+  }
+
+  /**
    * A short `state_dir` for the VM driver. With OpenShell's default, the driver's socket path
-   * is too long for macOS (104 bytes) and the driver fails to start. A name prefix plus a hash
-   * keeps the folder short for any gateway name.
+   * is too long for macOS (104 bytes) and the driver fails to start.
    */
   private getVmDriverStateDirectory(name: string, driver: LocalGatewayDriver): string | undefined {
     if (driver !== 'vm') {
       return undefined;
     }
-    const hash = createHash('sha256').update(name).digest('hex').slice(0, 8);
-    return join(this.directories.getDataDirectory(), VM_DRIVER_STATE_FOLDER, `${name.slice(0, 8)}-${hash}`);
+    return this.getShortStateDirectory(name);
+  }
+
+  /**
+   * Gateways used to run with XDG_STATE_HOME under their storage folder, where launched driver
+   * sockets (`openshell/run/<driver>/<id>/driver.sock`) exceed the Unix socket path limit. Move
+   * that state, which includes the credential store key, to the short state folder.
+   */
+  private async moveLegacyGatewayState(name: string): Promise<void> {
+    const legacyStateDirectory = join(this.getGatewayStorageDirectory(name), 'state', OPENSHELL_STATE_FOLDER);
+    const shortStateHome = this.getShortStateDirectory(name);
+    const stateDirectory = join(shortStateHome, OPENSHELL_STATE_FOLDER);
+    try {
+      await access(legacyStateDirectory);
+    } catch (err: unknown) {
+      if (!this.isFileNotFoundError(err)) {
+        console.warn(`[openshell-gateway] failed to check legacy state of "${name}" at ${legacyStateDirectory}:`, err);
+      }
+      return;
+    }
+    try {
+      await mkdir(shortStateHome, { recursive: true });
+      await rename(legacyStateDirectory, stateDirectory);
+      console.log(`[openshell-gateway] moved state of "${name}" from ${legacyStateDirectory} to ${stateDirectory}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[openshell-gateway] unable to move state of "${name}" from ${legacyStateDirectory} to ${stateDirectory}: ${message}`,
+      );
+    }
   }
 
   /**
