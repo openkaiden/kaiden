@@ -62,6 +62,10 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-driver-vm',
         postDownload: addHypervisorEntitlement,
       },
+      {
+        assetName: 'openshell-driver-podman-aarch64-apple-darwin.tar.gz',
+        binaryName: 'openshell-driver-podman',
+      },
     ],
     'linux-x64': [
       { assetName: 'openshell-x86_64-unknown-linux-musl.tar.gz', binaryName: 'openshell' },
@@ -80,6 +84,10 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         assetName: 'openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-vm',
       },
+      {
+        assetName: 'openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz',
+        binaryName: 'openshell-driver-podman',
+      },
     ],
     'linux-arm64': [
       { assetName: 'openshell-aarch64-unknown-linux-musl.tar.gz', binaryName: 'openshell' },
@@ -97,6 +105,10 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
       {
         assetName: 'openshell-driver-vm-aarch64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-vm',
+      },
+      {
+        assetName: 'openshell-driver-podman-aarch64-unknown-linux-gnu.tar.gz',
+        binaryName: 'openshell-driver-podman',
       },
     ],
   },
