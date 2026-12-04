@@ -18,7 +18,7 @@
 
 import { createMCPClient } from '@ai-sdk/mcp';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { assert, beforeEach, expect, test, vi } from 'vitest';
 
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 
@@ -73,6 +73,48 @@ test('addClient spawns client on a registered server and updates status', async 
   expect(updated[0]!.status).toBeUndefined();
   expect(updated[0]!.tools).toEqual({ myTool: { description: 'a tool' } });
   expect(apiSender.send).toHaveBeenCalledWith('mcp-manager-update');
+});
+
+test('server registered as waiting for sign-in exposes its authorization state', async () => {
+  mcpManager.registerMCPWithoutClient(
+    'provider',
+    'srv1',
+    'remote',
+    0,
+    'Test Server',
+    'https://example.com',
+    undefined,
+    undefined,
+    undefined,
+    'required',
+  );
+
+  const [server] = await mcpManager.listMCPRemoteServers();
+  expect(server?.authState).toBe('required');
+});
+
+test('setAuthState updates the server and notifies the renderer', async () => {
+  mcpManager.registerMCPWithoutClient('provider', 'srv1', 'remote', 0, 'Test Server');
+  const [server] = await mcpManager.listMCPRemoteServers();
+  assert(server);
+  vi.mocked(apiSender.send).mockClear();
+
+  mcpManager.setAuthState(server.id, 'in-progress');
+
+  expect(server.authState).toBe('in-progress');
+  expect(apiSender.send).toHaveBeenCalledWith('mcp-manager-update');
+});
+
+test('addClient clears the authorization state once connected', async () => {
+  mockMCPClient();
+  mcpManager.registerMCPWithoutClient('provider', 'srv1', 'remote', 0, 'Test Server');
+  const [server] = await mcpManager.listMCPRemoteServers();
+  assert(server);
+  mcpManager.setAuthState(server.id, 'in-progress');
+
+  await mcpManager.addClient(server.id, createMockTransport());
+
+  expect(server.authState).toBeUndefined();
 });
 
 test('removeClient stops client on a spawned server and updates status', async () => {

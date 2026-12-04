@@ -35,4 +35,10 @@ export interface MCPRemoteServerInfo {
   tools: Record<string, { description?: string }>;
   isValidSchema?: boolean;
   status?: 'running' | 'registered';
+  /**
+   * Authorization of a remote server, separate from `status` and from tool availability:
+   * `required` when the user has to sign in, `in-progress` while a sign-in is running.
+   * Undefined when no sign-in is needed. Never carries credentials.
+   */
+  authState?: 'required' | 'in-progress';
 }
