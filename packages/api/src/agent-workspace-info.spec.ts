@@ -21,6 +21,7 @@ import { expect, test } from 'vitest';
 import {
   getAddonImageValidationError,
   getSandboxNameValidationError,
+  isSandboxNameTaken,
   SANDBOX_NAME_MAX_LENGTH,
   sanitizeDns1123Label,
 } from './agent-workspace-info.js';
@@ -134,4 +135,14 @@ test.each([
   `quay.io/openkaiden/claude@sha256:${'a'.repeat(64)}@x`,
 ])('rejects the invalid addon image "%s"', image => {
   expect(getAddonImageValidationError(image)).toBe(`Addon image "${image}" is not a valid OCI image reference`);
+});
+
+test.each([
+  { name: 'my-sandbox', sandboxes: [{ name: 'my-sandbox' }], expected: true },
+  { name: 'my-sandbox', sandboxes: [{ name: 'My-Sandbox' }], expected: true },
+  { name: 'My-Sandbox', sandboxes: [{ name: 'my-sandbox' }], expected: true },
+  { name: 'my-sandbox', sandboxes: [{ name: 'other' }], expected: false },
+  { name: 'my-sandbox', sandboxes: [], expected: false },
+])('isSandboxNameTaken("$name", $sandboxes) is $expected', ({ name, sandboxes, expected }) => {
+  expect(isSandboxNameTaken(name, sandboxes)).toBe(expected);
 });

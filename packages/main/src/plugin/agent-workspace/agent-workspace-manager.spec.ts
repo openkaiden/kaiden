@@ -273,6 +273,7 @@ function getSandboxUploads(): Array<{ local: string; remote: string }> {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(openshellSdkClientManager.getClient).mockResolvedValue({ sandbox: sdkSandbox } as never);
+  sdkSandbox.list.mockReturnValue({ all: vi.fn().mockResolvedValue([]) });
   sdkSandbox.waitReady.mockResolvedValue({ id: 'ws-created', name: 'my-sandbox' });
   sdkSandbox.execInteractive.mockImplementation(async () => createMockExecSession().session);
   vi.mocked(taskManager.createTask).mockReturnValue(mockTask);
@@ -549,6 +550,42 @@ describe('create – OpenShell mode', () => {
     vi.mocked(sdkSandbox.create).mockResolvedValue(undefined);
     vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(mockAgent);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
+  });
+
+  test.each([
+    'my-sandbox',
+    'My-Sandbox',
+  ])('refuses the name of the existing sandbox %s before creating anything', async existing => {
+    sdkSandbox.list.mockReturnValue({ all: vi.fn().mockResolvedValue([{ ...TEST_SDK_REFS[0], name: existing }]) });
+
+    await expect(manager.create(defaultOptions)).rejects.toThrow(
+      'a sandbox named "my-sandbox" already exists on gateway "kaiden"',
+    );
+
+    expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).not.toHaveBeenCalled();
+    expect(secretManager.remove).not.toHaveBeenCalled();
+  });
+
+  test('does not remove the config of an existing sandbox when replaceConfig is set', async () => {
+    sdkSandbox.list.mockReturnValue({ all: vi.fn().mockResolvedValue([{ ...TEST_SDK_REFS[0], name: 'my-sandbox' }]) });
+
+    await expect(manager.create({ ...defaultOptions, replaceConfig: true })).rejects.toThrow(
+      'a sandbox named "my-sandbox" already exists on gateway "kaiden"',
+    );
+
+    expect(rm).not.toHaveBeenCalled();
+  });
+
+  test('reports the gateway when existing sandboxes cannot be listed', async () => {
+    sdkSandbox.list.mockReturnValue({ all: vi.fn().mockRejectedValue(new Error('connection reset')) });
+
+    await expect(manager.create(defaultOptions)).rejects.toThrow(
+      'unable to check existing sandboxes on gateway "kaiden": connection reset',
+    );
+
+    expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
 
   test('calls sdkSandbox.create with gateway, name, providers, workspace label, and agent label', async () => {
