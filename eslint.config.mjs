@@ -56,6 +56,7 @@ export default [
   {
     ignores: [
       '**/exposedIn*.d.ts',
+      '**/api-server-openapi-spec/src-gen/**',
       '*.config.*js',
       '**/*.config.*js',
       '**/*.tests.setup.*js',

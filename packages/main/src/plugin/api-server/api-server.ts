@@ -21,24 +21,39 @@ import { readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import { join } from 'node:path';
 
-import express, { type NextFunction, type Request, type Response } from 'express';
+import {
+  type components,
+  createValidator,
+  type operations,
+  spec,
+  type ValidateFunction,
+} from '@openkaiden/api-server-openapi-spec';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { inject, injectable, postConstruct, preDestroy } from 'inversify';
 
 import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
 import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
-import type { ApiGateway } from '/@api/api-gateway.js';
-import type { ApiSandbox } from '/@api/api-sandbox.js';
-import openApiSpec from '/@api/api-server-openapi.json' with { type: 'json' };
 import { ApiServerSettings } from '/@api/api-server-settings.js';
 import { type IConfigurationNode, IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { IDisposable } from '/@api/disposable.js';
 
+type OperationId = keyof operations;
+type PathParams<Op extends OperationId> = operations[Op]['parameters'] extends { path: infer P }
+  ? P
+  : Record<string, never>;
+type Responses<Op extends OperationId> = operations[Op]['responses'];
+// one { status, body } per response of the operation, so a handler can only answer what the spec declares
+type HandlerResult<Op extends OperationId> = {
+  [S in keyof Responses<Op>]: Responses<Op>[S] extends { content: { 'application/json': infer B } }
+    ? { status: S; body: B }
+    : never;
+}[keyof Responses<Op>];
+type Handlers = { [Op in OperationId]: (params: PathParams<Op>) => Promise<HandlerResult<Op>> };
+
 @injectable()
 export class ApiServer {
   protected static readonly PORT_FILENAME = 'api-port';
-  // the OpenAPI document is the single source of the name pattern
-  protected static readonly NAME_PATTERN = new RegExp(openApiSpec.components.schemas.Name.pattern);
 
   constructor(
     @inject(Directories) private directories: Directories,
@@ -110,39 +125,15 @@ export class ApiServer {
       }
     });
 
-    // the contract of every route below; packages/api/src/api-server-openapi.json must list each new route
-    expressApp.get('/api/openapi.json', (_req, res) => {
-      res.json(openApiSpec);
-    });
-
-    // sandboxes are scoped by gateway in the path, like Kubernetes namespaces: the gateway is always required
-    expressApp.get('/api/gateways', (_req, res) => {
-      // the same snapshot the sandbox routes resolve gateways from
-      const gateways: ApiGateway[] = this.openshellGatewayStateManager.listGateways().map(({ name }) => ({ name }));
-      res.json(gateways);
-    });
-
-    expressApp.get('/api/gateways/:gateway/sandboxes', (req, res) => {
-      const gateway = req.params.gateway;
-      if (!this.isValidName(gateway)) {
-        res.status(400).json({ error: 'Invalid gateway name' });
-        return;
+    // every route comes from the spec of @openkaiden/api-server-openapi-spec, answered by the handler of its operationId
+    for (const [path, pathItem] of Object.entries(spec.paths)) {
+      for (const [method, operation] of Object.entries(pathItem)) {
+        if (!this.isOperationId(operation.operationId)) {
+          throw new Error(`API server: no handler for operation ${operation.operationId}`);
+        }
+        this.registerOperation(expressApp, method, path, operation.operationId, operation);
       }
-      this.#sendSandboxes(res, gateway).catch((err: unknown) =>
-        console.error('API server: failed to answer list', err),
-      );
-    });
-
-    expressApp.delete('/api/gateways/:gateway/sandboxes/:name', (req, res) => {
-      const { gateway, name } = req.params;
-      if (!this.isValidName(name) || !this.isValidName(gateway)) {
-        res.status(400).json({ error: 'Invalid sandbox or gateway name' });
-        return;
-      }
-      this.#sendDelete(res, name, gateway).catch((err: unknown) =>
-        console.error('API server: failed to answer delete', err),
-      );
-    });
+    }
 
     // keep the JSON error contract for unknown routes and errors raised by express itself
     expressApp.use((_req, res) => {
@@ -199,12 +190,76 @@ export class ApiServer {
     return actual.length === expected.length && timingSafeEqual(actual, expected);
   }
 
-  protected isValidName(value: unknown): value is string {
-    return typeof value === 'string' && ApiServer.NAME_PATTERN.test(value);
+  // sandboxes are scoped by gateway in the path, like Kubernetes namespaces: the gateway is always required
+  protected readonly handlers: Handlers = {
+    getOpenApiSpec: async () => ({ status: 200, body: spec }),
+    // the same snapshot the sandbox routes resolve gateways from
+    listGateways: async () => ({
+      status: 200,
+      body: this.openshellGatewayStateManager.listGateways().map(({ name }) => ({ name })),
+    }),
+    listSandboxes: async ({ gateway }) => ({ status: 200, body: await this.listSandboxes(gateway) }),
+    deleteSandbox: async ({ gateway, name }) =>
+      (await this.deleteSandbox(name, gateway))
+        ? { status: 200, body: { deleted: true } }
+        : { status: 404, body: { error: 'Sandbox not found' } },
+  };
+
+  protected isOperationId(value: string): value is OperationId {
+    return Object.hasOwn(this.handlers, value);
+  }
+
+  // the path params are validated against the spec before the handler sees them
+  protected registerOperation<Op extends OperationId>(
+    expressApp: Express,
+    method: string,
+    path: string,
+    operationId: Op,
+    operation: { parameters?: { name: string; in: string; schema: object }[] },
+  ): void {
+    const pathParams = (operation.parameters ?? []).filter(param => param.in === 'path');
+    const validate: ValidateFunction<PathParams<Op>> = createValidator<PathParams<Op>>({
+      type: 'object',
+      required: pathParams.map(({ name }) => name),
+      properties: Object.fromEntries(pathParams.map(({ name, schema }) => [name, schema])),
+    });
+    // express writes path params as :name where OpenAPI writes {name}
+    const expressPath = path.replace(/\{(\w+)\}/g, ':$1');
+    expressApp.all(expressPath, (req, res, next) => {
+      // like express get(), a GET route also answers HEAD
+      const requestMethod = req.method === 'HEAD' ? 'get' : req.method.toLowerCase();
+      if (requestMethod !== method) {
+        next();
+        return;
+      }
+      const params: unknown = req.params;
+      if (!validate(params)) {
+        res.status(400).json({ error: 'Invalid path parameter' });
+        return;
+      }
+      this.answer(res, operationId, params).catch((err: unknown) =>
+        console.error(`API server: failed to answer ${operationId}`, err),
+      );
+    });
+  }
+
+  // express 4 ignores promises returned by handlers: errors are answered here
+  protected async answer<Op extends OperationId>(
+    res: Response,
+    operationId: Op,
+    params: PathParams<Op>,
+  ): Promise<void> {
+    try {
+      const { status, body } = await this.handlers[operationId](params);
+      res.status(Number(status)).json(body);
+    } catch (err: unknown) {
+      console.error(`API server: ${operationId} failed`, err);
+      res.status(500).json({ error: 'Request failed' });
+    }
   }
 
   // the manager only lists Kaiden sandboxes and decodes their source path
-  protected async listSandboxes(gateway: string): Promise<ApiSandbox[]> {
+  protected async listSandboxes(gateway: string): Promise<components['schemas']['Sandbox'][]> {
     const gateways = await this.agentWorkspaceManager.listOpenshellSandboxes(gateway);
     return gateways.flatMap(({ gateway, sandboxes }) =>
       sandboxes.map(sandbox => ({
@@ -227,29 +282,6 @@ export class ApiServer {
     // the manager also removes the linked secret, profile, config dir and terminals
     await this.agentWorkspaceManager.deleteOpenshellSandbox(name, gateway);
     return true;
-  }
-
-  // express 4 ignores promises returned by handlers: each route answers its own errors
-  async #sendSandboxes(res: Response, gateway: string): Promise<void> {
-    try {
-      res.json(await this.listSandboxes(gateway));
-    } catch (err: unknown) {
-      console.error('API server error listing sandboxes', err);
-      res.status(500).json({ error: 'Failed to list sandboxes' });
-    }
-  }
-
-  async #sendDelete(res: Response, name: string, gateway: string): Promise<void> {
-    try {
-      if (await this.deleteSandbox(name, gateway)) {
-        res.json({ deleted: true });
-      } else {
-        res.status(404).json({ error: 'Sandbox not found' });
-      }
-    } catch (err: unknown) {
-      console.error('API server error deleting sandbox', err);
-      res.status(500).json({ error: 'Failed to delete sandbox' });
-    }
   }
 
   async #removePortFile(): Promise<void> {

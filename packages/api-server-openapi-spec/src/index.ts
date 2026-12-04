@@ -16,7 +16,21 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-/** A gateway as returned by GET /api/gateways of the local API server. */
-export interface ApiGateway {
-  name: string;
+import { Ajv, type ValidateFunction } from 'ajv';
+
+import spec from './openapi.json' with { type: 'json' };
+
+export type { components, operations, paths } from '../src-gen/openapi-schema.js';
+export type { ValidateFunction };
+export { spec };
+
+const ajv = new Ajv({ strict: false });
+// spec schemas reference each other as '#/components/schemas/X': register each one under that id
+for (const [name, schema] of Object.entries(spec.components.schemas)) {
+  ajv.addSchema(schema, `#/components/schemas/${name}`);
+}
+
+/** Compiles a JSON schema taken from the spec; its $ref to components/schemas resolve. T is the type the schema describes. */
+export function createValidator<T = unknown>(schema: object): ValidateFunction<T> {
+  return ajv.compile<T>(schema);
 }
