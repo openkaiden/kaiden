@@ -268,27 +268,130 @@ describe.each(['default', 'created'])('%s gateway process environment', launch =
     expect(process.env['NO_COLOR']).toBe('0');
   });
 
-  test('should set XDG_STATE_HOME to gateway storage state directory', async () => {
+  test.each([
+    'vm',
+    'podman',
+  ] as const)('should set XDG_STATE_HOME to the short gateway state directory for the %s driver', async driver => {
     vi.mocked(spawn).mockReturnValue(createMockChildProcess());
     vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
 
     if (launch === 'default') {
-      await gateway.start();
+      await gateway.start({ driver });
       expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(
-        join(GATEWAY_STORAGE_DIRECTORY, 'state'),
+        join(KAIDEN_DATA_DIRECTORY, 'state', 'kaiden-l-dff66a28'),
       );
     } else {
-      const name = 'local-dev';
       await gateway.createLocalGateway({
-        name,
+        name: 'local-dev',
         bindAddress: '127.0.0.1',
         port: 17675,
-        driver: 'vm',
+        driver,
       });
-      const expectedStorageDir = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name);
-      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(join(expectedStorageDir, 'state'));
+      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(
+        join(KAIDEN_DATA_DIRECTORY, 'state', 'local-de-08846e81'),
+      );
     }
   });
+
+  test('moves state from the legacy storage state directory before spawning', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
+    const name = launch === 'default' ? 'kaiden-local' : 'local-dev';
+    const shortStateHome = join(
+      KAIDEN_DATA_DIRECTORY,
+      'state',
+      launch === 'default' ? 'kaiden-l-dff66a28' : 'local-de-08846e81',
+    );
+    const legacyStateDirectory = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name, 'state', 'openshell');
+    vi.mocked(access).mockImplementation(async path => {
+      if (path !== legacyStateDirectory) {
+        throw fileNotFound();
+      }
+    });
+
+    if (launch === 'default') {
+      await gateway.start({ driver: 'podman' });
+    } else {
+      await gateway.createLocalGateway({ name, bindAddress: '127.0.0.1', port: 17675, driver: 'podman' });
+    }
+
+    expect(mkdir).toHaveBeenCalledWith(shortStateHome, { recursive: true });
+    expect(rename).toHaveBeenCalledWith(legacyStateDirectory, join(shortStateHome, 'openshell'));
+    expect(vi.mocked(rename).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(spawn).mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  test('starts the gateway with a warning when the legacy state cannot be moved', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
+    const name = launch === 'default' ? 'kaiden-local' : 'local-dev';
+    const legacyStateDirectory = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name, 'state', 'openshell');
+    vi.mocked(access).mockImplementation(async path => {
+      if (path !== legacyStateDirectory) {
+        throw fileNotFound();
+      }
+    });
+    vi.mocked(rename).mockRejectedValue(new Error('directory not empty'));
+
+    if (launch === 'default') {
+      await gateway.start({ driver: 'podman' });
+    } else {
+      await gateway.createLocalGateway({ name, bindAddress: '127.0.0.1', port: 17675, driver: 'podman' });
+    }
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`unable to move state of "${name}"`));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('directory not empty'));
+    expect(spawn).toHaveBeenCalledOnce();
+  });
+
+  test('does not move state when the legacy state directory cannot be checked', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
+    const name = launch === 'default' ? 'kaiden-local' : 'local-dev';
+    const legacyStateDirectory = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name, 'state', 'openshell');
+    const permissionDenied = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+    vi.mocked(access).mockImplementation(async path => {
+      throw path === legacyStateDirectory ? permissionDenied : fileNotFound();
+    });
+
+    if (launch === 'default') {
+      await gateway.start({ driver: 'podman' });
+    } else {
+      await gateway.createLocalGateway({ name, bindAddress: '127.0.0.1', port: 17675, driver: 'podman' });
+    }
+
+    expect(warn).toHaveBeenCalledWith(
+      `[openshell-gateway] failed to check legacy state of "${name}" at ${legacyStateDirectory}:`,
+      permissionDenied,
+    );
+    expect(rename).not.toHaveBeenCalledWith(legacyStateDirectory, expect.anything());
+    expect(spawn).toHaveBeenCalledOnce();
+  });
+});
+
+test('keeps launched driver socket paths under the Unix socket limit for long podman gateway names', async () => {
+  vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+  vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
+
+  for (const name of ['customer-project-development-gateway', 'customer-project-staging-gateway']) {
+    await gateway.createLocalGateway({ name, bindAddress: '127.0.0.1', port: 17675, driver: 'podman' });
+  }
+
+  const stateHomes = vi.mocked(spawn).mock.calls.map(call => call[2]?.env?.['XDG_STATE_HOME']);
+  expect(stateHomes).toEqual([
+    join(KAIDEN_DATA_DIRECTORY, 'state', 'customer-36c32574'),
+    join(KAIDEN_DATA_DIRECTORY, 'state', 'customer-a0c7b50c'),
+  ]);
+  for (const stateHome of stateHomes) {
+    assert(stateHome);
+    // OpenShell binds launched drivers at $XDG_STATE_HOME/openshell/run/<driver>/<6 chars>/driver.sock.
+    const socketPath = join(stateHome, 'openshell', 'run', 'podman', 'XXXXXX', 'driver.sock');
+    expect(Buffer.byteLength(socketPath)).toBeLessThan(104);
+  }
 });
 
 describe('init', () => {
@@ -2542,8 +2645,8 @@ describe('migration backup in startCreatedGateway via init()', () => {
     // init() catches startCreatedGateway errors and warns instead of throwing
     await gateway.init();
 
-    // rename should not have been called since the error is not a migration error
-    expect(rename).not.toHaveBeenCalled();
+    // the database should not have been backed up since the error is not a migration error
+    expect(rename).not.toHaveBeenCalledWith(expect.stringContaining('gateway.db'), expect.anything());
   });
 });
 
@@ -3225,7 +3328,7 @@ describe('explicit stop cancels startup recovery', () => {
     pending.resolve('migration error');
     await Promise.all([starting, stopping]);
     expect(spawn).toHaveBeenCalledOnce();
-    expect(rename).not.toHaveBeenCalled();
+    expect(rename).not.toHaveBeenCalledWith(expect.stringContaining('gateway.db'), expect.anything());
     expect(notificationRegistry.addNotification).not.toHaveBeenCalled();
   });
 });
