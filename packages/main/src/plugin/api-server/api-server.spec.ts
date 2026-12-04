@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Configuration } from '@openkaiden/api';
+import { spec as openApiSpec } from '@openkaiden/api-server-openapi-spec';
 import { Container, injectable, injectFromBase } from 'inversify';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -31,7 +32,6 @@ import { Directories } from '/@/plugin/directories.js';
 import { LegacyDirectories } from '/@/plugin/directories-legacy.js';
 import { Emitter } from '/@/plugin/events/emitter.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
-import openApiSpec from '/@api/api-server-openapi.json' with { type: 'json' };
 import { ApiServerSettings } from '/@api/api-server-settings.js';
 import { type IConfigurationChangeEvent, IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { GatewayInfo, GatewaySandboxes } from '/@api/openshell-gateway-info.js';
