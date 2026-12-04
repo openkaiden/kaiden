@@ -18,7 +18,8 @@
 
 import { beforeEach, expect, test } from 'vitest';
 
-import { AgentWorkspaceValidator, SANDBOX_NAME_MAX_LENGTH } from './agent-workspace-info.js';
+import { SANDBOX_NAME_MAX_LENGTH } from './agent-workspace-info.js';
+import { AgentWorkspaceValidator } from './agent-workspace-validator.js';
 
 let validator: AgentWorkspaceValidator;
 

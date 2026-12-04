@@ -53,7 +53,7 @@ import type {
   AgentWorkspaceId,
   AgentWorkspaceSummary,
 } from '/@api/agent-workspace-info.js';
-import { AgentWorkspaceValidator } from '/@api/agent-workspace-info.js';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-validator.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationNode } from '/@api/configuration/models.js';
 import { IConfigurationRegistry } from '/@api/configuration/models.js';

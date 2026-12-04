@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { AgentWorkspaceValidator } from '/@api/agent-workspace-info';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-validator';
 
 /** Shared validator instance for the renderer, which has no dependency injection container. */
 export const agentWorkspaceValidator = new AgentWorkspaceValidator();
