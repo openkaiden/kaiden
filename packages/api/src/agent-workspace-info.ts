@@ -59,73 +59,78 @@ export type AgentWorkspaceMount = configComponents['schemas']['Mount'];
 export const SANDBOX_NAME_MAX_LENGTH = 19;
 
 /**
- * Sanitize a display name into a DNS-1123 label.
- * Lowercases, replaces invalid characters with hyphens, collapses consecutive
- * hyphens, strips leading/trailing hyphens, and truncates to the maximum length.
+ * Validates and sanitizes sandbox names and addon images of agent workspaces.
  */
-export function sanitizeDns1123Label(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^-/, '')
-    .replace(/-$/, '')
-    .slice(0, SANDBOX_NAME_MAX_LENGTH);
-}
+export class AgentWorkspaceValidator {
+  private readonly imageHostRegex = /^[a-zA-Z0-9.-]+(?::\d+)?$/;
+  private readonly imagePathComponentRegex = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
+  private readonly imageTagRegex = /^\w[\w.-]{0,127}$/;
+  private readonly imageDigestRegex = /^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-fA-F0-9]{32,}$/;
 
-const IMAGE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d+)?$/;
-const IMAGE_PATH_COMPONENT_REGEX = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
-const IMAGE_TAG_REGEX = /^\w[\w.-]{0,127}$/;
-const IMAGE_DIGEST_REGEX = /^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-fA-F0-9]{32,}$/;
+  /**
+   * Sanitize a display name into a DNS-1123 label.
+   * Lowercases, replaces invalid characters with hyphens, collapses consecutive
+   * hyphens, strips leading/trailing hyphens, and truncates to the maximum length.
+   */
+  sanitizeDns1123Label(name: string): string {
+    return name
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-{2,}/g, '-')
+      .replace(/^-/, '')
+      .replace(/-$/, '')
+      .slice(0, SANDBOX_NAME_MAX_LENGTH);
+  }
 
-/** `[host[:port]/]path[:tag][@digest]`, following the OCI distribution reference grammar. */
-function isOciImageReference(image: string): boolean {
-  const [nameAndTag = '', digest, ...extra] = image.split('@');
-  if (extra.length > 0 || (digest !== undefined && !IMAGE_DIGEST_REGEX.test(digest))) {
-    return false;
+  getAddonImageValidationError(image: string): string | undefined {
+    if (image.length === 0) {
+      return 'Addon image must not be empty';
+    }
+    if (!this.isOciImageReference(image)) {
+      return `Addon image "${image}" is not a valid OCI image reference`;
+    }
+    return undefined;
   }
-  const tagIndex = nameAndTag.indexOf(':', nameAndTag.lastIndexOf('/') + 1);
-  if (tagIndex !== -1 && !IMAGE_TAG_REGEX.test(nameAndTag.slice(tagIndex + 1))) {
-    return false;
+
+  getSandboxNameValidationError(name: string): string | undefined {
+    if (name.length === 0) {
+      return 'Sandbox name must not be empty';
+    }
+    if (name.length > SANDBOX_NAME_MAX_LENGTH) {
+      return `Sandbox name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`;
+    }
+    if (!/^[a-z0-9-]+$/.test(name)) {
+      return 'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)';
+    }
+    if (name.startsWith('-') || name.endsWith('-')) {
+      return 'Sandbox name must not start or end with a hyphen';
+    }
+    if (name.includes('--')) {
+      return 'Sandbox name must not contain consecutive hyphens (--)';
+    }
+    return undefined;
   }
-  const components = (tagIndex === -1 ? nameAndTag : nameAndTag.slice(0, tagIndex)).split('/');
-  const [first = ''] = components;
-  if (components.length > 1 && (first.includes('.') || first.includes(':') || first === 'localhost')) {
-    if (!IMAGE_HOST_REGEX.test(first)) {
+
+  /** `[host[:port]/]path[:tag][@digest]`, following the OCI distribution reference grammar. */
+  private isOciImageReference(image: string): boolean {
+    const [nameAndTag = '', digest, ...extra] = image.split('@');
+    if (extra.length > 0 || (digest !== undefined && !this.imageDigestRegex.test(digest))) {
       return false;
     }
-    components.shift();
+    const tagIndex = nameAndTag.indexOf(':', nameAndTag.lastIndexOf('/') + 1);
+    if (tagIndex !== -1 && !this.imageTagRegex.test(nameAndTag.slice(tagIndex + 1))) {
+      return false;
+    }
+    const components = (tagIndex === -1 ? nameAndTag : nameAndTag.slice(0, tagIndex)).split('/');
+    const [first = ''] = components;
+    if (components.length > 1 && (first.includes('.') || first.includes(':') || first === 'localhost')) {
+      if (!this.imageHostRegex.test(first)) {
+        return false;
+      }
+      components.shift();
+    }
+    return components.every(component => this.imagePathComponentRegex.test(component));
   }
-  return components.every(component => IMAGE_PATH_COMPONENT_REGEX.test(component));
-}
-
-export function getAddonImageValidationError(image: string): string | undefined {
-  if (image.length === 0) {
-    return 'Addon image must not be empty';
-  }
-  if (!isOciImageReference(image)) {
-    return `Addon image "${image}" is not a valid OCI image reference`;
-  }
-  return undefined;
-}
-
-export function getSandboxNameValidationError(name: string): string | undefined {
-  if (name.length === 0) {
-    return 'Sandbox name must not be empty';
-  }
-  if (name.length > SANDBOX_NAME_MAX_LENGTH) {
-    return `Sandbox name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`;
-  }
-  if (!/^[a-z0-9-]+$/.test(name)) {
-    return 'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)';
-  }
-  if (name.startsWith('-') || name.endsWith('-')) {
-    return 'Sandbox name must not start or end with a hyphen';
-  }
-  if (name.includes('--')) {
-    return 'Sandbox name must not contain consecutive hyphens (--)';
-  }
-  return undefined;
 }
 
 /**

@@ -4,9 +4,11 @@ import { Button, Dropdown, Input } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import WorkspaceDescriptionField from '/@/kaiden/lib/agent-workspaces/WorkspaceDescriptionField.svelte';
-import { getSandboxNameValidationError } from '/@api/agent-workspace-info';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-info';
 import type { GatewayInfo } from '/@api/openshell-gateway-info';
 import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+
+const agentWorkspaceValidator = new AgentWorkspaceValidator();
 
 interface Props {
   sourcePath: string;
@@ -72,7 +74,9 @@ function getEffectiveWorkspaceName(name: string, path: string): string {
 let effectiveName = $derived(getEffectiveWorkspaceName(sessionName, sourcePath));
 let nameToValidate = $derived(nameManuallyEdited ? sessionName.trim() : effectiveName);
 let sessionNameError = $derived(
-  nameToValidate || nameManuallyEdited ? getSandboxNameValidationError(nameToValidate) : undefined,
+  nameToValidate || nameManuallyEdited
+    ? agentWorkspaceValidator.getSandboxNameValidationError(nameToValidate)
+    : undefined,
 );
 let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
 </script>

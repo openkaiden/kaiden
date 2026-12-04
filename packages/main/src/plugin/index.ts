@@ -104,6 +104,7 @@ import { Properties } from '/@/plugin/util/properties.js';
 import { Welcome } from '/@/plugin/welcome.js';
 import { WorkspaceProjectManager } from '/@/plugin/workspace-project/workspace-project-manager.js';
 import type { AgentInfo } from '/@api/agent-info.js';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-info.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { AuthenticationProviderInfo } from '/@api/authentication/authentication.js';
 import type { CliToolInfo } from '/@api/cli-tool-info.js';
@@ -632,6 +633,7 @@ export class PluginSystem {
     container.bind<OpenshellProfileOwnership>(OpenshellProfileOwnership).toSelf().inSingletonScope();
     container.bind<OpenshellProfileSynchronizer>(OpenshellProfileSynchronizer).toSelf().inSingletonScope();
     container.bind<OpenshellImageBuilder>(OpenshellImageBuilder).toSelf().inSingletonScope();
+    container.bind<AgentWorkspaceValidator>(AgentWorkspaceValidator).toSelf().inSingletonScope();
     container.bind<AgentWorkspaceManager>(AgentWorkspaceManager).toSelf().inSingletonScope();
     container.bind<HostPresetRegistry>(HostPresetRegistry).toSelf().inSingletonScope();
     container.bind<AddonRegistry>(AddonRegistry).toSelf().inSingletonScope();

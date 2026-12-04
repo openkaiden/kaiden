@@ -23,9 +23,11 @@ import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
-import { type NetworkConfiguration, sanitizeDns1123Label } from '/@api/agent-workspace-info';
+import { AgentWorkspaceValidator, type NetworkConfiguration } from '/@api/agent-workspace-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import type { FilesystemConfiguration, WorkspaceProjectInfo } from '/@api/workspace-project-info';
+
+const agentWorkspaceValidator = new AgentWorkspaceValidator();
 
 export const WORKSPACE_REGISTRY_HOSTS = ['registry.npmjs.org', 'pypi.python.org'];
 
@@ -143,7 +145,7 @@ function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
 export function applyProjectToDraft(project: WorkspaceProjectInfo): void {
   wizard.draft.selectedProjectId = project.id;
   wizard.draft.sourcePath = project.folder;
-  wizard.draft.sessionName = sanitizeDns1123Label(project.name);
+  wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(project.name);
   wizard.draft.nameManuallyEdited = true;
   wizard.draft.selectedSkillIds = [...project.skills];
   wizard.draft.selectedMcpIds = [...project.mcpServers];

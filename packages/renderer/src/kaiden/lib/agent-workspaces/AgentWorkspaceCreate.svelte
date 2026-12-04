@@ -32,7 +32,7 @@ import type {
   AgentWorkspaceMount,
   NetworkConfiguration,
 } from '/@api/agent-workspace-info';
-import { getSandboxNameValidationError, sanitizeDns1123Label } from '/@api/agent-workspace-info';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
 import type { DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
@@ -45,6 +45,8 @@ import AgentWorkspaceCreateStepFileSystem from './AgentWorkspaceCreateStepFileSy
 import AgentWorkspaceCreateStepNetworking from './AgentWorkspaceCreateStepNetworking.svelte';
 import AgentWorkspaceCreateStepToolsSecrets from './AgentWorkspaceCreateStepToolsSecrets.svelte';
 import AgentWorkspaceCreateStepWorkspace from './AgentWorkspaceCreateStepWorkspace.svelte';
+
+const agentWorkspaceValidator = new AgentWorkspaceValidator();
 
 function mapNetworkSelection(value: string, hosts: string[]): NetworkConfiguration | undefined {
   const filtered = hosts.filter(h => h.trim() !== '');
@@ -191,7 +193,7 @@ function getEffectiveWorkspaceNameFromSnapshot(draft: { sessionName: string; sou
 }
 
 function isWorkspaceNameValid(): boolean {
-  return getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
+  return agentWorkspaceValidator.getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
 }
 
 let previousSourcePath = '';
@@ -203,7 +205,7 @@ $effect(() => {
   const last = getDefaultSessionName(currentPath);
   if (!last) return;
   wizard.draft.nameManuallyEdited = false;
-  wizard.draft.sessionName = sanitizeDns1123Label(last);
+  wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(last);
 });
 
 let configCheckToken = 0;
@@ -227,7 +229,7 @@ $effect(() => {
   } else {
     const name = getEffectiveWorkspaceName();
     const gateway = wizard.draft.selectedGateway;
-    if (name && gateway && !getSandboxNameValidationError(name)) {
+    if (name && gateway && !agentWorkspaceValidator.getSandboxNameValidationError(name)) {
       window
         .checkAgentWorkspaceGlobalConfigExists(gateway, name)
         .then(exists => {
@@ -352,7 +354,7 @@ async function handleBrowseSource(): Promise<void> {
       wizard.draft.sourcePath = selected;
       if (!wizard.draft.nameManuallyEdited) {
         const lastSegment = getDefaultSessionName(selected);
-        if (lastSegment) wizard.draft.sessionName = sanitizeDns1123Label(lastSegment);
+        if (lastSegment) wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(lastSegment);
       }
     }
   } catch (err: unknown) {
