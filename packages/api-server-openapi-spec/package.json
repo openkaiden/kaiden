@@ -1,0 +1,25 @@
+{
+  "name": "@openkaiden/api-server-openapi-spec",
+  "version": "0.6.0-next",
+  "description": "OpenAPI spec of the Kaiden local API server",
+  "repository": "https://github.com/openkaiden/kaiden",
+  "publishConfig": {
+    "provenance": true,
+    "access": "public"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "prepare": "",
+    "build": "",
+    "watch": "",
+    "publish:next": "pnpm publish --registry=https://registry.npmjs.org/ --no-git-tag-version --new-version 0.0.1-\"$(date +%s)\""
+  }
+}
