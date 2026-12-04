@@ -18,11 +18,13 @@
 
 import '@testing-library/jest-dom/vitest';
 
+import type { Addon } from '@openkaiden/api';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import * as addonsStore from '/@/kaiden/stores/addons';
 import { initializeDraftFromProject, resetDraft, wizard } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
 import * as agentsStore from '/@/kaiden/stores/agents';
 import * as mcpStore from '/@/kaiden/stores/mcp-remote-servers';
@@ -49,6 +51,7 @@ import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
 import AgentWorkspaceCreate from './AgentWorkspaceCreate.svelte';
 
 vi.mock(import('/@/navigation'));
+vi.mock(import('/@/kaiden/stores/addons'));
 vi.mock(import('/@/kaiden/stores/agents'));
 vi.mock(import('/@/kaiden/stores/skills'));
 vi.mock(import('/@/kaiden/stores/mcp-remote-servers'));
@@ -161,6 +164,7 @@ beforeEach(() => {
       supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
     },
   ]);
+  vi.mocked(addonsStore).addons = writable<Addon[]>([]);
   vi.mocked(skillsStore).skillInfos = writable<SkillInfo[]>([]);
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<MCPRemoteServerInfo[]>([]);
   vi.mocked(secretVaultStore).secretVaultInfos = writable<readonly SecretVaultInfo[]>([]);
@@ -2446,5 +2450,136 @@ describe('project filesystem mapping', () => {
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedFileAccess).toBe('workspace');
+  });
+});
+
+describe('addons', () => {
+  beforeEach(() => {
+    vi.mocked(agentsStore).agentInfos = writable<AgentInfo[]>([
+      {
+        id: 'opencode',
+        name: 'OpenCode',
+        description: 'Open-source agent.',
+        command: 'opencode',
+        destinationSkillsFolder: '/home/test/.opencode/skills',
+        addonImages: ['ghcr.io/addons/opencode@sha256:1'],
+        supportedModelTypes: [{ name: 'anthropic' }],
+      },
+    ]);
+    vi.mocked(addonsStore).addons = writable<Addon[]>([
+      {
+        id: 'codex',
+        name: 'codex',
+        displayName: 'Codex',
+        publisher: { name: 'kaiden', displayName: 'Kaiden' },
+        ociImage: 'ghcr.io/addons/codex@sha256:9',
+        category: 'agents',
+      },
+      {
+        id: 'git',
+        name: 'git',
+        displayName: 'Git',
+        publisher: { name: 'kaiden', displayName: 'Kaiden' },
+        ociImage: 'ghcr.io/addons/git@sha256:2',
+        category: 'devtools',
+        icon: 'data:image/svg+xml;base64,PHN2Zy8+',
+      },
+      {
+        id: 'node-24',
+        name: 'node-24',
+        displayName: 'Node.js 24',
+        publisher: { name: 'kaiden', displayName: 'Kaiden' },
+        ociImage: 'ghcr.io/addons/node@sha256:3',
+        category: 'runtimes',
+      },
+    ]);
+  });
+
+  async function openAddons(): Promise<void> {
+    await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
+      target: { value: '/home/user/my-repo' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await fireEvent.click(screen.getByRole('button', { name: /Addons \(\d+ selected\)/ }));
+  }
+
+  test('lists catalog addons without agents and shows the agent addon as always included', async () => {
+    render(AgentWorkspaceCreate);
+    await openAddons();
+
+    expect(screen.getByText('ghcr.io/addons/opencode@sha256:1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Git' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Node.js 24' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Codex' })).not.toBeInTheDocument();
+  });
+
+  test('places the addons section between the container image override and the model', async () => {
+    render(AgentWorkspaceCreate);
+    await openAddons();
+
+    const imageOverride = screen.getByRole('button', { name: 'Container image override' });
+    const addons = screen.getByRole('button', { name: /Addons \(\d+ selected\)/ });
+    const model = screen.getByRole('heading', { name: 'Model for sandbox' });
+    expect(imageOverride.compareDocumentPosition(addons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(addons.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('shows the addon icon', async () => {
+    const { container } = render(AgentWorkspaceCreate);
+    await openAddons();
+
+    await waitFor(() =>
+      expect(container.querySelector('img[src="data:image/svg+xml;base64,PHN2Zy8+"]')).toBeInTheDocument(),
+    );
+  });
+
+  test('search and category chips filter the addons', async () => {
+    render(AgentWorkspaceCreate);
+    await openAddons();
+
+    await fireEvent.input(screen.getByRole('textbox', { name: 'search addons' }), {
+      target: { value: 'nothing-matches' },
+    });
+    expect(screen.getByTestId('addons-results')).toHaveTextContent('No addons match your search.');
+
+    await fireEvent.input(screen.getByRole('textbox', { name: 'search addons' }), { target: { value: 'node' } });
+    expect(screen.queryByRole('button', { name: 'Add Git' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Node.js 24' })).toBeInTheDocument();
+
+    await fireEvent.input(screen.getByRole('textbox', { name: 'search addons' }), { target: { value: '' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'devtools' }));
+    expect(screen.getByRole('button', { name: 'Add Git' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Node.js 24' })).not.toBeInTheDocument();
+  });
+
+  test('creates the sandbox with the images of the added addons', async () => {
+    render(AgentWorkspaceCreate);
+    await openAddons();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
+    expect(screen.getByRole('button', { name: 'Remove Git' })).toHaveTextContent('✓ Added');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ agent: 'opencode', addonImages: ['ghcr.io/addons/git@sha256:2'] }),
+    );
+  });
+
+  test('starts the sandbox as-is with the images of the added addons', async () => {
+    vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+    render(AgentWorkspaceCreate);
+    await openAddons();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
+
+    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ agent: 'opencode', addonImages: ['ghcr.io/addons/git@sha256:2'] }),
+    );
   });
 });

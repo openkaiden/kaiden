@@ -51,6 +51,7 @@ interface WorkspaceCreateDraft {
   selectedMcpIds: string[];
   selectedSecretIds: string[];
   selectedKnowledgeIds: string[];
+  selectedAddonIds: string[];
   customImage: string;
   customImageFieldOpen: boolean;
   initialized: boolean;
@@ -82,6 +83,7 @@ function createInitialDraft(): WorkspaceCreateDraft {
     selectedMcpIds: [],
     selectedSecretIds: [],
     selectedKnowledgeIds: [],
+    selectedAddonIds: [],
     customImage: '',
     customImageFieldOpen: false,
     initialized: false,
