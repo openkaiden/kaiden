@@ -32,13 +32,13 @@ import type {
   AgentWorkspaceMount,
   NetworkConfiguration,
 } from '/@api/agent-workspace-info';
-import { getSandboxNameValidationError, isSandboxNameTaken, sanitizeDns1123Label } from '/@api/agent-workspace-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
 import type { DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
 import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
+import { agentWorkspaceValidator } from './agent-workspace-validator';
 import AgentWorkspaceCreateStepAgentModel from './AgentWorkspaceCreateStepAgentModel.svelte';
 import type { CustomMount } from './AgentWorkspaceCreateStepFileSystem.svelte';
 import AgentWorkspaceCreateStepFileSystem from './AgentWorkspaceCreateStepFileSystem.svelte';
@@ -191,7 +191,7 @@ function getEffectiveWorkspaceNameFromSnapshot(draft: { sessionName: string; sou
 }
 
 function isWorkspaceNameValid(): boolean {
-  return getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
+  return agentWorkspaceValidator.getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
 }
 
 let previousSourcePath = '';
@@ -203,7 +203,7 @@ $effect(() => {
   const last = getDefaultSessionName(currentPath);
   if (!last) return;
   wizard.draft.nameManuallyEdited = false;
-  wizard.draft.sessionName = sanitizeDns1123Label(last);
+  wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(last);
 });
 
 let configCheckToken = 0;
@@ -227,7 +227,7 @@ $effect(() => {
   } else {
     const name = getEffectiveWorkspaceName();
     const gateway = wizard.draft.selectedGateway;
-    if (name && gateway && !getSandboxNameValidationError(name)) {
+    if (name && gateway && !agentWorkspaceValidator.getSandboxNameValidationError(name)) {
       window
         .checkAgentWorkspaceGlobalConfigExists(gateway, name)
         .then(exists => {
@@ -259,7 +259,7 @@ let validationErrors = $derived.by(() => {
   const name = wizard.draft.sessionName.trim();
   if (
     name &&
-    isSandboxNameTaken(
+    agentWorkspaceValidator.isSandboxNameTaken(
       name,
       $allOpenshellSandboxes.filter(sandbox => sandbox.gatewayName === wizard.draft.selectedGateway),
     )
@@ -353,7 +353,7 @@ async function handleBrowseSource(): Promise<void> {
       wizard.draft.sourcePath = selected;
       if (!wizard.draft.nameManuallyEdited) {
         const lastSegment = getDefaultSessionName(selected);
-        if (lastSegment) wizard.draft.sessionName = sanitizeDns1123Label(lastSegment);
+        if (lastSegment) wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(lastSegment);
       }
     }
   } catch (err: unknown) {

@@ -16,99 +16,105 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 
-import {
-  getAddonImageValidationError,
-  getSandboxNameValidationError,
-  isSandboxNameTaken,
-  SANDBOX_NAME_MAX_LENGTH,
-  sanitizeDns1123Label,
-} from './agent-workspace-info.js';
+import { AgentWorkspaceValidator, SANDBOX_NAME_MAX_LENGTH } from './agent-workspace-info.js';
+
+let validator: AgentWorkspaceValidator;
+
+beforeEach(() => {
+  validator = new AgentWorkspaceValidator();
+});
 
 test('accepts valid lowercase names', () => {
-  expect(getSandboxNameValidationError('my-workspace')).toBeUndefined();
+  expect(validator.getSandboxNameValidationError('my-workspace')).toBeUndefined();
 });
 
 test('accepts names with digits', () => {
-  expect(getSandboxNameValidationError('test123')).toBeUndefined();
+  expect(validator.getSandboxNameValidationError('test123')).toBeUndefined();
 });
 
 test('accepts single character name', () => {
-  expect(getSandboxNameValidationError('a')).toBeUndefined();
+  expect(validator.getSandboxNameValidationError('a')).toBeUndefined();
 });
 
 test('accepts names at exactly the maximum length', () => {
   const name = 'a'.repeat(SANDBOX_NAME_MAX_LENGTH);
 
-  expect(getSandboxNameValidationError(name)).toBeUndefined();
+  expect(validator.getSandboxNameValidationError(name)).toBeUndefined();
 });
 
 test('rejects names exceeding the maximum length', () => {
   const name = 'a'.repeat(SANDBOX_NAME_MAX_LENGTH + 1);
 
-  expect(getSandboxNameValidationError(name)).toBe(
+  expect(validator.getSandboxNameValidationError(name)).toBe(
     `Sandbox name must not exceed ${SANDBOX_NAME_MAX_LENGTH} characters`,
   );
 });
 
 test('rejects empty name', () => {
-  expect(getSandboxNameValidationError('')).toBe('Sandbox name must not be empty');
+  expect(validator.getSandboxNameValidationError('')).toBe('Sandbox name must not be empty');
 });
 
 test('rejects names with spaces', () => {
-  expect(getSandboxNameValidationError('my workspace')).toBe(
+  expect(validator.getSandboxNameValidationError('my workspace')).toBe(
     'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with uppercase letters', () => {
-  expect(getSandboxNameValidationError('MyWorkspace')).toBe(
+  expect(validator.getSandboxNameValidationError('MyWorkspace')).toBe(
     'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with special characters', () => {
-  expect(getSandboxNameValidationError('my_workspace!')).toBe(
+  expect(validator.getSandboxNameValidationError('my_workspace!')).toBe(
     'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with leading hyphen', () => {
-  expect(getSandboxNameValidationError('-workspace')).toBe('Sandbox name must not start or end with a hyphen');
+  expect(validator.getSandboxNameValidationError('-workspace')).toBe(
+    'Sandbox name must not start or end with a hyphen',
+  );
 });
 
 test('rejects names with trailing hyphen', () => {
-  expect(getSandboxNameValidationError('workspace-')).toBe('Sandbox name must not start or end with a hyphen');
+  expect(validator.getSandboxNameValidationError('workspace-')).toBe(
+    'Sandbox name must not start or end with a hyphen',
+  );
 });
 
 test('rejects names with consecutive hyphens', () => {
-  expect(getSandboxNameValidationError('my--workspace')).toBe('Sandbox name must not contain consecutive hyphens (--)');
+  expect(validator.getSandboxNameValidationError('my--workspace')).toBe(
+    'Sandbox name must not contain consecutive hyphens (--)',
+  );
 });
 
 test('sanitizeDns1123Label lowercases and replaces spaces', () => {
-  expect(sanitizeDns1123Label('My App')).toBe('my-app');
+  expect(validator.sanitizeDns1123Label('My App')).toBe('my-app');
 });
 
 test('sanitizeDns1123Label replaces special characters with hyphens', () => {
-  expect(sanitizeDns1123Label('my_app!v2')).toBe('my-app-v2');
+  expect(validator.sanitizeDns1123Label('my_app!v2')).toBe('my-app-v2');
 });
 
 test('sanitizeDns1123Label collapses consecutive hyphens', () => {
-  expect(sanitizeDns1123Label('my  app')).toBe('my-app');
+  expect(validator.sanitizeDns1123Label('my  app')).toBe('my-app');
 });
 
 test('sanitizeDns1123Label strips leading and trailing hyphens', () => {
-  expect(sanitizeDns1123Label(' My App ')).toBe('my-app');
+  expect(validator.sanitizeDns1123Label(' My App ')).toBe('my-app');
 });
 
 test('sanitizeDns1123Label truncates to max length', () => {
   const long = 'a'.repeat(30);
-  expect(sanitizeDns1123Label(long)).toBe('a'.repeat(SANDBOX_NAME_MAX_LENGTH));
+  expect(validator.sanitizeDns1123Label(long)).toBe('a'.repeat(SANDBOX_NAME_MAX_LENGTH));
 });
 
 test('sanitizeDns1123Label returns empty for empty input', () => {
-  expect(sanitizeDns1123Label('')).toBe('');
+  expect(validator.sanitizeDns1123Label('')).toBe('');
 });
 
 test.each([
@@ -117,11 +123,11 @@ test.each([
   'localhost:5000/my_org/my-addon:v1.2.3',
   `ghcr.io/openkaiden/git@sha256:${'a'.repeat(64)}`,
 ])('accepts the valid addon image %s', image => {
-  expect(getAddonImageValidationError(image)).toBeUndefined();
+  expect(validator.getAddonImageValidationError(image)).toBeUndefined();
 });
 
 test('rejects an empty addon image', () => {
-  expect(getAddonImageValidationError('')).toBe('Addon image must not be empty');
+  expect(validator.getAddonImageValidationError('')).toBe('Addon image must not be empty');
 });
 
 test.each([
@@ -134,7 +140,9 @@ test.each([
   'quay.io/openkaiden/claude@sha256:abc',
   `quay.io/openkaiden/claude@sha256:${'a'.repeat(64)}@x`,
 ])('rejects the invalid addon image "%s"', image => {
-  expect(getAddonImageValidationError(image)).toBe(`Addon image "${image}" is not a valid OCI image reference`);
+  expect(validator.getAddonImageValidationError(image)).toBe(
+    `Addon image "${image}" is not a valid OCI image reference`,
+  );
 });
 
 test.each([
@@ -143,6 +151,6 @@ test.each([
   { name: 'My-Sandbox', sandboxes: [{ name: 'my-sandbox' }], expected: true },
   { name: 'my-sandbox', sandboxes: [{ name: 'other' }], expected: false },
   { name: 'my-sandbox', sandboxes: [], expected: false },
-])('isSandboxNameTaken("$name", $sandboxes) is $expected', ({ name, sandboxes, expected }) => {
-  expect(isSandboxNameTaken(name, sandboxes)).toBe(expected);
+])('validator.isSandboxNameTaken("$name", $sandboxes) is $expected', ({ name, sandboxes, expected }) => {
+  expect(validator.isSandboxNameTaken(name, sandboxes)).toBe(expected);
 });
