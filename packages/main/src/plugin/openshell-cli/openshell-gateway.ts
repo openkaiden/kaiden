@@ -61,7 +61,7 @@ const STOP_TIMEOUT_MS = 5000;
 // A gateway killed before its graceful shutdown completes keeps its supervisor session ownership,
 // so the next gateway rejects the sandbox supervisors until that ownership expires.
 const GRACEFUL_STOP_TIMEOUT_MS = 60_000;
-const SUPERVISOR_IMAGE_BASE = 'ghcr.io/nvidia/openshell/supervisor';
+const SUPERVISOR_IMAGE_BASE = 'quay.io/ai-openshell/supervisor';
 const GATEWAY_LOG_FILENAME = 'gateway.log';
 const GATEWAY_PID_FILENAME = 'gateway.pid';
 const GATEWAY_CONFIG_FILENAME = 'gateway.toml';
