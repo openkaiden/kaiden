@@ -216,7 +216,7 @@ export type GatewayRuntimeInfo = z.output<typeof GatewayRuntimeInfoSchema>;
  * bundled CLI binary version. There's strictly no need to keep these versions in
  * sync, Kaiden could support an older version than what is embedded.
  */
-export const MIN_GATEWAY_VERSION = '0.1.5';
+export const MIN_GATEWAY_VERSION = '0.1.10';
 
 export function isUsableGateway(gateway: GatewayInfo): boolean {
   return gateway.gatewayState?.reachable === true && gateway.gatewayState.compatible;
