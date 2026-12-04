@@ -50,6 +50,16 @@ describe('parseNetworkDestination', () => {
   });
 });
 
+describe('isLocalhostHost', () => {
+  test.each(['localhost', 'LOCALHOST', '127.0.0.1', '0.0.0.0', '::1', '[::1]'])('returns true for %s', hostname => {
+    expect(networkPolicy.isLocalhostHost(hostname)).toBe(true);
+  });
+
+  test.each(['api.example.com', '10.0.0.1', '[2001:db8::1]'])('returns false for %s', hostname => {
+    expect(networkPolicy.isLocalhostHost(hostname)).toBe(false);
+  });
+});
+
 describe('rewriteLocalhostUrl', () => {
   test('rewrites localhost to host.openshell.internal', () => {
     expect(networkPolicy.rewriteLocalhostUrl('http://localhost:11434/v1')).toBe(

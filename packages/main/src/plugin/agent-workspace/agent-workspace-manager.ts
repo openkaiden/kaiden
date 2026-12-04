@@ -28,7 +28,7 @@ import type { WebContents } from 'electron';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
-import { updateWorkspaceConfig, writeWorkspaceConfig } from '/@/plugin/agent-workspace/workspace-config-writer.js';
+import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import { WritableConfigurationFile } from '/@/plugin/agent-workspace/writable-configuration-file.js';
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -191,6 +191,8 @@ export class AgentWorkspaceManager implements Disposable {
     private readonly interactiveShellCommand: readonly string[],
     @inject(OpenshellGatewayPoller)
     private readonly openshellGatewayPoller: OpenshellGatewayPoller,
+    @inject(WorkspaceConfigWriter)
+    private readonly workspaceConfigWriter: WorkspaceConfigWriter,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -318,7 +320,7 @@ export class AgentWorkspaceManager implements Disposable {
     const endpoint = rawEndpoint ? this.openshellNetworkPolicy.rewriteLocalhostUrl(rawEndpoint) : undefined;
 
     const configDir = options.sourcePath ? undefined : this.getGlobalConfigDir(options.gateway, sandboxName);
-    const workspace = await writeWorkspaceConfig(options, configDir);
+    const workspace = await this.workspaceConfigWriter.writeWorkspaceConfig(options, configDir);
     const effectiveImage = workspace.image ?? agent.baseImage;
     const configurationUploads: OpenshellUpload[] = [];
     const supportsMounts = await this.openshellGateway.supportsMounts(gateway);
@@ -737,7 +739,10 @@ export class AgentWorkspaceManager implements Disposable {
     if (!match) {
       throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
     }
-    await updateWorkspaceConfig(this.resolveConfigDir(match.sandbox, match.gatewayName), config);
+    await this.workspaceConfigWriter.updateWorkspaceConfig(
+      this.resolveConfigDir(match.sandbox, match.gatewayName),
+      config,
+    );
     this.apiSender.send('agent-workspace-update');
   }
 

@@ -128,6 +128,13 @@ export class OpenshellNetworkPolicy {
   }
 
   /**
+   * Whether the hostname (as given by a URL) designates the local machine.
+   */
+  isLocalhostHost(hostname: string): boolean {
+    return LOCALHOST_ALIASES.includes(hostname.toLowerCase());
+  }
+
+  /**
    * Rewrites localhost URLs to {@link OPENSHELL_CONTAINER_HOST} so the
    * sandbox can reach host-local model servers (e.g. Ollama).
    */
@@ -139,7 +146,7 @@ export class OpenshellNetworkPolicy {
       return rawUrl;
     }
 
-    if (!LOCALHOST_ALIASES.includes(parsed.hostname.toLowerCase())) {
+    if (!this.isLocalhostHost(parsed.hostname)) {
       return rawUrl;
     }
 

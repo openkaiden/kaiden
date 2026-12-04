@@ -59,6 +59,7 @@ import { AddonRegistry } from '/@/plugin/addon-registry.js';
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
 import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
+import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import { IPCHandle, IPCMainOn, WebContentsType } from '/@/plugin/api.js';
 import { ApiServer } from '/@/plugin/api-server/api-server.js';
 import { DevApiServer } from '/@/plugin/api-server/dev-api-server.js';
@@ -622,6 +623,7 @@ export class PluginSystem {
     container.bind<OpenShellRegistry>(OpenShellRegistry).toSelf().inSingletonScope();
     container.bind<OpenshellGatewayConfig>(OpenshellGatewayConfig).toSelf();
     container.bind<OpenshellNetworkPolicy>(OpenshellNetworkPolicy).toSelf().inSingletonScope();
+    container.bind<WorkspaceConfigWriter>(WorkspaceConfigWriter).toSelf().inSingletonScope();
     container.bind<OpenshellPolicyManager>(OpenshellPolicyManager).toSelf();
     container.bind<OpenshellGatewayManager>(OpenshellGatewayManager).toSelf().inSingletonScope();
     container.bind<OpenshellSdkClientManager>(OpenshellSdkClientManager).toSelf().inSingletonScope();

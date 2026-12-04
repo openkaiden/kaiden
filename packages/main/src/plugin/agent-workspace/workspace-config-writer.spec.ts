@@ -22,9 +22,10 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
 
-import { updateWorkspaceConfig, writeWorkspaceConfig } from './workspace-config-writer.js';
+import { WorkspaceConfigWriter } from './workspace-config-writer.js';
 
 vi.mock(import('node:fs/promises'));
 
@@ -41,8 +42,11 @@ const defaultOptions: AgentWorkspaceCreateOptions = {
   gateway: 'kaiden',
 };
 
+let writer: WorkspaceConfigWriter;
+
 beforeEach(() => {
   vi.resetAllMocks();
+  writer = new WorkspaceConfigWriter(new OpenshellNetworkPolicy());
 });
 
 describe('writeWorkspaceConfig', () => {
@@ -50,7 +54,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes', '/home/user/.kaiden/skills/code-review'],
     });
@@ -67,7 +71,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] } }));
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes'],
     });
@@ -84,7 +88,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.org'] },
     });
@@ -99,7 +103,7 @@ describe('writeWorkspaceConfig', () => {
 
   test('write empty workspace.json when no skills, network, secrets, mcp, mounts or workspaceConfiguration provided', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
-    await writeWorkspaceConfig(defaultOptions);
+    await writer.writeWorkspaceConfig(defaultOptions);
 
     expect(writeFile).toHaveBeenCalled();
   });
@@ -108,7 +112,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       mounts: [
         { host: '/home/user/data', target: '/workspace/data', ro: false },
@@ -131,7 +135,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] }, network: { mode: 'allow' } }));
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       mounts: [{ host: '$HOME', target: '$HOME', ro: false }],
     });
@@ -149,7 +153,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] } }));
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       network: { mode: 'allow' },
     });
@@ -166,7 +170,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes'],
       network: { mode: 'deny', hosts: ['registry.npmjs.org'] },
@@ -184,7 +188,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       secrets: ['github-token', 'anthropic-key'],
     });
@@ -201,7 +205,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] } }));
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       secrets: ['github-token'],
     });
@@ -218,7 +222,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes'],
       secrets: ['github-token', 'anthropic-key'],
@@ -236,7 +240,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       mcp: {
         commands: [{ name: 'pypi-server', command: 'uvx', args: ['mcp-server==1.0.0'], env: { API_KEY: 'test' } }],
@@ -264,7 +268,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       mcp: {
         servers: [{ name: 'github', url: 'https://mcp.github.com/sse' }],
@@ -281,6 +285,180 @@ describe('writeWorkspaceConfig', () => {
     expect(parsed.features).toEqual({ 'ghcr.io/devcontainers/features/node:1': { version: '22' } });
   });
 
+  test('allows the hosts of remote MCP servers when network access is restricted', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['mcp.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'known', url: 'https://mcp.example.com/mcp' },
+          { name: 'other', url: 'https://other.example.com/mcp' },
+          { name: 'same-host', url: 'https://other.example.com/sse' },
+          { name: 'custom-port', url: 'http://internal.example.com:8080/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({
+      mode: 'deny',
+      hosts: ['mcp.example.com', 'other.example.com', 'internal.example.com:8080'],
+    });
+  });
+
+  test('allows the host of a remote MCP server in an existing restricted workspace.json', async () => {
+    vi.mocked(readFile).mockResolvedValue(JSON.stringify({ network: { mode: 'deny', hosts: ['a.example.com'] } }));
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      mcp: { servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+  });
+
+  test.each([
+    'not a url',
+    'file:///tmp/mcp',
+    'stdio:',
+  ])('warns and skips a remote MCP server with url %s', async url => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['a.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'broken', url },
+          { name: 'remote', url: 'https://mcp.example.com/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+    expect(warn).toHaveBeenCalledWith("cannot allow host of MCP server 'broken': invalid url");
+  });
+
+  test('does not allow loopback hosts of remote MCP servers', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['a.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'localhost', url: 'http://localhost:3000/mcp' },
+          { name: 'ipv4', url: 'http://127.0.0.1:3000/mcp' },
+          { name: 'ipv6', url: 'http://[::1]:3000/mcp' },
+          { name: 'any', url: 'http://0.0.0.0:3000/mcp' },
+          { name: 'remote', url: 'https://mcp.example.com/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+  });
+
+  test('warns and skips a remote MCP server with an IPv6 host', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny', hosts: ['a.example.com'] },
+      mcp: {
+        servers: [
+          { name: 'ipv6', url: 'https://[2001:db8::1]/mcp' },
+          { name: 'remote', url: 'https://mcp.example.com/mcp' },
+        ],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['a.example.com', 'mcp.example.com'] });
+    expect(warn).toHaveBeenCalledWith(
+      "cannot allow host of MCP server 'ipv6': host not supported by the network policy",
+    );
+  });
+
+  test.each([
+    { name: 'without allowlist', network: { mode: 'deny' as const } },
+    { name: 'with an empty allowlist', network: { mode: 'deny' as const, hosts: [] } },
+  ])('allows the host of a remote MCP server on a Deny All network $name', async ({ network }) => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network,
+      mcp: { servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['mcp.example.com'] });
+  });
+
+  test('allows only the remote MCP server host, not package registries, on a Deny All network', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network: { mode: 'deny' },
+      mcp: {
+        servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }],
+        commands: [{ name: 'local', command: 'npx', args: ['some-mcp'] }],
+      },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual({ mode: 'deny', hosts: ['mcp.example.com'] });
+  });
+
+  test.each([
+    { name: 'absent', network: undefined },
+    { name: 'allow', network: { mode: 'allow' as const } },
+  ])('does not change a $name network when a remote MCP server is selected', async ({ network }) => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig({
+      ...defaultOptions,
+      network,
+      mcp: { servers: [{ name: 'remote', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    const parsed = JSON.parse(call[1]);
+    expect(parsed.network).toEqual(network);
+  });
+
   test('preserves existing feature config rather than overwriting', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(
@@ -289,7 +467,7 @@ describe('writeWorkspaceConfig', () => {
       }),
     );
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       mcp: {
         commands: [{ name: 'pypi-server', command: 'uvx', args: ['mcp-server==1.0.0'] }],
@@ -308,7 +486,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       workspaceConfiguration: {
         environment: [
@@ -347,7 +525,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ environment: [{ name: 'EXISTING_VAR', value: 'keep' }] }));
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       workspaceConfiguration: {
         environment: [{ name: 'NEW_VAR', value: 'added' }],
@@ -370,7 +548,7 @@ describe('writeWorkspaceConfig', () => {
       JSON.stringify({ environment: [{ name: 'CLOUD_ML_REGION', value: 'existing-region' }] }),
     );
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       workspaceConfiguration: {
         environment: [
@@ -398,7 +576,7 @@ describe('writeWorkspaceConfig', () => {
       }),
     );
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       workspaceConfiguration: {
         mounts: [
@@ -422,7 +600,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       secrets: ['github-token', 'shared-secret'],
       workspaceConfiguration: {
@@ -441,7 +619,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       workspaceConfiguration: {
         environment: [{ name: 'FOO', value: 'bar' }],
@@ -460,7 +638,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes'],
       network: { mode: 'deny', hosts: ['registry.npmjs.org'] },
@@ -486,7 +664,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig(
+    await writer.writeWorkspaceConfig(
       { ...defaultOptions, sourcePath: undefined, skills: ['/path/to/skill'] },
       '/global/agent-workspaces/gw/my-sandbox',
     );
@@ -508,7 +686,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig(defaultOptions);
+    await writer.writeWorkspaceConfig(defaultOptions);
 
     expect(mkdir).toHaveBeenCalledWith(join('/tmp/my-project', '.kaiden'), { recursive: true });
     expect(writeFile).toHaveBeenCalledWith(
@@ -522,7 +700,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/existing/skill'] }));
 
-    await writeWorkspaceConfig(
+    await writer.writeWorkspaceConfig(
       { ...defaultOptions, sourcePath: undefined, network: { mode: 'allow' } },
       '/global/agent-workspaces/gw/my-sandbox',
     );
@@ -541,7 +719,7 @@ describe('writeWorkspaceConfig', () => {
       JSON.stringify({ secrets: ['existing-secret'], skills: ['/home/user/.kaiden/skills/k8s'] }),
     );
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes'],
     });
@@ -557,7 +735,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       description: 'My workspace description',
     });
@@ -573,7 +751,7 @@ describe('writeWorkspaceConfig', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig(defaultOptions);
+    await writer.writeWorkspaceConfig(defaultOptions);
 
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
@@ -585,7 +763,7 @@ describe('writeWorkspaceConfig', () => {
   test('writes image to workspace.json when provided', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig({
+    await writer.writeWorkspaceConfig({
       ...defaultOptions,
       image: 'ghcr.io/my-org/my-custom-agent:1.0.0',
     });
@@ -600,7 +778,7 @@ describe('writeWorkspaceConfig', () => {
   test('omits image from workspace.json when not provided', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await writeWorkspaceConfig(defaultOptions);
+    await writer.writeWorkspaceConfig(defaultOptions);
 
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
@@ -612,7 +790,7 @@ describe('writeWorkspaceConfig', () => {
   test('clears existing image when not provided in options', async () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ image: 'existing-image:latest' }));
 
-    await writeWorkspaceConfig(defaultOptions);
+    await writer.writeWorkspaceConfig(defaultOptions);
 
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
@@ -628,7 +806,7 @@ describe('updateWorkspaceConfig', () => {
   test('merges update into existing workspace.json', async () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/path/to/skill1'] }));
 
-    await updateWorkspaceConfig(CONFIG_DIR, { network: { mode: 'deny', hosts: ['api.example.com'] } });
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { network: { mode: 'deny', hosts: ['api.example.com'] } });
 
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
@@ -641,7 +819,7 @@ describe('updateWorkspaceConfig', () => {
   test('creates new workspace.json when file does not exist', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await updateWorkspaceConfig(CONFIG_DIR, { skills: ['/path/to/skill1'] });
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { skills: ['/path/to/skill1'] });
 
     expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), expect.any(String), 'utf-8');
     const call = vi.mocked(writeFile).mock.calls[0];
@@ -654,7 +832,7 @@ describe('updateWorkspaceConfig', () => {
   test('overwrites existing fields when update contains the same key', async () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/old/skill'], network: { mode: 'allow' } }));
 
-    await updateWorkspaceConfig(CONFIG_DIR, { skills: ['/new/skill'] });
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { skills: ['/new/skill'] });
 
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
@@ -669,13 +847,13 @@ describe('updateWorkspaceConfig', () => {
     permError.code = 'EACCES';
     vi.mocked(readFile).mockRejectedValue(permError);
 
-    await expect(updateWorkspaceConfig(CONFIG_DIR, { skills: [] })).rejects.toThrow('EACCES');
+    await expect(writer.updateWorkspaceConfig(CONFIG_DIR, { skills: [] })).rejects.toThrow('EACCES');
   });
 
   test('writes to correct path under configurationPath', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
-    await updateWorkspaceConfig('/custom/config/path', { ports: [8080] });
+    await writer.updateWorkspaceConfig('/custom/config/path', { ports: [8080] });
 
     expect(writeFile).toHaveBeenCalledWith(join('/custom/config/path', 'workspace.json'), expect.any(String), 'utf-8');
   });
