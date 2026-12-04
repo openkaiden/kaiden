@@ -235,6 +235,7 @@
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^6.0.0",
     "adm-zip": "^0.5.16",
+    "ajv": "^8.20.0",
     "ai": "^7.0.133",
     "check-disk-space": "^3.4.0",
     "chokidar": "^3.6.0",
