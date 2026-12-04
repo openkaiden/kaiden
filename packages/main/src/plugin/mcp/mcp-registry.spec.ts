@@ -16,8 +16,12 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterEach, assert, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { MCPPackage } from '/@/plugin/mcp/package/mcp-package.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
@@ -30,10 +34,12 @@ import type { Proxy } from '../proxy.js';
 import type { SafeStorageRegistry } from '../safe-storage/safe-storage-registry.js';
 import type { Telemetry } from '../telemetry/telemetry.js';
 import type { MCPManager } from './mcp-manager.js';
+import { MCPOAuthManager } from './mcp-oauth-manager.js';
 import { MCPRegistry, normalizeMcpRegistryServerUrl } from './mcp-registry.js';
 import type { MCPSchemaValidator } from './mcp-schema-validator.js';
 
 vi.mock(import('/@/plugin/mcp/package/mcp-package.js'));
+vi.mock(import('./mcp-oauth-manager.js'));
 
 const proxy: Proxy = {
   onDidStateChange: vi.fn(),
@@ -56,6 +62,8 @@ const validateSchemaDataMock = vi.fn().mockReturnValue(true);
 const schemaValidator: MCPSchemaValidator = {
   validateSchemaData: validateSchemaDataMock,
 };
+
+const oauthManager: MCPOAuthManager = Object.create(MCPOAuthManager.prototype);
 
 let mcpRegistry: MCPRegistry;
 
@@ -84,6 +92,7 @@ beforeEach(() => {
     configurationRegistry,
     schemaValidator,
     providerRegistry,
+    oauthManager,
   );
 });
 
@@ -464,6 +473,7 @@ describe('startMCPServer / stopMCPServer', () => {
     serverId: SERVER_ID,
     name: 'Test MCP',
     description: 'A test server',
+    remotes: [{ type: 'streamable-http', url: 'https://example.com' }],
     packages: [
       {
         registryType: 'npm',
@@ -495,6 +505,8 @@ describe('startMCPServer / stopMCPServer', () => {
       registerMCPWithoutClient: vi.fn(),
       registerMCPClient: vi.fn(),
       removeMcpRemoteServer: vi.fn(),
+      findMcpRemoteServer: vi.fn(),
+      setAuthState: vi.fn(),
     } as unknown as MCPManager;
 
     storedConfigs = [{ ...savedConfig }];
@@ -524,6 +536,7 @@ describe('startMCPServer / stopMCPServer', () => {
       localConfigRegistry,
       schemaValidator,
       providerRegistry,
+      oauthManager,
     );
 
     registry.init();
@@ -549,10 +562,156 @@ describe('startMCPServer / stopMCPServer', () => {
     await expect(registry.startMCPServer(SERVER_KEY)).rejects.toThrow('MCP server is already spawned.');
   });
 
-  test('startMCPServer throws for remote servers', async () => {
+  test('startMCPServer signs in and connects a remote server waiting for sign-in', async () => {
     vi.mocked(mockMcpManager.get).mockReturnValue(remoteServer);
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers: {} }];
+    vi.mocked(oauthManager.signIn).mockResolvedValue(true);
 
-    await expect(registry.startMCPServer(SERVER_KEY)).rejects.toThrow('Only package MCP servers can be started.');
+    await registry.startMCPServer(SERVER_KEY);
+
+    expect(mockMcpManager.setAuthState).toHaveBeenCalledWith(SERVER_KEY, 'in-progress');
+    expect(oauthManager.signIn).toHaveBeenCalledWith('https://example.com');
+    expect(mockMcpManager.addClient).toHaveBeenCalledWith(SERVER_KEY, expect.any(StreamableHTTPClientTransport));
+    expect(mockMcpManager.setAuthState).not.toHaveBeenCalledWith(SERVER_KEY, 'required');
+  });
+
+  test('startMCPServer leaves a remote server waiting for sign-in when the user cancels', async () => {
+    vi.mocked(mockMcpManager.get).mockReturnValue({ ...remoteServer, authState: 'in-progress' });
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers: {} }];
+    vi.mocked(oauthManager.signIn).mockResolvedValue(false);
+
+    await registry.startMCPServer(SERVER_KEY);
+
+    expect(mockMcpManager.addClient).not.toHaveBeenCalled();
+    expect(mockMcpManager.setAuthState).toHaveBeenLastCalledWith(SERVER_KEY, 'required');
+  });
+
+  test.each([
+    ['is empty', '', 'Bearer oauth-token'],
+    ['has no token', 'Bearer ', 'Bearer oauth-token'],
+    ['has a token', 'Bearer static-token', 'Bearer static-token'],
+  ])('a configured Authorization header that %s sends %s', async (_label, configured, sent) => {
+    vi.mocked(mockMcpManager.get).mockReturnValue(remoteServer);
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers: { Authorization: configured } }];
+    vi.mocked(oauthManager.signIn).mockResolvedValue(true);
+    const provider: OAuthClientProvider = {
+      redirectUrl: undefined,
+      clientMetadata: { redirect_uris: [] },
+      clientInformation: vi.fn(),
+      tokens: vi.fn().mockResolvedValue({ access_token: 'oauth-token', token_type: 'Bearer' }),
+      saveTokens: vi.fn(),
+      redirectToAuthorization: vi.fn(),
+      saveCodeVerifier: vi.fn(),
+      codeVerifier: vi.fn(),
+    };
+    vi.mocked(oauthManager.getProvider).mockReturnValue(provider);
+    let authorization: string | undefined;
+    const server = setupServer(
+      http.post('https://example.com/', ({ request }) => {
+        authorization = request.headers.get('authorization') ?? undefined;
+        return HttpResponse.json({ jsonrpc: '2.0', id: 1, result: {} });
+      }),
+    );
+    server.listen();
+    onTestFinished(() => server.close());
+
+    await registry.startMCPServer(SERVER_KEY);
+    const transport = vi.mocked(mockMcpManager.addClient).mock.calls[0]?.[1];
+    assert(transport);
+    await transport.start();
+    await transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' });
+
+    expect(authorization).toBe(sent);
+  });
+
+  test('startMCPServer does not connect a remote server when sign-in fails', async () => {
+    vi.mocked(mockMcpManager.get).mockReturnValue({ ...remoteServer, authState: 'in-progress' });
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers: {} }];
+    vi.mocked(oauthManager.signIn).mockRejectedValue(new Error('authorization failed: access_denied'));
+
+    await expect(registry.startMCPServer(SERVER_KEY)).rejects.toThrow('authorization failed: access_denied');
+
+    expect(mockMcpManager.addClient).not.toHaveBeenCalled();
+    expect(mockMcpManager.setAuthState).toHaveBeenLastCalledWith(SERVER_KEY, 'required');
+  });
+
+  test('startMCPServer throws if remote server is already connected', async () => {
+    vi.mocked(mockMcpManager.get).mockReturnValue({ ...remoteServer, status: undefined });
+
+    await expect(registry.startMCPServer(SERVER_KEY)).rejects.toThrow('MCP server is already connected.');
+    expect(oauthManager.signIn).not.toHaveBeenCalled();
+  });
+
+  test('setupMCPServer signs in and connects again when the remote server requires it', async () => {
+    vi.mocked(mockMcpManager.registerMCPClient).mockRejectedValueOnce(new Error('Unauthorized'));
+    vi.mocked(oauthManager.isSignInRequired).mockReturnValue(true);
+    vi.mocked(oauthManager.signIn).mockResolvedValue(true);
+
+    await registry.setupMCPServer(SERVER_ID, { type: 'remote', index: 0, headers: {} });
+
+    expect(oauthManager.signIn).toHaveBeenCalledWith('https://example.com');
+    expect(mockMcpManager.registerMCPClient).toHaveBeenCalledTimes(2);
+    expect(storedConfigs).toContainEqual({ serverId: SERVER_ID, remoteId: 0, headers: {} });
+  });
+
+  test('setupMCPServer fails without saving when the sign-in is cancelled', async () => {
+    vi.mocked(mockMcpManager.registerMCPClient).mockRejectedValueOnce(new Error('Unauthorized'));
+    vi.mocked(oauthManager.isSignInRequired).mockReturnValue(true);
+    vi.mocked(oauthManager.signIn).mockResolvedValue(false);
+
+    await expect(registry.setupMCPServer(SERVER_ID, { type: 'remote', index: 0, headers: {} })).rejects.toThrow(
+      'was cancelled',
+    );
+
+    expect(mockMcpManager.registerMCPClient).toHaveBeenCalledTimes(1);
+    expect(storedConfigs).not.toContainEqual(expect.objectContaining({ remoteId: 0 }));
+  });
+
+  test('setupMCPServer does not sign in when the connection fails for another reason', async () => {
+    vi.mocked(mockMcpManager.registerMCPClient).mockRejectedValue(new Error('connection refused'));
+    vi.mocked(oauthManager.isSignInRequired).mockReturnValue(false);
+
+    await expect(registry.setupMCPServer(SERVER_ID, { type: 'remote', index: 0, headers: {} })).rejects.toThrow(
+      'connection refused',
+    );
+
+    expect(oauthManager.signIn).not.toHaveBeenCalled();
+    expect(storedConfigs).not.toContainEqual(expect.objectContaining({ remoteId: 0 }));
+  });
+
+  test('saved remote server that requires sign-in stays listed as registered at startup', async () => {
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers: {} }];
+    globalFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ servers: [{ server: { ...serverDetail, name: SERVER_ID } }], metadata: {} }),
+    } as unknown as Response);
+    vi.mocked(mockMcpManager.registerMCPClient).mockRejectedValue(new Error('Unauthorized'));
+    vi.mocked(oauthManager.isSignInRequired).mockReturnValue(true);
+
+    registry.registerMCPRegistry({ serverUrl: 'https://registry.example.com' }, false);
+
+    await vi.waitFor(() =>
+      expect(mockMcpManager.registerMCPWithoutClient).toHaveBeenCalledWith(
+        'internal',
+        SERVER_ID,
+        'remote',
+        0,
+        SERVER_ID,
+        'https://example.com',
+        'A test server',
+        undefined,
+        undefined,
+        'required',
+      ),
+    );
+  });
+
+  test('deleteRemoteMcpFromConfiguration signs out of the removed remote server', async () => {
+    vi.mocked(mockMcpManager.findMcpRemoteServer).mockReturnValue(remoteServer);
+
+    await registry.deleteRemoteMcpFromConfiguration(SERVER_ID, 0);
+
+    expect(oauthManager.signOut).toHaveBeenCalledWith('https://example.com');
   });
 
   test('stopMCPServer stops a spawned package server', async () => {

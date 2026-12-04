@@ -35,7 +35,12 @@ import { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import { SafeStorageRegistry } from '/@/plugin/safe-storage/safe-storage-registry.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import { IConfigurationNode, IConfigurationRegistry } from '/@api/configuration/models.js';
-import type { ValidatedServerDetail, ValidatedServerList, ValidatedServerResponse } from '/@api/mcp/mcp-server-info.js';
+import type {
+  MCPRemoteServerInfo,
+  ValidatedServerDetail,
+  ValidatedServerList,
+  ValidatedServerResponse,
+} from '/@api/mcp/mcp-server-info.js';
 import { MCPServerDetail } from '/@api/mcp/mcp-server-info.js';
 import { InputWithVariableResponse, MCPSetupOptions, MCPSetupPackageOptions } from '/@api/mcp/mcp-setup.js';
 
@@ -45,6 +50,7 @@ import { Proxy } from '../proxy.js';
 import { Telemetry } from '../telemetry/telemetry.js';
 import { Disposable } from '../types/disposable.js';
 import { MCPManager } from './mcp-manager.js';
+import { MCPOAuthManager } from './mcp-oauth-manager.js';
 import { MCPSchemaValidator } from './mcp-schema-validator.js';
 
 /**
@@ -142,6 +148,8 @@ export class MCPRegistry {
     private schemaValidator: MCPSchemaValidator,
     @inject(ProviderRegistry)
     private providerRegistry: ProviderRegistry,
+    @inject(MCPOAuthManager)
+    private oauthManager: MCPOAuthManager,
   ) {
     this.proxy.onDidUpdateProxy(settings => {
       this.proxySettings = settings;
@@ -234,23 +242,37 @@ export class MCPRegistry {
               continue;
             }
 
-            const transport = new StreamableHTTPClientTransport(new URL(remote.url), {
-              requestInit: {
-                headers: config.headers,
-              },
-            });
-
-            await this.mcpManager.registerMCPClient(
-              INTERNAL_PROVIDER_ID,
-              server.serverId,
-              'remote',
-              config.remoteId,
-              server.name,
-              transport,
-              remote.url,
-              server.description,
-              server.isValidSchema,
-            );
+            try {
+              await this.mcpManager.registerMCPClient(
+                INTERNAL_PROVIDER_ID,
+                server.serverId,
+                'remote',
+                config.remoteId,
+                server.name,
+                this.setupRemote(remote, config.headers),
+                remote.url,
+                server.description,
+                server.isValidSchema,
+              );
+            } catch (error: unknown) {
+              if (!this.oauthManager.isSignInRequired(remote.url)) {
+                throw error;
+              }
+              // keep the server listed so the user can sign in again
+              console.warn(`[MCPRegistry] sign-in required for MCP server ${server.serverId}`, error);
+              this.mcpManager.registerMCPWithoutClient(
+                INTERNAL_PROVIDER_ID,
+                server.serverId,
+                'remote',
+                config.remoteId,
+                server.name,
+                remote.url,
+                server.description,
+                server.isValidSchema,
+                undefined,
+                'required',
+              );
+            }
             continue;
           }
 
@@ -460,6 +482,7 @@ export class MCPRegistry {
     const existing = this.findExistingServer(existingServers, serverId, options.type, options.index);
 
     let transport: Transport | undefined;
+    let remoteTransport: (() => Transport) | undefined;
     let config: StorageConfigFormat;
     let cmdSpec: CommandSpec | undefined;
 
@@ -467,18 +490,20 @@ export class MCPRegistry {
 
     switch (options.type) {
       case 'remote': {
+        const headers = Object.fromEntries(
+          Object.entries(options.headers).map(([key, response]) => [
+            key,
+            this.formatInputWithVariableResponse(response),
+          ]),
+        );
         config = {
           remoteId: options.index,
           serverId: serverDetail.serverId,
-          headers: Object.fromEntries(
-            Object.entries(options.headers).map(([key, response]) => [
-              key,
-              this.formatInputWithVariableResponse(response),
-            ]),
-          ),
+          headers,
         };
         const remote = serverDetail.remotes?.[options.index];
-        transport = this.setupRemote(remote, config.headers);
+        remoteTransport = (): Transport => this.setupRemote(remote, headers);
+        transport = remoteTransport();
         url = remote?.url;
         break;
       }
@@ -551,18 +576,32 @@ export class MCPRegistry {
     // get values from the server detail
     const { name, description, isValidSchema } = serverDetail;
 
-    await this.mcpManager.registerMCPClient(
-      INTERNAL_PROVIDER_ID,
-      serverId,
-      options.type,
-      options.index,
-      name,
-      transport,
-      url,
-      description,
-      isValidSchema,
-      cmdSpec,
-    );
+    const register = (clientTransport: Transport): Promise<void> =>
+      this.mcpManager.registerMCPClient(
+        INTERNAL_PROVIDER_ID,
+        serverId,
+        options.type,
+        options.index,
+        name,
+        clientTransport,
+        url,
+        description,
+        isValidSchema,
+        cmdSpec,
+      );
+
+    try {
+      await register(transport);
+    } catch (error: unknown) {
+      if (!remoteTransport || !url || !this.oauthManager.isSignInRequired(url)) {
+        throw error;
+      }
+      console.warn(`[MCPRegistry] MCP server ${serverId} requires sign-in, opening the browser`, error);
+      if (!(await this.oauthManager.signIn(url))) {
+        throw new Error(`sign-in to MCP server ${serverId} was cancelled`, { cause: error });
+      }
+      await register(remoteTransport());
+    }
 
     // persist configuration
     await this.saveConfiguration(config);
@@ -654,6 +693,7 @@ export class MCPRegistry {
 
   async startMCPServer(key: string): Promise<void> {
     const server = this.mcpManager.get(key);
+    if (server.setupType === 'remote') return this.signInRemoteMCPServer(key, server);
     if (server.setupType !== 'package') throw new Error('Only package MCP servers can be started.');
     if (server.status !== 'registered') throw new Error('MCP server is already spawned.');
 
@@ -687,6 +727,25 @@ export class MCPRegistry {
       await transport.close?.().catch(console.error);
       await this.updateConfigurationAutoSpawn(serverId, remoteId, false);
       throw err;
+    }
+  }
+
+  // a remote server is only 'registered' when its connection was refused until the user signs in
+  private async signInRemoteMCPServer(key: string, server: MCPRemoteServerInfo): Promise<void> {
+    if (server.status !== 'registered') throw new Error('MCP server is already connected.');
+
+    const { headers } = await this.getCredentials(server.infos.serverId, server.infos.remoteId);
+    this.mcpManager.setAuthState(key, 'in-progress');
+    try {
+      if (await this.oauthManager.signIn(server.url)) {
+        // clears the authorization state once connected
+        await this.mcpManager.addClient(key, this.setupRemote({ type: 'streamable-http', url: server.url }, headers));
+      }
+    } finally {
+      // still in progress here means cancelled or failed: the user has to sign in again
+      if (this.mcpManager.get(key).authState === 'in-progress') {
+        this.mcpManager.setAuthState(key, 'required');
+      }
     }
   }
 
@@ -775,11 +834,20 @@ export class MCPRegistry {
       headers['Authorization'] = headers['Bearer'];
     }
 
+    // a configured Authorization header replaces the OAuth token in every request,
+    // so one without a credential (token left empty to sign in instead) is not sent
+    const authorization = headers['Authorization'];
+    const withoutCredential = authorization !== undefined && /^(Bearer)?\s*$/i.test(authorization);
+    const requestHeaders = withoutCredential
+      ? Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'Authorization'))
+      : headers;
+
     // create transport
     return new StreamableHTTPClientTransport(new URL(remote.url), {
       requestInit: {
-        headers: headers,
+        headers: requestHeaders,
       },
+      authProvider: this.oauthManager.getProvider(remote.url),
     });
   }
 
@@ -815,6 +883,10 @@ export class MCPRegistry {
   }
 
   async deleteRemoteMcpFromConfiguration(serverId: string, remoteId: number): Promise<void> {
+    const url = this.mcpManager.findMcpRemoteServer(INTERNAL_PROVIDER_ID, serverId, 'remote', remoteId)?.url;
+    if (url) {
+      await this.oauthManager.signOut(url);
+    }
     const existingConfiguration = await this.getConfigurations();
     const filtered = existingConfiguration.filter(
       config => !('remoteId' in config && config.serverId === serverId && config.remoteId === remoteId),

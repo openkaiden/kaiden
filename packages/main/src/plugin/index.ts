@@ -74,6 +74,7 @@ import { MCPExchanges } from '/@/plugin/mcp/mcp-exchanges.js';
 import { MCPExporter } from '/@/plugin/mcp/mcp-exporter.js';
 import { MCPIPCHandler } from '/@/plugin/mcp/mcp-ipc-handler.js';
 import { MCPManager } from '/@/plugin/mcp/mcp-manager.js';
+import { MCPOAuthManager } from '/@/plugin/mcp/mcp-oauth-manager.js';
 import { MenuRegistry } from '/@/plugin/menu-registry.js';
 import { NavigationManager } from '/@/plugin/navigation/navigation-manager.js';
 import { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
@@ -607,6 +608,7 @@ export class PluginSystem {
     container.bind<KubeGeneratorRegistry>(KubeGeneratorRegistry).toSelf().inSingletonScope();
     container.bind<ImageRegistry>(ImageRegistry).toSelf().inSingletonScope();
     container.bind<MCPSchemaValidator>(MCPSchemaValidator).toSelf().inSingletonScope();
+    container.bind<MCPOAuthManager>(MCPOAuthManager).toSelf().inSingletonScope();
     container.bind<MCPRegistry>(MCPRegistry).toSelf().inSingletonScope();
     container.bind<MCPExporter>(MCPExporter).toSelf().inSingletonScope();
     container.bind<MCPIPCHandler>(MCPIPCHandler).toSelf().inSingletonScope();

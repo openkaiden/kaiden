@@ -166,6 +166,7 @@ export class MCPManager implements IAsyncDisposable {
     description?: string,
     isValidSchema?: boolean,
     commandSpec?: MCPCommandSpec,
+    authState?: MCPRemoteServerInfo['authState'],
   ): void {
     const key = this.getKey(internalProviderId, serverId, setupType, index);
 
@@ -180,6 +181,7 @@ export class MCPManager implements IAsyncDisposable {
       tools: {},
       isValidSchema,
       status: 'registered',
+      authState,
     };
     this.#mcps.push(mcpRemoteServerInfo);
 
@@ -221,7 +223,13 @@ export class MCPManager implements IAsyncDisposable {
 
     server.tools = await this.createClientTools(key, transport);
     server.status = undefined;
+    server.authState = undefined;
 
+    this.apiSender.send('mcp-manager-update');
+  }
+
+  public setAuthState(key: string, authState: MCPRemoteServerInfo['authState']): void {
+    this.get(key).authState = authState;
     this.apiSender.send('mcp-manager-update');
   }
 
