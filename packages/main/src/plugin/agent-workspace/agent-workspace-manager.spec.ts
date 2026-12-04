@@ -44,6 +44,7 @@ import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { Task } from '/@/plugin/tasks/tasks.js';
 import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-validator.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { GatewayInfo } from '/@api/openshell-gateway-info.js';
@@ -340,6 +341,7 @@ beforeEach(() => {
     openshellNetworkPolicy,
     TEST_SHELL_COMMAND,
     new OpenshellGatewayPoller(openshellGatewayStateManager),
+    new AgentWorkspaceValidator(),
   );
   manager.init();
 });
