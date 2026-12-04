@@ -152,13 +152,14 @@ export async function writeWorkspaceConfig(
     }
 
     const network = existing.network;
-    if (requiredHosts.length > 0 && network?.mode === 'deny' && Array.isArray(network.hosts)) {
-      const missingHosts = requiredHosts.filter(h => !network.hosts!.includes(h));
+    const hosts = network?.hosts;
+    if (requiredHosts.length > 0 && network?.mode === 'deny' && Array.isArray(hosts)) {
+      const missingHosts = requiredHosts.filter(h => !hosts.includes(h));
       if (missingHosts.length > 0) {
         existing.network = {
           ...network,
           mode: 'deny',
-          hosts: [...network.hosts!, ...missingHosts],
+          hosts: [...hosts, ...missingHosts],
         };
       }
     }
