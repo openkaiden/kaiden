@@ -217,6 +217,9 @@ importers:
       '@openkaiden/api':
         specifier: 'workspace:'
         version: link:packages/extension-api
+      '@openkaiden/api-server-openapi-spec':
+        specifier: workspace:*
+        version: link:packages/api-server-openapi-spec
       '@openkaiden/mcp-registry-types':
         specifier: ^1.3.10
         version: 1.3.10
@@ -967,6 +970,8 @@ importers:
       vitest:
         specifier: ^4.0.10
         version: 4.0.18(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jiti@2.6.1)(jsdom@27.4.0)(lightningcss@1.31.1)(msw@2.12.10(@types/node@24.13.3)(typescript@5.9.3))(terser@5.36.0)(tsx@4.20.3)(yaml@2.8.2)
+
+  packages/api-server-openapi-spec: {}
 
   packages/extension-api:
     dependencies:

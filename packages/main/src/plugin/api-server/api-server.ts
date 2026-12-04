@@ -21,6 +21,7 @@ import { readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import { join } from 'node:path';
 
+import { spec as openApiSpec } from '@openkaiden/api-server-openapi-spec';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { inject, injectable, postConstruct, preDestroy } from 'inversify';
 
@@ -29,7 +30,6 @@ import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
 import type { ApiGateway } from '/@api/api-gateway.js';
 import type { ApiSandbox } from '/@api/api-sandbox.js';
-import openApiSpec from '/@api/api-server-openapi.json' with { type: 'json' };
 import { ApiServerSettings } from '/@api/api-server-settings.js';
 import { type IConfigurationNode, IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { IDisposable } from '/@api/disposable.js';
@@ -110,7 +110,7 @@ export class ApiServer {
       }
     });
 
-    // the contract of every route below; packages/api/src/api-server-openapi.json must list each new route
+    // the contract of every route below; packages/api-server-openapi-spec/src/openapi.json must list each new route
     expressApp.get('/api/openapi.json', (_req, res) => {
       res.json(openApiSpec);
     });
