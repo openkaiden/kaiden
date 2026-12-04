@@ -109,6 +109,11 @@ export function getAddonImageValidationError(image: string): string | undefined 
   return undefined;
 }
 
+export function isSandboxNameTaken(name: string, sandboxes: { name: string }[]): boolean {
+  const lowerName = name.toLowerCase();
+  return sandboxes.some(sandbox => sandbox.name.toLowerCase() === lowerName);
+}
+
 export function getSandboxNameValidationError(name: string): string | undefined {
   if (name.length === 0) {
     return 'Sandbox name must not be empty';

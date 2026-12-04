@@ -32,7 +32,7 @@ import type {
   AgentWorkspaceMount,
   NetworkConfiguration,
 } from '/@api/agent-workspace-info';
-import { getSandboxNameValidationError, sanitizeDns1123Label } from '/@api/agent-workspace-info';
+import { getSandboxNameValidationError, isSandboxNameTaken, sanitizeDns1123Label } from '/@api/agent-workspace-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
 import type { DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
@@ -256,11 +256,12 @@ let isLastStep = $derived(wizard.draft.currentStepIndex === wizardSteps.length -
 let hasModel = $derived(wizard.draft.selectedModel !== undefined);
 let validationErrors = $derived.by(() => {
   const errors: { name?: string } = {};
-  const name = wizard.draft.sessionName.trim().toLowerCase();
+  const name = wizard.draft.sessionName.trim();
   if (
     name &&
-    $allOpenshellSandboxes.some(
-      sandbox => sandbox.gatewayName === wizard.draft.selectedGateway && sandbox.name.toLowerCase() === name,
+    isSandboxNameTaken(
+      name,
+      $allOpenshellSandboxes.filter(sandbox => sandbox.gatewayName === wizard.draft.selectedGateway),
     )
   ) {
     errors.name = 'A sandbox with this name already exists. Please choose a different name.';

@@ -53,7 +53,11 @@ import type {
   AgentWorkspaceId,
   AgentWorkspaceSummary,
 } from '/@api/agent-workspace-info.js';
-import { getAddonImageValidationError, getSandboxNameValidationError } from '/@api/agent-workspace-info.js';
+import {
+  getAddonImageValidationError,
+  getSandboxNameValidationError,
+  isSandboxNameTaken,
+} from '/@api/agent-workspace-info.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationNode } from '/@api/configuration/models.js';
 import { IConfigurationRegistry } from '/@api/configuration/models.js';
@@ -223,14 +227,6 @@ export class AgentWorkspaceManager implements Disposable {
         );
       }
 
-      if (options.replaceConfig) {
-        if (options.sourcePath) {
-          await rm(join(options.sourcePath, '.kaiden', 'workspace.json'), { force: true });
-        } else if (options.name) {
-          await rm(join(this.getGlobalConfigDir(options.gateway, options.name), 'workspace.json'), { force: true });
-        }
-      }
-
       const sandboxName = options.name ?? (options.sourcePath ? basename(options.sourcePath) : undefined);
       if (!sandboxName) {
         throw new Error('sandbox name is required when no project folder is specified');
@@ -238,6 +234,26 @@ export class AgentWorkspaceManager implements Disposable {
       const sandboxNameError = getSandboxNameValidationError(sandboxName);
       if (sandboxNameError) {
         throw new Error(sandboxNameError);
+      }
+      let existingSandboxes: SandboxInfo[];
+      try {
+        existingSandboxes = await this.listGatewaySandboxes(gateway);
+      } catch (err: unknown) {
+        const detail = err instanceof Error ? err.message : String(err);
+        throw new Error(`unable to check existing sandboxes on gateway "${options.gateway}": ${detail}`, {
+          cause: err,
+        });
+      }
+      if (isSandboxNameTaken(sandboxName, existingSandboxes)) {
+        throw new Error(`a sandbox named "${sandboxName}" already exists on gateway "${options.gateway}"`);
+      }
+
+      if (options.replaceConfig) {
+        if (options.sourcePath) {
+          await rm(join(options.sourcePath, '.kaiden', 'workspace.json'), { force: true });
+        } else if (options.name) {
+          await rm(join(this.getGlobalConfigDir(options.gateway, options.name), 'workspace.json'), { force: true });
+        }
       }
 
       const agent = this.agentRegistry.getAgentRegistration(options.agent);
