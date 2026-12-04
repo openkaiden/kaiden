@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Configuration } from '@openkaiden/api';
-import { spec as openApiSpec } from '@openkaiden/api-server-openapi-spec';
+import { createValidator, spec } from '@openkaiden/api-server-openapi-spec';
 import { Container, injectable, injectFromBase } from 'inversify';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -260,6 +260,15 @@ test('lists the gateways', async () => {
   expect(JSON.parse(res.body)).toEqual([{ name: 'gw1' }, { name: 'gw2' }]);
 });
 
+test('answers HEAD on a GET route', async () => {
+  const { port, token } = await startServer();
+
+  const res = await call(port, 'HEAD', '/api/gateways', { authorization: `Bearer ${token}` });
+
+  expect(res.status).toBe(200);
+  expect(res.body).toBe('');
+});
+
 test('has no sandbox route without a gateway', async () => {
   const { port, token } = await startServer();
 
@@ -325,7 +334,7 @@ test('a failing list returns 500 without leaking internal errors', async () => {
 
   expect(res.status).toBe(500);
   expect(res.body).not.toContain('secret internal detail');
-  expect(console.error).toHaveBeenCalledWith('API server error listing sandboxes', expect.any(Error));
+  expect(console.error).toHaveBeenCalledWith('API server: listSandboxes failed', expect.any(Error));
 });
 
 test('deletes a sandbox on the gateway of the path', async () => {
@@ -361,6 +370,7 @@ test.each([
   const res = await call(port, method, path, { authorization: `Bearer ${token}` });
 
   expect(res.status).toBe(400);
+  expect(JSON.parse(res.body)).toEqual({ error: 'Invalid path parameter' });
   expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).not.toHaveBeenCalled();
   expect(AgentWorkspaceManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
 });
@@ -375,7 +385,7 @@ test('a failing delete returns 500 without leaking internal errors', async () =>
 
   expect(res.status).toBe(500);
   expect(res.body).not.toContain('secret internal detail');
-  expect(console.error).toHaveBeenCalledWith('API server error deleting sandbox', expect.any(Error));
+  expect(console.error).toHaveBeenCalledWith('API server: deleteSandbox failed', expect.any(Error));
 });
 
 test('dispose stops listening and removes the port file', async () => {
@@ -451,20 +461,36 @@ test('serves its OpenAPI document behind the token', async () => {
 
   expect(unauthorized.status).toBe(401);
   expect(response.status).toBe(200);
-  expect(JSON.parse(response.body)).toEqual(openApiSpec);
+  expect(JSON.parse(response.body)).toEqual(spec);
 });
 
 test.each(
-  Object.entries(openApiSpec.paths).flatMap(([path, operations]) =>
-    Object.keys(operations).map(method => ({ method: method.toUpperCase(), path })),
+  Object.entries(spec.paths).flatMap(([path, pathItem]) =>
+    Object.entries(pathItem).map(([method, operation]) => ({
+      method: method.toUpperCase(),
+      path,
+      schema: operation.responses['200'].content['application/json'].schema,
+    })),
   ),
-)('$method $path from the OpenAPI document has a route', async ({ method, path }) => {
+)('$method $path answers the 200 body declared in the spec', async ({ method, path, schema }) => {
+  const { port, token } = await startServer();
+  const validate = createValidator(schema);
+
+  const response = await call(port, method, path.replace('{gateway}', 'gw1').replace('{name}', 'ws1'), {
+    authorization: `Bearer ${token}`,
+  });
+
+  expect(response.status).toBe(200);
+  expect(validate(JSON.parse(response.body)), JSON.stringify(validate.errors)).toBe(true);
+});
+
+test('answers a method the spec does not declare on a known path with a JSON 404', async () => {
   const { port, token } = await startServer();
 
-  const response = await call(port, method, path.replace(/\{\w+\}/g, 'x'), { authorization: `Bearer ${token}` });
+  const res = await call(port, 'POST', '/api/gateways', { authorization: `Bearer ${token}` });
 
-  // the catch-all answers unknown routes with this exact body
-  expect(JSON.parse(response.body)).not.toEqual({ error: 'Not found' });
+  expect(res.status).toBe(404);
+  expect(JSON.parse(res.body)).toEqual({ error: 'Not found' });
 });
 
 test('the listed gateways and sandboxes match their OpenAPI schemas', async () => {
@@ -484,7 +510,7 @@ test('the listed gateways and sandboxes match their OpenAPI schemas', async () =
       ],
     },
   ]);
-  const { Gateway, Sandbox } = openApiSpec.components.schemas;
+  const { Gateway, Sandbox } = spec.components.schemas;
 
   const gateways = await call(port, 'GET', '/api/gateways', { authorization: `Bearer ${token}` });
   const sandboxList = await call(port, 'GET', '/api/gateways/gw1/sandboxes', { authorization: `Bearer ${token}` });
