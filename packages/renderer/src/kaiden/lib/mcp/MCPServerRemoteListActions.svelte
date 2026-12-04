@@ -1,6 +1,6 @@
 <script lang="ts">
 import { faClaude } from '@fortawesome/free-brands-svg-icons';
-import { faFileExport, faPlay, faStop, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faFileExport, faPlay, faRightToBracket, faStop, faTrash, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { DropdownMenu } from '@podman-desktop/ui-svelte';
 
 import FlatMenu from '/@/lib/ui/FlatMenu.svelte';
@@ -21,6 +21,8 @@ let startStopInProgress = $state(false);
 
 const isPackage = $derived(object.setupType === 'package');
 const isRegistered = $derived(object.status === 'registered');
+const signInRequired = $derived(object.authState === 'required');
+const signingIn = $derived(object.authState === 'in-progress');
 
 async function handleStartStop(): Promise<void> {
   startStopInProgress = true;
@@ -41,6 +43,10 @@ async function handleStartStop(): Promise<void> {
   } finally {
     startStopInProgress = false;
   }
+}
+
+async function cancelSignIn(): Promise<void> {
+  await window.cancelMcpServerSignIn(object.id);
 }
 
 async function removeMcp(): Promise<void> {
@@ -103,7 +109,15 @@ function exportToVSCode(): Promise<void> {
 const ActionsStyle = $derived(dropdownMenu ? DropdownMenu : FlatMenu);
 </script>
 
-{#if isPackage}
+{#if signingIn}
+  <ListItemButtonIcon title="Cancel sign-in" icon={faXmark} onClick={cancelSignIn} />
+{:else if signInRequired}
+  <ListItemButtonIcon
+    title="Sign in to MCP server"
+    icon={faRightToBracket}
+    inProgress={startStopInProgress}
+    onClick={handleStartStop} />
+{:else if isPackage}
   <ListItemButtonIcon
     title={isRegistered ? 'Start MCP server' : 'Stop MCP server'}
     icon={isRegistered ? faPlay : faStop}

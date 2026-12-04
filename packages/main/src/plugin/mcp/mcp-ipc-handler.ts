@@ -47,6 +47,7 @@ export class MCPIPCHandler {
     this.ipcHandle('mcp-manager:getExchanges', this.getExchanges.bind(this));
     this.ipcHandle('mcp-manager:startMCPServer', this.startMCPServer.bind(this));
     this.ipcHandle('mcp-manager:stopMCPServer', this.stopMCPServer.bind(this));
+    this.ipcHandle('mcp-manager:cancelMCPServerSignIn', this.cancelMCPServerSignIn.bind(this));
   }
 
   protected async createMCPRegistry(
@@ -74,5 +75,9 @@ export class MCPIPCHandler {
 
   protected async stopMCPServer(_: IpcMainInvokeEvent, key: string): Promise<void> {
     await this.mcpRegistry.stopMCPServer(key);
+  }
+
+  protected cancelMCPServerSignIn(_: IpcMainInvokeEvent, key: string): void {
+    this.mcpRegistry.cancelMCPServerSignIn(key);
   }
 }

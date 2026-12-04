@@ -586,6 +586,14 @@ describe('startMCPServer / stopMCPServer', () => {
     expect(mockMcpManager.setAuthState).toHaveBeenLastCalledWith(SERVER_KEY, 'required');
   });
 
+  test('cancelMCPServerSignIn cancels the sign-in of the server', () => {
+    vi.mocked(mockMcpManager.get).mockReturnValue(remoteServer);
+
+    registry.cancelMCPServerSignIn(SERVER_KEY);
+
+    expect(oauthManager.cancel).toHaveBeenCalledWith('https://example.com');
+  });
+
   test.each([
     ['is empty', '', 'Bearer oauth-token'],
     ['has no token', 'Bearer ', 'Bearer oauth-token'],

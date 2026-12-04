@@ -67,6 +67,35 @@ test('start/stop button is not rendered for remote server', () => {
   expect(screen.queryByRole('button', { name: 'Stop MCP server' })).not.toBeInTheDocument();
 });
 
+test('sign in button is rendered for remote server waiting for sign-in', () => {
+  render(MCPServerRemoteListActions, { object: { ...remoteServer, authState: 'required' } });
+
+  expect(screen.getByRole('button', { name: 'Sign in to MCP server' })).toBeInTheDocument();
+});
+
+test('sign in button is not rendered for connected remote server', () => {
+  render(MCPServerRemoteListActions, { object: { ...remoteServer, status: undefined } });
+
+  expect(screen.queryByRole('button', { name: 'Sign in to MCP server' })).not.toBeInTheDocument();
+});
+
+test('cancel replaces sign in while a sign-in is in progress', async () => {
+  render(MCPServerRemoteListActions, { object: { ...remoteServer, authState: 'in-progress' } });
+
+  expect(screen.queryByRole('button', { name: 'Sign in to MCP server' })).not.toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Cancel sign-in' }));
+
+  expect(window.cancelMcpServerSignIn).toHaveBeenCalledWith('internal:test:package:0');
+});
+
+test('clicking sign in calls startMcpServer', async () => {
+  render(MCPServerRemoteListActions, { object: { ...remoteServer, authState: 'required' } });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Sign in to MCP server' }));
+
+  expect(window.startMcpServer).toHaveBeenCalledWith('internal:test:package:0');
+});
+
 test('clicking start calls startMcpServer', async () => {
   render(MCPServerRemoteListActions, { object: packageServer });
 

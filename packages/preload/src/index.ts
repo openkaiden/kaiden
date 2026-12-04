@@ -2189,6 +2189,10 @@ export function initExposure(): void {
     return ipcInvoke('mcp-manager:stopMCPServer', key);
   });
 
+  contextBridge.exposeInMainWorld('cancelMcpServerSignIn', async (key: string): Promise<void> => {
+    return ipcInvoke('mcp-manager:cancelMCPServerSignIn', key);
+  });
+
   // can't send configuration object as it is not serializable
   // https://www.electronjs.org/docs/latest/api/context-bridge#parameter--error--return-type-support
   contextBridge.exposeInMainWorld(

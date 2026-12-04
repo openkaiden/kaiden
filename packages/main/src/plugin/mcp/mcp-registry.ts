@@ -749,6 +749,10 @@ export class MCPRegistry {
     }
   }
 
+  cancelMCPServerSignIn(key: string): void {
+    this.oauthManager.cancel(this.mcpManager.get(key).url);
+  }
+
   async stopMCPServer(key: string): Promise<void> {
     const server = this.mcpManager.get(key);
     if (server.setupType !== 'package') throw new Error('Only package MCP servers can be stopped.');
