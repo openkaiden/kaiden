@@ -182,7 +182,7 @@ export class ClaudeExtension {
             }
 
             for (const srv of mcpServers ?? []) {
-              const entry: Record<string, unknown> = { type: 'sse', url: srv.url };
+              const entry: Record<string, unknown> = { type: 'http', url: srv.url };
               if (srv.headers && Object.keys(srv.headers).length > 0) {
                 entry['headers'] = srv.headers;
               }
