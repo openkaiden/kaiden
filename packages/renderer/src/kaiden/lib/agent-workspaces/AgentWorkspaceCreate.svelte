@@ -6,6 +6,7 @@ import { onMount, untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
+import { addons } from '/@/kaiden/stores/addons';
 import {
   applyProjectToDraft,
   resetDraft,
@@ -39,6 +40,7 @@ import type { DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
 import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
+import { AddonUtils } from './addon-utils';
 import AgentWorkspaceCreateStepAgentModel from './AgentWorkspaceCreateStepAgentModel.svelte';
 import type { CustomMount } from './AgentWorkspaceCreateStepFileSystem.svelte';
 import AgentWorkspaceCreateStepFileSystem from './AgentWorkspaceCreateStepFileSystem.svelte';
@@ -440,6 +442,7 @@ function startAsIs(): void {
       name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
       description: draftSnapshot.description || undefined,
       project: draftSnapshot.selectedProjectId,
+      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -512,6 +515,7 @@ function startWorkspace(): void {
       workspaceConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
       replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
       project: draftSnapshot.selectedProjectId,
+      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -571,7 +575,7 @@ function startWorkspace(): void {
                 onProjectSelect={handleProjectSelect}
                 errors={validationErrors} />
             {:else if currentStepId === 'agent-model'}
-              <AgentWorkspaceCreateStepAgentModel bind:selectedAgent={wizard.draft.selectedAgent} bind:selectedModel={wizard.draft.selectedModel} bind:customImage={wizard.draft.customImage} bind:customImageFieldOpen={wizard.draft.customImageFieldOpen} />
+              <AgentWorkspaceCreateStepAgentModel bind:selectedAgent={wizard.draft.selectedAgent} bind:selectedModel={wizard.draft.selectedModel} bind:customImage={wizard.draft.customImage} bind:customImageFieldOpen={wizard.draft.customImageFieldOpen} bind:selectedAddonIds={wizard.draft.selectedAddonIds} />
             {:else if currentStepId === 'tools-secrets'}
               <AgentWorkspaceCreateStepToolsSecrets
                 {skillItems}

@@ -7,17 +7,22 @@ import { untrack } from 'svelte';
 import { getCompatibleModels } from '/@/kaiden/lib/models/compatible-connections';
 import CompatibleConnectionGate from '/@/kaiden/lib/models/CompatibleConnectionGate.svelte';
 import type { CatalogModelInfo } from '/@/kaiden/lib/models/models-utils';
+import { addons } from '/@/kaiden/stores/addons';
 import { agentInfos } from '/@/kaiden/stores/agents';
 import { disabledModels, isModelEnabled, modelKey, modelSelectionKey } from '/@/kaiden/stores/model-catalog';
 import { catalogModels } from '/@/kaiden/stores/models';
 import IconImage from '/@/lib/appearance/IconImage.svelte';
 import type { ModelInfo } from '/@api/model-registry-info';
 
+import { AddonUtils } from './addon-utils';
+import AgentWorkspaceCreateAddons from './AgentWorkspaceCreateAddons.svelte';
+
 interface Props {
   selectedAgent?: string;
   selectedModel?: ModelInfo;
   customImage?: string;
   customImageFieldOpen?: boolean;
+  selectedAddonIds?: string[];
 }
 
 let {
@@ -25,7 +30,11 @@ let {
   selectedModel = $bindable(),
   customImage = $bindable(''),
   customImageFieldOpen = $bindable(false),
+  selectedAddonIds = $bindable([]),
 }: Props = $props();
+
+const addonUtils = new AddonUtils();
+let catalogAddons = $derived(addonUtils.getCatalogAddons($addons));
 
 let filteredAgents = $derived(
   $agentInfos.toSorted((a, b) => {
@@ -162,6 +171,13 @@ $effect(() => {
       </div>
     {/if}
   </div>
+
+  <!-- Addons -->
+  <AgentWorkspaceCreateAddons
+    addons={catalogAddons}
+    bind:selectedAddonIds
+    agentName={selectedAgentInfo?.name}
+    agentAddonImages={selectedAgentInfo?.addonImages} />
 
   <!-- Model catalog -->
   {#if selectedAgent}
