@@ -123,17 +123,39 @@ export class OpenshellGatewayManager {
   }
 
   async removeGateway(name: string): Promise<void> {
+    await this.#removeUserRegistration(name, { wholeFolder: false });
+  }
+
+  /**
+   * Deletes the user registration of a gateway together with everything stored in its
+   * config folder (metadata and client certificates), unlike {@link removeGateway} which
+   * only drops the metadata. Succeeds when nothing is left to delete so a failed delete can be retried.
+   */
+  async deleteGateway(name: string): Promise<void> {
+    await this.#removeUserRegistration(name, { wholeFolder: true });
+  }
+
+  /**
+   * Removes a gateway's user registration, then clears `active_gateway` if it named the gateway.
+   * With `wholeFolder`, the whole registration folder is removed and nothing has to be left to remove;
+   * otherwise only the metadata file is, and the gateway must have metadata.
+   */
+  async #removeUserRegistration(name: string, { wholeFolder }: { wholeFolder: boolean }): Promise<void> {
     this.#validateGatewayName(name);
     const source = await this.#gatewayMetadataSource(name);
     if (source === 'system') {
       throw new Error(`Gateway '${name}' is installed by the system and cannot be removed from user config.`);
     }
-    if (source === undefined) {
-      throw new Error(`No gateway metadata found for '${name}'.`);
-    }
 
-    const metadataPath = join(this.#userGatewaysDir(), name, METADATA_FILENAME);
-    await rm(metadataPath, { force: true });
+    const gatewayDir = join(this.#userGatewaysDir(), name);
+    if (wholeFolder) {
+      await rm(gatewayDir, { recursive: true, force: true });
+    } else {
+      if (source === undefined) {
+        throw new Error(`No gateway metadata found for '${name}'.`);
+      }
+      await rm(join(gatewayDir, METADATA_FILENAME), { force: true });
+    }
 
     const active = await this.getActiveGateway();
     if (active === name) {

@@ -880,6 +880,43 @@ export class AgentWorkspaceManager implements Disposable {
     }
   }
 
+  async deleteOpenshellGateway(name: string): Promise<void> {
+    const task = this.taskManager.createTask({ title: `Deleting gateway "${name}"` });
+    task.state = 'running';
+    task.status = 'in-progress';
+    try {
+      const { ownedByKaiden } = await this.openshellGateway.deleteManagedGateway(name);
+      this.openshellSdkClientManager.invalidate(name);
+      // A referenced gateway keeps its sandboxes, so their workspace settings are kept for when it is added again.
+      if (ownedByKaiden) {
+        try {
+          // Only registered names reach this point, and the registry accepts single path components only.
+          await rm(join(this.directories.getAgentWorkspacesConfigDirectory(), name), { recursive: true, force: true });
+        } catch (err: unknown) {
+          // The gateway is already gone, so leftover workspace settings do not fail the delete.
+          console.warn(`Failed to remove the workspace settings of deleted gateway "${name}":`, err);
+        }
+      }
+      task.status = 'success';
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : String(err);
+      task.status = 'failure';
+      task.error = `Failed to delete gateway "${name}": ${detail}`;
+      console.error(task.error);
+      throw new Error(task.error, { cause: err });
+    } finally {
+      // A failed delete may still have removed part of the gateway, so the state is refreshed either way.
+      try {
+        await this.openshellGatewayStateManager.refresh();
+      } catch (err: unknown) {
+        console.error(`Failed to refresh gateway state after deleting gateway "${name}":`, err);
+      } finally {
+        this.apiSender.send('agent-workspace-update');
+        task.state = 'completed';
+      }
+    }
+  }
+
   async deleteOpenshellSandbox(name: string, gateway: string): Promise<void> {
     const workspaces = await this.listOpenshellSandboxes(gateway);
     const workspace = workspaces.flatMap(entry => entry.sandboxes).find(ws => ws.name === name);
@@ -1269,6 +1306,10 @@ export class AgentWorkspaceManager implements Disposable {
 
     this.ipcHandle('agent-workspace:startOpenshellGateway', async (_listener, name: string): Promise<void> => {
       return this.startOpenshellGateway(name);
+    });
+
+    this.ipcHandle('agent-workspace:deleteOpenshellGateway', async (_listener, name: string): Promise<void> => {
+      return this.deleteOpenshellGateway(name);
     });
 
     this.ipcHandle('agent-workspace:getDefaultLocalGatewayDriver', async (): Promise<LocalGatewayDriver> => {

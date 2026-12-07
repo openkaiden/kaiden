@@ -168,6 +168,7 @@ const sdkSandbox = {
 };
 const openshellSdkClientManager = {
   getClient: vi.fn().mockResolvedValue({ sandbox: sdkSandbox }),
+  invalidate: vi.fn(),
 } as unknown as OpenshellSdkClientManager;
 
 const agentRegistry = {
@@ -221,6 +222,7 @@ const openshellGateway = {
   getDefaultLocalGatewayDriver: vi.fn(),
   stopManagedGateway: vi.fn(),
   startManagedGateway: vi.fn(),
+  deleteManagedGateway: vi.fn(),
   supportsMounts: vi.fn(),
   onDidGatewayStart: vi.fn((cb: () => void) => {
     gatewayStartCallback = cb;
@@ -380,6 +382,10 @@ describe('init', () => {
 
   test('registers IPC handler for startOpenshellGateway', () => {
     expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:startOpenshellGateway', expect.any(Function));
+  });
+
+  test('registers IPC handler for deleteOpenshellGateway', () => {
+    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:deleteOpenshellGateway', expect.any(Function));
   });
 
   test('returns the default local gateway driver from the gateway service', async () => {
@@ -3355,5 +3361,120 @@ describe('startOpenshellGateway', () => {
     expect(mockTask.status).toBe('failure');
     expect(mockTask.error).toBe('Gateway "local-dev" started, but failed to refresh gateway state: refresh failed');
     expect(mockTask.state).toBe('completed');
+  });
+});
+
+describe('deleteOpenshellGateway', () => {
+  beforeEach(() => {
+    vi.mocked(openshellGateway.deleteManagedGateway).mockResolvedValue({ ownedByKaiden: true });
+  });
+
+  test('deletes the gateway, its workspace configs and cached client, then refreshes its state', async () => {
+    await manager.deleteOpenshellGateway('local-dev');
+
+    expect(openshellGateway.deleteManagedGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
+    expect(openshellSdkClientManager.invalidate).toHaveBeenCalledExactlyOnceWith('local-dev');
+    expect(rm).toHaveBeenCalledExactlyOnceWith(join('/mock/data/agent-workspaces', 'local-dev'), {
+      recursive: true,
+      force: true,
+    });
+    expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
+    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(mockTask.status).toBe('success');
+    expect(mockTask.state).toBe('completed');
+  });
+
+  test('keeps the workspace configs of a referenced gateway, whose sandboxes are not deleted', async () => {
+    vi.mocked(openshellGateway.deleteManagedGateway).mockResolvedValue({ ownedByKaiden: false });
+
+    await manager.deleteOpenshellGateway('remote');
+
+    expect(openshellSdkClientManager.invalidate).toHaveBeenCalledExactlyOnceWith('remote');
+    expect(rm).not.toHaveBeenCalled();
+    expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
+    expect(mockTask.status).toBe('success');
+  });
+
+  test.each([
+    new Error('delete failed'),
+    'delete failed',
+  ])('reports gateway delete failures and still refreshes the state: %s', async cause => {
+    vi.mocked(openshellGateway.deleteManagedGateway).mockRejectedValue(cause);
+
+    await expect(manager.deleteOpenshellGateway('local-dev')).rejects.toMatchObject({
+      message: 'Failed to delete gateway "local-dev": delete failed',
+      cause,
+    });
+
+    expect(rm).not.toHaveBeenCalled();
+    expect(openshellSdkClientManager.invalidate).not.toHaveBeenCalled();
+    expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(mockTask.status).toBe('failure');
+    expect(mockTask.error).toBe('Failed to delete gateway "local-dev": delete failed');
+    expect(mockTask.state).toBe('completed');
+  });
+
+  test('reports the delete as successful when the workspace settings cannot be removed', async () => {
+    const cause = new Error('EACCES');
+    vi.mocked(rm).mockRejectedValue(cause);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await manager.deleteOpenshellGateway('local-dev');
+
+    expect(warn).toHaveBeenCalledWith('Failed to remove the workspace settings of deleted gateway "local-dev":', cause);
+    expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(mockTask.status).toBe('success');
+    expect(mockTask.state).toBe('completed');
+  });
+
+  test.each([
+    { case: 'a deleted gateway', deleteError: undefined },
+    { case: 'a failed delete', deleteError: new Error('delete failed') },
+  ])('logs a failed state refresh after $case and still updates the UI', async ({ deleteError }) => {
+    if (deleteError) {
+      vi.mocked(openshellGateway.deleteManagedGateway).mockRejectedValue(deleteError);
+    }
+    const refreshError = new Error('refresh failed');
+    vi.mocked(openshellGatewayStateManager.refresh).mockRejectedValue(refreshError);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const deleting = manager.deleteOpenshellGateway('local-dev');
+    if (deleteError) {
+      // The refresh failure does not hide the delete failure.
+      await expect(deleting).rejects.toThrow('Failed to delete gateway "local-dev": delete failed');
+    } else {
+      await deleting;
+    }
+
+    expect(error).toHaveBeenCalledWith(
+      'Failed to refresh gateway state after deleting gateway "local-dev":',
+      refreshError,
+    );
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(mockTask.status).toBe(deleteError ? 'failure' : 'success');
+    expect(mockTask.state).toBe('completed');
+  });
+
+  test('delete IPC handler forwards the gateway name', async () => {
+    const handler = vi
+      .mocked(ipcHandle)
+      .mock.calls.find(([channel]) => channel === 'agent-workspace:deleteOpenshellGateway')?.[1];
+    assert(handler);
+    const event: IpcMainInvokeEvent = {
+      sender: webContents,
+      senderFrame: webContents.mainFrame,
+      processId: 1,
+      frameId: 1,
+      type: 'frame',
+      defaultPrevented: false,
+      preventDefault: vi.fn(),
+    };
+
+    await handler(event, 'local-dev');
+
+    expect(openshellGateway.deleteManagedGateway).toHaveBeenCalledWith('local-dev');
+    expect(mockTask.status).toBe('success');
   });
 });
