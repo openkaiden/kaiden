@@ -30,6 +30,7 @@
     "@openkaiden/api": "workspace:*",
     "@openkaiden/container-extension-api": "workspace:*",
     "mkdirp": "^3.0.1",
+    "msw": "^2.12.7",
     "tsx": "^4.19.4",
     "vite": "^7.1.2",
     "vitest": "^4.0.10"

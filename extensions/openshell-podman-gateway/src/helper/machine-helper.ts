@@ -22,10 +22,13 @@ import { injectable } from 'inversify';
 
 import type { Info } from '/@/helper/podman-info';
 
-const UNIX_SOCKET_PREFIX = 'unix://';
-
 @injectable()
-export class SocketHelper {
+export class MachineHelper {
+  private static readonly UNIX_SOCKET_PREFIX = 'unix://';
+  // Default user of a Podman machine running rootless
+  private static readonly ROOTLESS_LOCAL_DATA_DIR = '/home/user/.local';
+  private static readonly ROOTFUL_LOCAL_DATA_DIR = '/root/.local';
+
   async getInfo(dockerode: Dockerode): Promise<Info> {
     const optsf = {
       path: '/v4.2.0/libpod/info',
@@ -48,11 +51,21 @@ export class SocketHelper {
   }
 
   async getSocketPath(dockerode: Dockerode): Promise<string> {
-    const info = await this.getInfo(dockerode);
+    return this.getSocketPathFromInfo(await this.getInfo(dockerode));
+  }
+
+  getSocketPathFromInfo(info: Info): string {
     const path = info.host.remoteSocket.path;
-    if (path.startsWith(UNIX_SOCKET_PREFIX)) {
-      return path.slice(UNIX_SOCKET_PREFIX.length);
+    if (path.startsWith(MachineHelper.UNIX_SOCKET_PREFIX)) {
+      return path.slice(MachineHelper.UNIX_SOCKET_PREFIX.length);
     }
     return path;
+  }
+
+  /**
+   * The .local folder of the user running the container engine in the Podman machine.
+   */
+  getLocalDataDir(info: Info): string {
+    return info.host.security.rootless ? MachineHelper.ROOTLESS_LOCAL_DATA_DIR : MachineHelper.ROOTFUL_LOCAL_DATA_DIR;
   }
 }
