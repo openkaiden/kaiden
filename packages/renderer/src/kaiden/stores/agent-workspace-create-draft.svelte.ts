@@ -18,12 +18,13 @@
 
 import { get } from 'svelte/store';
 
+import { agentWorkspaceValidator } from '/@/kaiden/lib/agent-workspaces/agent-workspace-validator';
 import type { CustomMount } from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceCreateStepFileSystem.svelte';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
-import { type NetworkConfiguration, sanitizeDns1123Label } from '/@api/agent-workspace-info';
+import type { NetworkConfiguration } from '/@api/agent-workspace-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import type { FilesystemConfiguration, WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
@@ -143,7 +144,7 @@ function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
 export function applyProjectToDraft(project: WorkspaceProjectInfo): void {
   wizard.draft.selectedProjectId = project.id;
   wizard.draft.sourcePath = project.folder;
-  wizard.draft.sessionName = sanitizeDns1123Label(project.name);
+  wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(project.name);
   wizard.draft.nameManuallyEdited = true;
   wizard.draft.selectedSkillIds = [...project.skills];
   wizard.draft.selectedMcpIds = [...project.mcpServers];

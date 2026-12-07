@@ -53,11 +53,7 @@ import type {
   AgentWorkspaceId,
   AgentWorkspaceSummary,
 } from '/@api/agent-workspace-info.js';
-import {
-  getAddonImageValidationError,
-  getSandboxNameValidationError,
-  isSandboxNameTaken,
-} from '/@api/agent-workspace-info.js';
+import { AgentWorkspaceValidator } from '/@api/agent-workspace-validator.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationNode } from '/@api/configuration/models.js';
 import { IConfigurationRegistry } from '/@api/configuration/models.js';
@@ -193,6 +189,8 @@ export class AgentWorkspaceManager implements Disposable {
     private readonly openshellGatewayPoller: OpenshellGatewayPoller,
     @inject(WorkspaceConfigWriter)
     private readonly workspaceConfigWriter: WorkspaceConfigWriter,
+    @inject(AgentWorkspaceValidator)
+    private readonly agentWorkspaceValidator: AgentWorkspaceValidator,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -233,7 +231,7 @@ export class AgentWorkspaceManager implements Disposable {
       if (!sandboxName) {
         throw new Error('sandbox name is required when no project folder is specified');
       }
-      const sandboxNameError = getSandboxNameValidationError(sandboxName);
+      const sandboxNameError = this.agentWorkspaceValidator.getSandboxNameValidationError(sandboxName);
       if (sandboxNameError) {
         throw new Error(sandboxNameError);
       }
@@ -246,7 +244,7 @@ export class AgentWorkspaceManager implements Disposable {
           cause: err,
         });
       }
-      if (isSandboxNameTaken(sandboxName, existingSandboxes)) {
+      if (this.agentWorkspaceValidator.isSandboxNameTaken(sandboxName, existingSandboxes)) {
         throw new Error(`a sandbox named "${sandboxName}" already exists on gateway "${options.gateway}"`);
       }
 
@@ -265,7 +263,7 @@ export class AgentWorkspaceManager implements Disposable {
 
       const addonImages = this.getWorkspaceAddonImages(agent, options.addonImages);
       for (const image of addonImages) {
-        const addonImageError = getAddonImageValidationError(image);
+        const addonImageError = this.agentWorkspaceValidator.getAddonImageValidationError(image);
         if (addonImageError) {
           throw new Error(addonImageError);
         }
@@ -447,7 +445,7 @@ export class AgentWorkspaceManager implements Disposable {
   }
 
   async checkGlobalWorkspaceConfigExists(gateway: string, name: string): Promise<boolean> {
-    if (!gateway || getSandboxNameValidationError(name)) return false;
+    if (!gateway || this.agentWorkspaceValidator.getSandboxNameValidationError(name)) return false;
     try {
       await access(join(this.getGlobalConfigDir(gateway, name), 'workspace.json'));
       return true;
