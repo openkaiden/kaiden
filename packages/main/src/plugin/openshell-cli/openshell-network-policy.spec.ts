@@ -50,6 +50,16 @@ describe('parseNetworkDestination', () => {
   });
 });
 
+describe('isLocalhostHost', () => {
+  test.each(['localhost', 'LOCALHOST', '127.0.0.1', '0.0.0.0', '::1', '[::1]'])('returns true for %s', hostname => {
+    expect(networkPolicy.isLocalhostHost(hostname)).toBe(true);
+  });
+
+  test.each(['api.example.com', '10.0.0.1', '[2001:db8::1]'])('returns false for %s', hostname => {
+    expect(networkPolicy.isLocalhostHost(hostname)).toBe(false);
+  });
+});
+
 describe('rewriteLocalhostUrl', () => {
   test('rewrites localhost to host.openshell.internal', () => {
     expect(networkPolicy.rewriteLocalhostUrl('http://localhost:11434/v1')).toBe(
@@ -269,6 +279,86 @@ describe('buildPolicyObject', () => {
   test('returns undefined for invalid model endpoint with no network', () => {
     expect(networkPolicy.buildPolicyObject(undefined, 'not-a-url')).toBeUndefined();
   });
+
+  test('builds MCP rule for remote MCP servers of a Deny All network', () => {
+    const policy = networkPolicy.buildPolicyObject({ mode: 'deny' }, undefined, {
+      servers: [
+        { name: 'atlassian', url: 'https://mcp.atlassian.com/v1/mcp' },
+        { name: 'custom', url: 'http://mcp.example.com:8080/mcp' },
+      ],
+      agentCommand: 'claude',
+    });
+
+    expect(policy).toEqual(
+      create(SandboxPolicySchema, {
+        version: 1,
+        networkPolicies: {
+          'kdn-mcp': {
+            endpoints: [
+              { host: 'mcp.atlassian.com', port: 443 },
+              { host: 'mcp.example.com', port: 8080 },
+            ],
+            binaries: [{ path: '/**/claude' }],
+          },
+        },
+      }),
+    );
+  });
+
+  test('keeps MCP servers out of the network rule', () => {
+    const policy = networkPolicy.buildPolicyObject({ mode: 'deny', hosts: ['registry.npmjs.org'] }, undefined, {
+      servers: [{ name: 'atlassian', url: 'https://mcp.atlassian.com/v1/mcp' }],
+      agentCommand: 'claude',
+    });
+
+    expect(policy?.networkPolicies?.['kdn-network']?.endpoints?.map(ep => ep.host)).toEqual([
+      'registry.npmjs.org',
+      'registry.npmjs.org',
+    ]);
+    expect(policy?.networkPolicies?.['kdn-mcp']?.endpoints?.map(ep => `${ep.host}:${ep.port}`)).toEqual([
+      'mcp.atlassian.com:443',
+    ]);
+  });
+
+  test.each([
+    { name: 'allow mode', network: { mode: 'allow' as const } },
+    { name: 'no network', network: undefined },
+  ])('does not build MCP rule with $name', ({ network }) => {
+    expect(
+      networkPolicy.buildPolicyObject(network, undefined, {
+        servers: [{ name: 'atlassian', url: 'https://mcp.atlassian.com/mcp' }],
+        agentCommand: 'claude',
+      }),
+    ).toBeUndefined();
+  });
+
+  test.each([
+    'http://localhost:3000/mcp',
+    'http://127.0.0.1:3000/mcp',
+    'http://[::1]:3000/mcp',
+  ])('skips local MCP server %s', url => {
+    expect(
+      networkPolicy.buildPolicyObject({ mode: 'deny' }, undefined, {
+        servers: [{ name: 'local', url }],
+        agentCommand: 'claude',
+      }),
+    ).toBeUndefined();
+  });
+
+  test.each([
+    'not-a-url',
+    'ftp://mcp.example.com/mcp',
+    'ftp://mcp.example.com:2121/mcp',
+    'https://**/mcp',
+    'https://*.example.com/mcp',
+  ])('skips MCP server with invalid url %s', url => {
+    expect(
+      networkPolicy.buildPolicyObject({ mode: 'deny' }, undefined, {
+        servers: [{ name: 'broken', url }],
+        agentCommand: 'claude',
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe('endpointMatchesHost', () => {
@@ -359,6 +449,16 @@ describe('extractBinaryFromCommand', () => {
 
   test('trims whitespace', () => {
     expect(networkPolicy.extractBinaryFromCommand('  claude  ')).toBe('claude');
+  });
+});
+
+describe('getAgentBinaryPattern', () => {
+  test.each([
+    { command: 'claude', pattern: '/**/claude' },
+    { command: 'claude --verbose', pattern: '/**/claude' },
+    { command: '/usr/bin/agent start', pattern: '/usr/bin/agent' },
+  ])('returns $pattern for $command', ({ command, pattern }) => {
+    expect(networkPolicy.getAgentBinaryPattern(command)).toBe(pattern);
   });
 });
 

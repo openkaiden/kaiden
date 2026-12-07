@@ -404,6 +404,8 @@ export class AgentWorkspaceManager implements Disposable {
       const networkPolicy = this.openshellNetworkPolicy.buildPolicyObject(
         workspace.network,
         secretResult?.clonedProfile ? undefined : endpoint,
+        // only the servers selected by the user: the project workspace.json must not open the network
+        options.mcp?.servers && { servers: options.mcp.servers, agentCommand: agent.command },
       );
       if (networkPolicy) {
         await this.openshellPolicyManager.updatePolicy(sandboxName, networkPolicy, options.gateway);

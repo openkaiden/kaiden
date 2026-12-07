@@ -17,7 +17,6 @@
  ***********************************************************************/
 
 import { randomUUID } from 'node:crypto';
-import { isAbsolute } from 'node:path';
 
 import type { Configuration, Disposable, InferenceProviderConnection } from '@openkaiden/api';
 import { inject, injectable, preDestroy } from 'inversify';
@@ -234,7 +233,7 @@ export class SecretManager implements Disposable {
     const binaries = profile.binaries?.map(b => b.path) ?? [];
     const agentBinary = this.openshellNetworkPolicy.extractBinaryFromCommand(agentCommand);
 
-    const binaryPattern = isAbsolute(agentBinary) ? agentBinary : `/**/${agentBinary}`;
+    const binaryPattern = this.openshellNetworkPolicy.getAgentBinaryPattern(agentCommand);
     if (!this.openshellNetworkPolicy.isAgentCommandAllowed(agentBinary, binaries)) {
       binaries.push(binaryPattern);
     }
