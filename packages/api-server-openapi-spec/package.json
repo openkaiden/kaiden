@@ -1,7 +1,7 @@
 {
   "name": "@openkaiden/api-server-openapi-spec",
   "version": "0.6.0-next",
-  "description": "OpenAPI spec of the Kaiden local API server",
+  "description": "OpenAPI spec, generated types and validators of the Kaiden local API server",
   "repository": "https://github.com/openkaiden/kaiden",
   "publishConfig": {
     "provenance": true,
@@ -14,12 +14,21 @@
     ".": "./src/index.ts"
   },
   "files": [
-    "src"
+    "src",
+    "src-gen"
   ],
   "scripts": {
-    "prepare": "",
+    "prepare": "pnpm generate",
     "build": "",
     "watch": "",
+    "generate": "openapi-typescript src/openapi.json -o src-gen/openapi-schema.d.ts",
     "publish:next": "pnpm publish --registry=https://registry.npmjs.org/ --no-git-tag-version --new-version 0.0.1-\"$(date +%s)\""
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "vitest": "^4.0.10"
   }
 }

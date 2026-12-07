@@ -10,10 +10,11 @@
     "/api/openapi.json": {
       "get": {
         "summary": "This OpenAPI document",
+        "operationId": "getOpenApiSpec",
         "responses": {
           "200": {
             "description": "OpenAPI document",
-            "content": { "application/json": { "schema": { "type": "object" } } }
+            "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
@@ -22,6 +23,7 @@
     "/api/gateways": {
       "get": {
         "summary": "List gateways",
+        "operationId": "listGateways",
         "responses": {
           "200": {
             "description": "Gateways",
@@ -36,7 +38,10 @@
     "/api/gateways/{gateway}/sandboxes": {
       "get": {
         "summary": "List the Kaiden sandboxes of a gateway",
-        "parameters": [{ "$ref": "#/components/parameters/gateway" }],
+        "operationId": "listSandboxes",
+        "parameters": [
+          { "name": "gateway", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Name" } }
+        ],
         "responses": {
           "200": {
             "description": "Sandboxes",
@@ -53,8 +58,9 @@
     "/api/gateways/{gateway}/sandboxes/{name}": {
       "delete": {
         "summary": "Delete a Kaiden sandbox and its linked resources",
+        "operationId": "deleteSandbox",
         "parameters": [
-          { "$ref": "#/components/parameters/gateway" },
+          { "name": "gateway", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Name" } },
           { "name": "name", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Name" } }
         ],
         "responses": {
@@ -80,14 +86,6 @@
   },
   "components": {
     "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer" } },
-    "parameters": {
-      "gateway": {
-        "name": "gateway",
-        "in": "path",
-        "required": true,
-        "schema": { "$ref": "#/components/schemas/Name" }
-      }
-    },
     "responses": {
       "BadRequest": {
         "description": "Invalid name",

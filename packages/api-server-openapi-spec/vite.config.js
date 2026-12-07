@@ -16,7 +16,16 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-/** A gateway as returned by GET /api/gateways of the local API server. */
-export interface ApiGateway {
-  name: string;
-}
+/**
+ * @type {import('vite').UserConfig}
+ * @see https://vitejs.dev/config/
+ */
+const config = {
+  root: __dirname,
+  test: {
+    environment: 'node',
+    include: ['src/**/*.{test,spec}.?(c|m)[jt]s?(x)'],
+  },
+};
+
+export default config;
