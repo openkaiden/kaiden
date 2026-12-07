@@ -17,7 +17,7 @@
  ***********************************************************************/
 
 import { isIPv6 } from 'node:net';
-import { matchesGlob } from 'node:path';
+import { isAbsolute, matchesGlob } from 'node:path';
 
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import {
@@ -28,7 +28,7 @@ import {
 } from '@nvidia/openshell-sdk/raw';
 import { injectable } from 'inversify';
 
-import type { NetworkConfiguration } from '/@api/agent-workspace-info.js';
+import type { AgentWorkspaceMcpRemoteServer, NetworkConfiguration } from '/@api/agent-workspace-info.js';
 
 export type OpenshellPolicy = MessageInitShape<typeof SandboxPolicySchema>;
 
@@ -36,6 +36,7 @@ export type OpenshellPolicy = MessageInitShape<typeof SandboxPolicySchema>;
 
 const NETWORK_RULE_NAME = 'kdn-network';
 const MODEL_RULE_NAME = 'kdn-model';
+const MCP_RULE_NAME = 'kdn-mcp';
 
 export const OPENSHELL_CONTAINER_HOST = 'host.openshell.internal';
 
@@ -46,6 +47,13 @@ const LOCALHOST_ALIASES = ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'];
 export interface ModelEndpoint {
   host: string;
   port: number;
+}
+
+export interface McpPolicyOptions {
+  /** remote MCP servers selected by the user */
+  servers: AgentWorkspaceMcpRemoteServer[];
+  /** command of the agent, the only binary allowed to reach the servers */
+  agentCommand: string;
 }
 
 export interface NetworkDestination {
@@ -62,6 +70,16 @@ export class OpenshellNetworkPolicy {
    */
   extractBinaryFromCommand(command: string): string {
     return command.trim().split(/\s+/)[0] ?? '';
+  }
+
+  /**
+   * Network policy binary pattern matching the binary of the agent command
+   *
+   * @param command the agent command line
+   */
+  getAgentBinaryPattern(command: string): string {
+    const binary = this.extractBinaryFromCommand(command);
+    return isAbsolute(binary) ? binary : `/**/${binary}`;
   }
 
   endpointMatchesHost(existingHost: string, targetHost: string): boolean {
@@ -128,6 +146,13 @@ export class OpenshellNetworkPolicy {
   }
 
   /**
+   * Whether the hostname (as given by a URL) designates the local machine.
+   */
+  isLocalhostHost(hostname: string): boolean {
+    return LOCALHOST_ALIASES.includes(hostname.toLowerCase());
+  }
+
+  /**
    * Rewrites localhost URLs to {@link OPENSHELL_CONTAINER_HOST} so the
    * sandbox can reach host-local model servers (e.g. Ollama).
    */
@@ -139,7 +164,7 @@ export class OpenshellNetworkPolicy {
       return rawUrl;
     }
 
-    if (!LOCALHOST_ALIASES.includes(parsed.hostname.toLowerCase())) {
+    if (!this.isLocalhostHost(parsed.hostname)) {
       return rawUrl;
     }
 
@@ -183,7 +208,32 @@ export class OpenshellNetworkPolicy {
     return { host: parsed.hostname, port };
   }
 
-  buildPolicyObject(network?: NetworkConfiguration, modelEndpoint?: string): OpenshellPolicy | undefined {
+  /**
+   * Endpoint to allow for a remote MCP server, or undefined if it cannot or need not be allowed.
+   */
+  protected getMcpServerEndpoint(server: AgentWorkspaceMcpRemoteServer): ModelEndpoint | undefined {
+    // unlike the model endpoint, the url of a local MCP server is not rewritten to OPENSHELL_CONTAINER_HOST,
+    // so allowing it would not make it reachable from the sandbox
+    const url = URL.parse(server.url);
+    if (url && this.isLocalhostHost(url.hostname)) {
+      return undefined;
+    }
+    // only http(s) urls, and no wildcard: the policy would read it as a host glob
+    const endpoint =
+      url && ['http:', 'https:'].includes(url.protocol) && !url.hostname.includes('*')
+        ? this.parseModelEndpoint(server.url)
+        : undefined;
+    if (!endpoint) {
+      console.warn(`cannot allow MCP server '${server.name}' in the sandbox network policy: invalid url`);
+    }
+    return endpoint;
+  }
+
+  buildPolicyObject(
+    network?: NetworkConfiguration,
+    modelEndpoint?: string,
+    mcp?: McpPolicyOptions,
+  ): OpenshellPolicy | undefined {
     const networkPolicies: NonNullable<OpenshellPolicy['networkPolicies']> = {};
 
     if (network && network.mode !== 'allow' && network.hosts?.length) {
@@ -216,6 +266,20 @@ export class OpenshellNetworkPolicy {
         networkPolicies[MODEL_RULE_NAME] = {
           endpoints: [{ host: parsed.host, port: parsed.port }],
           binaries: [{ path: '/**' }],
+        };
+      }
+    }
+
+    // a selected remote MCP server has to be reachable by the agent, even with Deny All
+    if (network?.mode === 'deny' && mcp) {
+      const endpoints = mcp.servers.flatMap(server => {
+        const endpoint = this.getMcpServerEndpoint(server);
+        return endpoint ? [endpoint] : [];
+      });
+      if (endpoints.length > 0) {
+        networkPolicies[MCP_RULE_NAME] = {
+          endpoints,
+          binaries: [{ path: this.getAgentBinaryPattern(mcp.agentCommand) }],
         };
       }
     }

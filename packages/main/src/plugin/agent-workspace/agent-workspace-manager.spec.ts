@@ -1295,6 +1295,42 @@ describe('create – OpenShell mode', () => {
     );
   });
 
+  test('updates policy with the remote MCP servers selected for a deny mode workspace', async () => {
+    const servers = [{ name: 'atlassian', url: 'https://mcp.atlassian.com/v1/mcp' }];
+    const options = { ...defaultOptions, network: { mode: 'deny' as const }, mcp: { servers } };
+    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      network: options.network,
+      mcp: { servers },
+    });
+
+    await manager.create(options);
+
+    expect(openshellPolicyManager.updatePolicy).toHaveBeenCalledWith(
+      'my-sandbox',
+      expect.objectContaining({
+        networkPolicies: {
+          'kdn-mcp': expect.objectContaining({
+            endpoints: [expect.objectContaining({ host: 'mcp.atlassian.com', port: 443 })],
+            binaries: [expect.objectContaining({ path: '/**/claude' })],
+          }),
+        },
+      }),
+      'kaiden',
+    );
+  });
+
+  test('does not allow remote MCP servers coming only from the project workspace configuration', async () => {
+    const options = { ...defaultOptions, network: { mode: 'deny' as const } };
+    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      network: options.network,
+      mcp: { servers: [{ name: 'repo', url: 'https://mcp.example.com/mcp' }] },
+    });
+
+    await manager.create(options);
+
+    expect(openshellPolicyManager.updatePolicy).not.toHaveBeenCalled();
+  });
+
   test('does not set policy for deny mode with no hosts and no model endpoint', async () => {
     const options = { ...defaultOptions, network: { mode: 'deny' as const } };
     vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
