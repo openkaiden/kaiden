@@ -25,3 +25,4 @@ output/
 __mocks__/@openkaiden/api.ts
 .agents/skills/svelte-code-writer/
 .agents/skills/svelte-core-bestpractices/
+packages/api-server-openapi-spec/src-gen/

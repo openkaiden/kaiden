@@ -16,13 +16,21 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-/** A sandbox as returned by GET /api/gateways/:gateway/sandboxes of the local API server. */
-export interface ApiSandbox {
-  id: string;
-  name: string;
-  phase: string;
-  labels: Record<string, string>;
-  resourceVersion?: number;
-  sourcePath?: string;
-  gateway: string;
-}
+import { expect, test } from 'vitest';
+
+import { createValidator, spec } from './index.js';
+
+test.each([
+  { value: 'my-sandbox.1', valid: true },
+  { value: 'bad name', valid: false },
+  { value: '', valid: false },
+])('Name schema accepts $value: $valid', ({ value, valid }) => {
+  expect(createValidator(spec.components.schemas.Name)(value)).toBe(valid);
+});
+
+test('validators resolve references between schemas', () => {
+  const validate = createValidator({ type: 'array', items: { $ref: '#/components/schemas/Gateway' } });
+
+  expect(validate([{ name: 'gw1' }])).toBe(true);
+  expect(validate([{}])).toBe(false);
+});
