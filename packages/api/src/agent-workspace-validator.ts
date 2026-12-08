@@ -16,15 +16,12 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { injectable } from 'inversify';
-
 import { SANDBOX_NAME_MAX_LENGTH } from './agent-workspace-info.js';
 
 /**
  * Validation and sanitization helpers for agent workspace (sandbox) names and addon images.
- * Stateless: main binds it as an injectable singleton, the renderer uses a shared instance.
+ * Stateless and decorator-free (the renderer build does not support decorators): main binds it as a singleton, the renderer uses a shared instance.
  */
-@injectable()
 export class AgentWorkspaceValidator {
   private readonly imageHostRegex = /^[a-zA-Z0-9.-]+(?::\d+)?$/;
   private readonly imagePathComponentRegex = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
