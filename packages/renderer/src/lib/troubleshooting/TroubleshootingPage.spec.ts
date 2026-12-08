@@ -23,7 +23,11 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeAll, expect, test, vi } from 'vitest';
 
+import { isKubernetesExperimentalMode } from '/@/lib/kube/resources-listen';
+
 import TroubleshootingPage from './TroubleshootingPage.svelte';
+
+vi.mock(import('/@/lib/kube/resources-listen'));
 
 const getDevtoolsConsoleLogsMock = vi.fn();
 // fake the window object
@@ -52,4 +56,16 @@ test('Check Troubleshooting Page', async () => {
   // check we have stores displayed
   const stores = screen.getByRole('status', { name: 'stores' });
   expect(stores).toBeInTheDocument();
+});
+
+test('does not render the Kubernetes tab', () => {
+  vi.mocked(isKubernetesExperimentalMode).mockResolvedValue(true);
+  getDevtoolsConsoleLogsMock.mockReturnValue([]);
+  render(TroubleshootingPage, {});
+
+  expect(screen.getByRole('link', { name: 'Repair & Connections' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Logs' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Gather Logs' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Stores' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Kubernetes' })).not.toBeInTheDocument();
 });

@@ -841,6 +841,7 @@ test('Expect to see the no resource message when there is no providers', async (
   render(PreferencesResourcesRendering, {});
   const panel = screen.getByLabelText('no-resource-panel');
   expect(panel).toBeInTheDocument();
+  expect(screen.getByText('Install an extension to add new providers and connections')).toBeInTheDocument();
 });
 
 test('Expect update button to show up when an update is available to a new version', async () => {

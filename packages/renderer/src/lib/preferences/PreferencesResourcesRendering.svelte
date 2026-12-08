@@ -500,7 +500,7 @@ function hasConnections(provider: ProviderInfo): boolean {
       aria-label="no-resource-panel"
       icon={EngineIcon}
       title="No resources found"
-      message="Start an extension that manages containers or Kubernetes engines"
+      message="Install an extension to add new providers and connections"
       hidden={providers.length > 0} />
 
     {#each providers as provider (provider.id)}
