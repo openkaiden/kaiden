@@ -322,6 +322,8 @@ const config = {
       '--share=ipc',
       // Open GL
       '--device=dri',
+      // KVM access required by the VM driver to run microVMs
+      '--device=kvm',
       // Read/write home directory access
       '--filesystem=home',
       // Read podman socket
