@@ -759,6 +759,7 @@ export class PluginSystem {
     await skillManager.init();
 
     container.get<AddonRegistry>(AddonRegistry).init();
+    container.get<HostPresetRegistry>(HostPresetRegistry).init();
 
     const inferenceManager = container.get<InferenceManager>(InferenceManager);
     inferenceManager.init();

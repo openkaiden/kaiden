@@ -17,20 +17,23 @@
  ***********************************************************************/
 
 import type { HostPreset } from '@openkaiden/api';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { IpcMainInvokeEvent } from 'electron';
+import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { IPCHandle } from '/@/plugin/api.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 
 import { HostPresetRegistry } from './host-preset-registry.js';
 
 const apiSender: ApiSenderType = { send: vi.fn(), receive: vi.fn() };
+const ipcHandle: IPCHandle = vi.fn();
 
 let registry: HostPresetRegistry;
 
 describe('HostPresetRegistry', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    registry = new HostPresetRegistry(apiSender);
+    registry = new HostPresetRegistry(apiSender, ipcHandle);
   });
 
   test('registers and returns host presets', () => {
@@ -56,5 +59,24 @@ describe('HostPresetRegistry', () => {
     const registration = registry.registerHostPreset(preset);
     registration.dispose();
     expect(registry.getHostPresets()).toStrictEqual([]);
+  });
+
+  test('init exposes host presets over IPC', async () => {
+    const preset: HostPreset = { id: 'registries', name: 'Registries', hosts: [{ hostname: 'registry.npmjs.org' }] };
+    registry.init();
+    registry.registerHostPreset(preset);
+    expect(ipcHandle).toHaveBeenCalledWith('host-preset-registry:getHostPresets', expect.any(Function));
+    const handler = vi.mocked(ipcHandle).mock.calls[0]?.[1];
+    assert(handler);
+    const result = await handler({} as IpcMainInvokeEvent);
+    expect(result).toStrictEqual([preset]);
+  });
+
+  test('sends an update event when a registration is disposed', () => {
+    const preset: HostPreset = { id: 'registries', name: 'Registries', hosts: [{ hostname: 'registry.npmjs.org' }] };
+    const registration = registry.registerHostPreset(preset);
+    vi.mocked(apiSender.send).mockClear();
+    registration.dispose();
+    expect(apiSender.send).toHaveBeenCalledWith('host-preset-registry:updated');
   });
 });
