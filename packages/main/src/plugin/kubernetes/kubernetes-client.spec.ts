@@ -534,6 +534,21 @@ test('test that blank kubeconfig path will be set to default one', async () => {
   expect(setKubeconfigSpy).toBeCalledWith(kubeconfigPath);
 });
 
+test('the kubernetes.Kubeconfig setting is hidden', async () => {
+  const client = createTestClient('fooNS');
+  vi.spyOn(client, 'refresh').mockResolvedValue(undefined);
+
+  await client.init();
+
+  expect(configurationRegistry.registerConfigurations).toHaveBeenCalledWith([
+    expect.objectContaining({
+      properties: expect.objectContaining({
+        'kubernetes.Kubeconfig': expect.objectContaining({ hidden: true }),
+      }),
+    }),
+  ]);
+});
+
 test('test that setting current namespace updates namespace but not kubeconfig', async () => {
   const initialNS = 'fooNS';
   const client = createTestClient(initialNS);

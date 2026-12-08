@@ -238,6 +238,7 @@ export class KubernetesClient {
           default: defaultKubeconfigPath,
           format: 'file',
           readonly: false,
+          hidden: true,
         },
       },
     };
