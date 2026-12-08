@@ -18,8 +18,9 @@
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, rm, unlink, writeFile } from 'node:fs/promises';
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
+import type { Duplex } from 'node:stream';
 
 import {
   type components,
@@ -30,8 +31,10 @@ import {
 } from '@openkaiden/api-server-openapi-spec';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { inject, injectable, postConstruct, preDestroy } from 'inversify';
+import { WebSocketServer } from 'ws';
 
 import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
 import { ApiServerSettings } from '/@api/api-server-settings.js';
@@ -54,15 +57,24 @@ type Handlers = { [Op in OperationId]: (params: PathParams<Op>) => Promise<Handl
 @injectable()
 export class ApiServer {
   protected static readonly PORT_FILENAME = 'api-port';
+  // terminal input is small: a larger WebSocket frame closes the connection
+  protected static readonly MAX_FRAME_BYTES = 1024 * 1024;
+  // the WebSocket terminal is not a REST operation, so it lives outside the spec paths; its params use the spec Name schema
+  protected static readonly PTY_PATH = /^\/api\/gateways\/([^/]+)\/sandboxes\/([^/]+)\/pty$/;
 
   constructor(
     @inject(Directories) private directories: Directories,
     @inject(AgentWorkspaceManager) private agentWorkspaceManager: AgentWorkspaceManager,
     @inject(IConfigurationRegistry) private configurationRegistry: IConfigurationRegistry,
     @inject(OpenshellGatewayStateManager) private openshellGatewayStateManager: OpenshellGatewayStateManager,
+    @inject(ApiTerminalHandler) private apiTerminalHandler: ApiTerminalHandler,
   ) {}
 
   protected server: Server | undefined;
+  #wss: WebSocketServer | undefined;
+  // upgrade sockets until they close: http no longer tracks them, so #stop has to destroy them itself
+  readonly #upgrading = new Set<Duplex>();
+  readonly #isValidName: ValidateFunction<string> = createValidator<string>({ $ref: '#/components/schemas/Name' });
   #port = 0;
   #portFilePath: string | undefined;
   #disposed = false;
@@ -82,7 +94,8 @@ export class ApiServer {
       type: 'object',
       properties: {
         [enabledKey]: {
-          description: 'Expose a local API on 127.0.0.1 so local REST clients can list and delete sandboxes.',
+          description:
+            'Expose a local API on 127.0.0.1 so local REST and WebSocket clients can list, delete and open terminals on sandboxes.',
           type: 'boolean',
           default: true,
         },
@@ -147,6 +160,17 @@ export class ApiServer {
     });
 
     const server = createServer(expressApp);
+    const wss = new WebSocketServer({ noServer: true, maxPayload: ApiServer.MAX_FRAME_BYTES });
+    server.on('upgrade', (request, socket, head) => {
+      // http removes its socket error listener before 'upgrade' and ws adds one only in handleUpgrade
+      socket.on('error', err => console.debug('API server: upgrade socket error', err));
+      this.#upgrading.add(socket);
+      socket.once('close', () => this.#upgrading.delete(socket));
+      this.#upgrade(wss, request, socket, head).catch((err: unknown) => {
+        console.error('API server: websocket upgrade failed', err);
+        socket.destroy();
+      });
+    });
 
     // port 0: the OS picks a free port atomically, no check-then-bind race
     await new Promise<void>((resolve, reject) => {
@@ -161,6 +185,7 @@ export class ApiServer {
     // listen() on a host and port always yields an AddressInfo, the check only narrows the type
     const address = server.address();
     this.#port = address && typeof address !== 'string' ? address.port : 0;
+    this.#wss = wss;
 
     // recreate so a stale world-readable file (or planted symlink) never receives the token
     const portFilePath = join(this.portFileDirectory(), ApiServer.PORT_FILENAME);
@@ -277,11 +302,72 @@ export class ApiServer {
   // only Kaiden sandboxes are reachable; a gateway that fails to list is skipped (and logged) by the manager,
   // so its sandboxes count as missing. Returns false when the sandbox is not on that gateway
   protected async deleteSandbox(name: string, gateway: string): Promise<boolean> {
-    const gateways = await this.agentWorkspaceManager.listOpenshellSandboxes(gateway);
-    if (!gateways.some(entry => entry.sandboxes.some(sandbox => sandbox.name === name))) return false;
+    if (!(await this.#sandboxExists(name, gateway))) return false;
     // the manager also removes the linked secret, profile, config dir and terminals
     await this.agentWorkspaceManager.deleteOpenshellSandbox(name, gateway);
     return true;
+  }
+
+  async #upgrade(wss: WebSocketServer, request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+    if (!this.isAuthorized(request.headers)) {
+      this.#reject(socket, '401 Unauthorized');
+      return;
+    }
+    const url = new URL(request.url ?? '', `http://127.0.0.1:${this.#port}`);
+    const match = ApiServer.PTY_PATH.exec(url.pathname);
+    if (!match) {
+      this.#reject(socket, '404 Not Found');
+      return;
+    }
+    const gateway = this.#decodeSegment(match[1]);
+    const name = this.#decodeSegment(match[2]);
+    if (!this.#isValidName(gateway) || !this.#isValidName(name)) {
+      this.#reject(socket, '400 Bad Request');
+      return;
+    }
+    // like the REST routes, only Kaiden sandboxes of that gateway are reachable
+    let exists: boolean;
+    try {
+      exists = await this.#sandboxExists(name, gateway);
+    } catch (err: unknown) {
+      console.error(`API server: failed to look up sandbox "${name}" on gateway "${gateway}"`, err);
+      if (!socket.destroyed) this.#reject(socket, '500 Internal Server Error');
+      return;
+    }
+    // the client left, or the server stopped, during the lookup
+    if (socket.destroyed) return;
+    if (!exists) {
+      this.#reject(socket, '404 Not Found');
+      return;
+    }
+    wss.handleUpgrade(request, socket, head, ws => {
+      ws.on('error', err => console.debug('API server: websocket error', err));
+      if (url.searchParams.get('agent') === 'true') {
+        this.apiTerminalHandler.serveAgent(ws, name, gateway);
+      } else {
+        this.apiTerminalHandler.servePty(ws, name, gateway);
+      }
+    });
+  }
+
+  // http sockets allow half-open: end() alone leaves the socket open until the client ends its side
+  #reject(socket: Duplex, status: string): void {
+    socket.end(`HTTP/1.1 ${status}\r\n\r\n`, () => socket.destroy());
+  }
+
+  async #sandboxExists(name: string, gateway: string): Promise<boolean> {
+    const gateways = await this.agentWorkspaceManager.listOpenshellSandboxes(gateway);
+    return gateways.some(entry => entry.sandboxes.some(sandbox => sandbox.name === name));
+  }
+
+  #decodeSegment(segment: string | undefined): string | undefined {
+    if (segment === undefined) return undefined;
+    try {
+      return decodeURIComponent(segment);
+    } catch (err: unknown) {
+      console.debug(`API server: invalid path segment "${segment}"`, err);
+      return undefined;
+    }
   }
 
   async #removePortFile(): Promise<void> {
@@ -310,6 +396,17 @@ export class ApiServer {
 
   async #stop(): Promise<void> {
     await this.#removePortFile();
+
+    for (const socket of this.#upgrading) {
+      socket.destroy();
+    }
+    this.#upgrading.clear();
+    // ws 8 no longer closes upgraded clients on wss.close(), and they keep server.close() pending
+    for (const client of this.#wss?.clients ?? []) {
+      client.terminate();
+    }
+    this.#wss?.close();
+    this.#wss = undefined;
 
     const server = this.server;
     this.server = undefined;

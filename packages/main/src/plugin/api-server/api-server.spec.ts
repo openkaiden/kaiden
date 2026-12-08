@@ -16,17 +16,22 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { once } from 'node:events';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { request, type Server } from 'node:http';
+import { IncomingMessage, request, type Server } from 'node:http';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 
 import type { Configuration } from '@openkaiden/api';
 import { createValidator, spec as openApiSpec } from '@openkaiden/api-server-openapi-spec';
 import { Container, injectable, injectFromBase } from 'inversify';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { assert, beforeEach, expect, test, vi } from 'vitest';
+import { WebSocket } from 'ws';
 
 import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import { Directories } from '/@/plugin/directories.js';
 import { LegacyDirectories } from '/@/plugin/directories-legacy.js';
@@ -42,6 +47,7 @@ vi.mock(import('/@/plugin/agent-workspace/agent-workspace-manager.js'));
 vi.mock(import('/@/plugin/configuration-registry.js'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-state-manager.js'));
+vi.mock(import('/@/plugin/api-server/api-terminal-handler.js'));
 
 @injectable()
 @injectFromBase()
@@ -74,6 +80,7 @@ function newApiServer(directory: string): TestApiServer {
   container.bind(Directories).toConstantValue(Object.create(LegacyDirectories.prototype));
   container.bind(AgentWorkspaceManager).toConstantValue(Object.create(AgentWorkspaceManager.prototype));
   container.bind(OpenshellGatewayStateManager).toConstantValue(Object.create(OpenshellGatewayStateManager.prototype));
+  container.bind(ApiTerminalHandler).toConstantValue(Object.create(ApiTerminalHandler.prototype));
   container.bind(IConfigurationRegistry).toConstantValue(
     Object.assign(Object.create(ConfigurationRegistry.prototype), {
       onDidChangeConfiguration: configurationChanged.event,
@@ -109,6 +116,34 @@ function call(
     req.end();
   });
 }
+
+async function connect(port: number, token: string, path: string): Promise<WebSocket> {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`, { headers: { authorization: `Bearer ${token}` } });
+  await once(ws, 'open');
+  return ws;
+}
+
+function upgradeStatus(port: number, path: string, headers: Record<string, string>): Promise<number | undefined> {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`, { headers });
+  return new Promise(resolve => {
+    ws.on('unexpected-response', (_req, res) => resolve(res.statusCode));
+    ws.on('error', () => resolve(undefined));
+  });
+}
+
+// an authorized upgrade on an in-memory socket, for targets and socket errors the ws client cannot produce
+function emitUpgrade(port: number, token: string, url: string): PassThrough {
+  const socket = new PassThrough();
+  const req = Object.assign(new IncomingMessage(new Socket()), {
+    url,
+    headers: { host: `127.0.0.1:${port}`, authorization: `Bearer ${token}` },
+  });
+  apiServer?.httpServer?.emit('upgrade', req, socket, Buffer.alloc(0));
+  return socket;
+}
+
+const PTY = '/api/gateways/gw1/sandboxes/ws1/pty';
+const AGENT = `${PTY}?agent=true`;
 
 function sandboxes(gateway: GatewayInfo, ...names: string[]): GatewaySandboxes {
   return { gateway, sandboxes: names.map(name => ({ id: `id-${name}`, name, phase: 'Ready' })) };
@@ -386,6 +421,152 @@ test('a failing delete returns 500 without leaking internal errors', async () =>
   expect(res.status).toBe(500);
   expect(res.body).not.toContain('secret internal detail');
   expect(console.error).toHaveBeenCalledWith('API server: deleteSandbox failed', expect.any(Error));
+});
+
+test.each([
+  { title: 'without the token', path: PTY, auth: false, status: 401 },
+  { title: 'on an unknown path', path: '/api/gateways/gw1/sandboxes/ws1/shell', auth: true, status: 404 },
+  { title: 'with an invalid sandbox name', path: '/api/gateways/gw1/sandboxes/a%20b/pty', auth: true, status: 400 },
+  { title: 'with an invalid gateway name', path: '/api/gateways/a%20b/sandboxes/ws1/pty', auth: true, status: 400 },
+  { title: 'for a sandbox unknown to Kaiden', path: '/api/gateways/gw1/sandboxes/other/pty', auth: true, status: 404 },
+])('rejects websocket upgrades $title', async ({ path, auth, status }) => {
+  const { port, token } = await startServer();
+  expect(await upgradeStatus(port, path, auth ? { authorization: `Bearer ${token}` } : {})).toBe(status);
+  expect(ApiTerminalHandler.prototype.servePty).not.toHaveBeenCalled();
+  expect(ApiTerminalHandler.prototype.serveAgent).not.toHaveBeenCalled();
+});
+
+test.each([
+  { path: PTY, served: 'servePty', other: 'serveAgent' },
+  { path: AGENT, served: 'serveAgent', other: 'servePty' },
+  { path: `${PTY}?agent=false`, served: 'servePty', other: 'serveAgent' },
+] as const)('hands the upgraded socket of $path to $served', async ({ path, served, other }) => {
+  const { port, token } = await startServer();
+  const ws = await connect(port, token, path);
+  await vi.waitFor(() =>
+    expect(ApiTerminalHandler.prototype[served]).toHaveBeenCalledWith(expect.anything(), 'ws1', 'gw1'),
+  );
+  expect(vi.mocked(ApiTerminalHandler.prototype[served]).mock.calls[0]?.[0].readyState).toBe(ws.OPEN);
+  expect(ApiTerminalHandler.prototype[other]).not.toHaveBeenCalled();
+});
+
+test('looks up the sandbox on the gateway of the path before the upgrade', async () => {
+  const { port, token } = await startServer();
+  await connect(port, token, PTY);
+  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw1');
+});
+
+test('logs a path segment that is not valid percent-encoding and rejects the upgrade', async () => {
+  const { port, token } = await startServer();
+
+  expect(await upgradeStatus(port, '/api/gateways/gw1/sandboxes/%E0/pty', { authorization: `Bearer ${token}` })).toBe(
+    400,
+  );
+  expect(console.debug).toHaveBeenCalledWith('API server: invalid path segment "%E0"', expect.any(URIError));
+});
+
+test('a failing sandbox lookup rejects the upgrade with 500 and logs the error', async () => {
+  const { port, token } = await startServer();
+  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockRejectedValue(new Error('gateway down'));
+
+  expect(await upgradeStatus(port, PTY, { authorization: `Bearer ${token}` })).toBe(500);
+  expect(console.error).toHaveBeenCalledWith(
+    'API server: failed to look up sandbox "ws1" on gateway "gw1"',
+    expect.any(Error),
+  );
+});
+
+test('dispose during a sandbox lookup closes the pending upgrade and opens no terminal', async () => {
+  const { port, token } = await startServer();
+  const lookup = Promise.withResolvers<GatewaySandboxes[]>();
+  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockReturnValue(lookup.promise);
+
+  const status = upgradeStatus(port, AGENT, { authorization: `Bearer ${token}` });
+  await vi.waitFor(() => expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalled());
+  await apiServer?.dispose();
+  // the client sees its connection dropped, not an upgrade
+  expect(await status).toBeUndefined();
+  lookup.resolve([sandboxes(gateway1, 'ws1')]);
+
+  // let the resolved lookup run before asserting that nothing was upgraded
+  await new Promise(resolve => setImmediate(resolve));
+  expect(ApiTerminalHandler.prototype.serveAgent).not.toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
+});
+
+test('an upgrade failing before the sandbox lookup destroys the socket and logs the error', async () => {
+  const { port, token } = await startServer();
+
+  const socket = emitUpgrade(port, token, 'http://[');
+
+  await vi.waitFor(() => expect(socket.destroyed).toBe(true));
+  expect(console.error).toHaveBeenCalledWith('API server: websocket upgrade failed', expect.any(TypeError));
+});
+
+test('a rejected upgrade answers its status, then destroys the socket even if the client keeps its side open', async () => {
+  const { port } = await startServer();
+
+  const socket = emitUpgrade(port, 'wrong-token', PTY);
+
+  await vi.waitFor(() => expect(socket.destroyed).toBe(true));
+  expect(String(socket.read())).toBe('HTTP/1.1 401 Unauthorized\r\n\r\n');
+});
+
+test('a socket error during a sandbox lookup is logged and opens no terminal', async () => {
+  const { port, token } = await startServer();
+  const lookup = Promise.withResolvers<GatewaySandboxes[]>();
+  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockReturnValue(lookup.promise);
+
+  const socket = emitUpgrade(port, token, PTY);
+  await vi.waitFor(() => expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalled());
+  const reset = new Error('read ECONNRESET');
+  socket.destroy(reset);
+  await vi.waitFor(() => expect(console.debug).toHaveBeenCalledWith('API server: upgrade socket error', reset));
+  lookup.resolve([sandboxes(gateway1, 'ws1')]);
+
+  // let the resolved lookup run before asserting that nothing was upgraded
+  await new Promise(resolve => setImmediate(resolve));
+  expect(ApiTerminalHandler.prototype.servePty).not.toHaveBeenCalled();
+});
+
+test('a frame larger than 1 MiB closes the socket', async () => {
+  const { port, token } = await startServer();
+  const ws = await connect(port, token, PTY);
+  const closed = once(ws, 'close');
+
+  ws.send(Buffer.alloc(1024 * 1024 + 1), { binary: true });
+
+  expect((await closed)[0]).toBe(1009);
+});
+
+test('a protocol error on a websocket does not crash the server', async () => {
+  const { port, token } = await startServer();
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${PTY}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  // 'open' follows 'upgrade' in the same tick: listen to both before awaiting
+  const upgraded = once(ws, 'upgrade');
+  const opened = once(ws, 'open');
+  const [response] = await upgraded;
+  assert(response instanceof IncomingMessage);
+  await opened;
+  const closed = once(ws, 'close');
+  // masked frame with reserved opcode 0x3: the server must reject it through the websocket 'error' event
+  response.socket.write(Buffer.from([0x83, 0x80, 0, 0, 0, 0]));
+  await closed;
+
+  expect((await call(port, 'GET', '/api/gateways', { authorization: `Bearer ${token}` })).status).toBe(200);
+});
+
+test('dispose closes open websockets and removes the port file', async () => {
+  const { port, token, directory } = await startServer();
+  const ws = await connect(port, token, PTY);
+
+  const closed = once(ws, 'close');
+  await apiServer?.dispose();
+  await closed;
+
+  await expect(stat(join(directory, TestApiServer.portFilename))).rejects.toThrow('ENOENT');
 });
 
 test('dispose stops listening and removes the port file', async () => {

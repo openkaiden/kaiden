@@ -21,6 +21,7 @@ import { Container, injectable, injectFromBase } from 'inversify';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { DevApiServer } from '/@/plugin/api-server/dev-api-server.js';
 import { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -33,6 +34,7 @@ vi.mock(import('/@/plugin/agent-workspace/agent-workspace-manager.js'));
 vi.mock(import('/@/plugin/configuration-registry.js'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-state-manager.js'));
+vi.mock(import('/@/plugin/api-server/api-terminal-handler.js'));
 
 @injectable()
 @injectFromBase()
@@ -53,6 +55,7 @@ test('publishes the port file in the userData directory of the dev instance', ()
   container.bind(Directories).toConstantValue(Object.create(LegacyDirectories.prototype));
   container.bind(AgentWorkspaceManager).toConstantValue(Object.create(AgentWorkspaceManager.prototype));
   container.bind(OpenshellGatewayStateManager).toConstantValue(Object.create(OpenshellGatewayStateManager.prototype));
+  container.bind(ApiTerminalHandler).toConstantValue(Object.create(ApiTerminalHandler.prototype));
   // getting the server runs its init: keep it disabled, only the directory matters here
   vi.mocked(ConfigurationRegistry.prototype.getConfiguration).mockReturnValue({
     get: vi.fn().mockReturnValue(false),

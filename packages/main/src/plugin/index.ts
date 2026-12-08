@@ -62,6 +62,7 @@ import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-regist
 import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import { IPCHandle, IPCMainOn, WebContentsType } from '/@/plugin/api.js';
 import { ApiServer } from '/@/plugin/api-server/api-server.js';
+import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { DevApiServer } from '/@/plugin/api-server/dev-api-server.js';
 import { ContainerfileParser } from '/@/plugin/containerfile-parser.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
@@ -639,6 +640,7 @@ export class PluginSystem {
     container.bind<AgentWorkspaceManager>(AgentWorkspaceManager).toSelf().inSingletonScope();
     container.bind<HostPresetRegistry>(HostPresetRegistry).toSelf().inSingletonScope();
     container.bind<AddonRegistry>(AddonRegistry).toSelf().inSingletonScope();
+    container.bind<ApiTerminalHandler>(ApiTerminalHandler).toSelf().inSingletonScope();
     container
       .bind<ApiServer>(ApiServer)
       .to(import.meta.env.DEV ? DevApiServer : ApiServer)
