@@ -17,11 +17,11 @@ import type { ChecklistItem } from '/@/lib/ui/ChecklistPanel.svelte';
 import ChecklistPanel from '/@/lib/ui/ChecklistPanel.svelte';
 import { handleNavigation } from '/@/navigation';
 import type {
-  AgentWorkspaceConfiguration,
-  AgentWorkspaceMcpConfig,
-  AgentWorkspaceMount,
+  AgentSandboxConfiguration,
+  AgentSandboxMcpConfig,
+  AgentSandboxMount,
   NetworkConfiguration,
-} from '/@api/agent-workspace-info';
+} from '/@api/agent-sandbox-info';
 import { NavigationPage } from '/@api/navigation-page';
 
 type SettingsSection = 'general' | 'skills' | 'mcp' | 'knowledge' | 'file-access' | 'network' | 'advanced';
@@ -34,7 +34,7 @@ interface SectionConfig {
 interface Props {
   workspaceId: string;
   workspaceSummary: SandboxInfoWithGateway | undefined;
-  configuration: AgentWorkspaceConfiguration;
+  configuration: AgentSandboxConfiguration;
 }
 
 let { workspaceId, workspaceSummary, configuration = $bindable() }: Props = $props();
@@ -84,12 +84,12 @@ const hasSkillChanges = $derived(
 
 // --- File Access section state ---
 
-function deriveFileAccessSelection(mounts: AgentWorkspaceMount[] | undefined): string {
+function deriveFileAccessSelection(mounts: AgentSandboxMount[] | undefined): string {
   if (!mounts || mounts.length === 0) return 'workspace';
   return 'custom';
 }
 
-function deriveMountsFromMounts(mounts: AgentWorkspaceMount[] | undefined): CustomMount[] {
+function deriveMountsFromMounts(mounts: AgentSandboxMount[] | undefined): CustomMount[] {
   if (!mounts || mounts.length === 0) return [{ host: '', target: '', ro: false }];
   return mounts.map(m => ({ host: m.host, target: m.target, ro: m.ro }));
 }
@@ -100,7 +100,7 @@ const originalCustomMounts = $derived(deriveMountsFromMounts(configuration.mount
 let pendingFileAccess: string = $state(originalFileAccess);
 let pendingCustomMounts: CustomMount[] = $state(originalCustomMounts.map(m => ({ ...m })));
 
-function buildMountsFromSelection(fileAccess: string, mounts: CustomMount[]): AgentWorkspaceMount[] | undefined {
+function buildMountsFromSelection(fileAccess: string, mounts: CustomMount[]): AgentSandboxMount[] | undefined {
   if (fileAccess !== 'custom') {
     return undefined;
   }
@@ -194,7 +194,7 @@ const originalMcpIds: string[] = $derived(computeSelectedMcpIds(configuration, $
 let pendingMcpIds: string[] = $state([...originalMcpIds]);
 
 function computeSelectedMcpIds(
-  config: AgentWorkspaceConfiguration,
+  config: AgentSandboxConfiguration,
   servers: readonly { id: string; name: string; url: string; setupType?: string; commandSpec?: { command: string } }[],
 ): string[] {
   const configServers = config.mcp?.servers ?? [];
@@ -308,7 +308,7 @@ async function saveChanges(): Promise<void> {
         ...(mcpConfig.servers ?? []),
       ];
       const allCommands = [...(unmanagedConfig.commands ?? []), ...(mcpConfig.commands ?? [])];
-      const newMcpConfig: AgentWorkspaceMcpConfig = {};
+      const newMcpConfig: AgentSandboxMcpConfig = {};
       if (allServers.length > 0) newMcpConfig.servers = allServers;
       if (allCommands.length > 0) newMcpConfig.commands = allCommands;
       await window.updateAgentWorkspaceConfiguration(workspaceId, { mcp: newMcpConfig });
@@ -338,7 +338,7 @@ async function saveChanges(): Promise<void> {
   }
 }
 
-function buildMcpConfigWithKnowledge(selectedIds: string[]): AgentWorkspaceMcpConfig {
+function buildMcpConfigWithKnowledge(selectedIds: string[]): AgentSandboxMcpConfig {
   const selectedServers = selectedIds
     .map(name => $ragEnvironments.find(r => r.name === name)?.mcpServer)
     .filter((s): s is NonNullable<typeof s> => s !== undefined)
@@ -349,9 +349,9 @@ function buildMcpConfigWithKnowledge(selectedIds: string[]): AgentWorkspaceMcpCo
   };
 }
 
-function buildMcpConfig(ids: string[]): AgentWorkspaceMcpConfig {
-  const servers: AgentWorkspaceMcpConfig['servers'] = [];
-  const commands: AgentWorkspaceMcpConfig['commands'] = [];
+function buildMcpConfig(ids: string[]): AgentSandboxMcpConfig {
+  const servers: AgentSandboxMcpConfig['servers'] = [];
+  const commands: AgentSandboxMcpConfig['commands'] = [];
 
   for (const id of ids) {
     const info = $mcpRemoteServerInfos.find(m => m.id === id);
@@ -374,7 +374,7 @@ function buildMcpConfig(ids: string[]): AgentWorkspaceMcpConfig {
   };
 }
 
-function buildUnmanagedMcpConfig(): AgentWorkspaceMcpConfig {
+function buildUnmanagedMcpConfig(): AgentSandboxMcpConfig {
   const knowledgeUrls = new Set($ragEnvironments.filter(r => r.mcpServer).map(r => r.mcpServer!.url));
   const mcpServerUrls = new Set(
     $mcpRemoteServerInfos.filter(m => !m.setupType || m.setupType !== 'package').map(m => m.url),

@@ -22,12 +22,12 @@ import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
-import type { NetworkConfiguration } from '/@api/agent-workspace-info';
+import type { NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
 import {
   applyProjectToDraft,
@@ -37,7 +37,7 @@ import {
   WORKSPACE_REGISTRY_HOSTS,
 } from './agent-workspace-create-draft.svelte';
 
-let project: WorkspaceProjectInfo;
+let project: SandboxTemplateInfo;
 
 beforeEach(() => {
   project = {

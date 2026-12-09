@@ -107,8 +107,8 @@ export const SandboxInfoSchema = z.object({
 
 export type SandboxInfo = z.output<typeof SandboxInfoSchema> & {
   sourcePath?: string;
-  /** Id of the workspace project the sandbox was created from, decoded from `PROJECT_LABEL`. Undefined when the sandbox was not created from a project. */
-  project?: string;
+  /** Id of the workspace template the sandbox was created from, decoded from `PROJECT_LABEL`. Undefined when the sandbox was not created from a project. */
+  template?: string;
   /** OCI images of the sandbox addons, decoded from `ADDON_IMAGES_LABEL`. Undefined when the sandbox has no addon images. */
   addonImages?: string[];
 };

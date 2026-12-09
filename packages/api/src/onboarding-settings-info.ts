@@ -16,20 +16,20 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { AgentWorkspaceConfiguration } from './agent-workspace-info.js';
+import type { AgentSandboxConfiguration } from './agent-sandbox-info.js';
 
-export interface DefaultWorkspaceModelSettings {
+export interface DefaultSandboxModelSettings {
   providerId: string;
   connectionId: string;
   label: string;
 }
 
-export interface DefaultPerAgentWorkspaceSettings {
-  defaultModel?: DefaultWorkspaceModelSettings;
-  workspaceConfiguration?: AgentWorkspaceConfiguration;
+export interface DefaultPerAgentSandboxSettings {
+  defaultModel?: DefaultSandboxModelSettings;
+  workspaceConfiguration?: AgentSandboxConfiguration;
 }
 
-export interface DefaultWorkspaceSettings {
+export interface DefaultSandboxSettings {
   defaultAgent?: string;
-  defaultAgentSettings?: Record<string, DefaultPerAgentWorkspaceSettings>;
+  defaultAgentSettings?: Record<string, DefaultPerAgentSandboxSettings>;
 }

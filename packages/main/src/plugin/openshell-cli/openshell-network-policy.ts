@@ -28,7 +28,7 @@ import {
 } from '@nvidia/openshell-sdk/raw';
 import { injectable } from 'inversify';
 
-import type { NetworkConfiguration } from '/@api/agent-workspace-info.js';
+import type { NetworkConfiguration } from '/@api/agent-sandbox-info.js';
 
 export type OpenshellPolicy = MessageInitShape<typeof SandboxPolicySchema>;
 

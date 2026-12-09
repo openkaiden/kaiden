@@ -53,11 +53,11 @@ import type {
 } from '/@api/acp-session-info';
 import type { AgentInfo } from '/@api/agent-info';
 import type {
-  AgentWorkspaceConfiguration,
-  AgentWorkspaceCreateOptions,
-  AgentWorkspaceId,
-  AgentWorkspaceSummary,
-} from '/@api/agent-workspace-info';
+  AgentSandboxConfiguration,
+  AgentSandboxCreateOptions,
+  AgentSandboxId,
+  AgentSandboxSummary,
+} from '/@api/agent-sandbox-info';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type';
 import type { AuthenticationProviderInfo } from '/@api/authentication/authentication';
 import type { CliToolInfo } from '/@api/cli-tool-info';
@@ -151,6 +151,12 @@ import type { PullEvent } from '/@api/pull-event';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { ExtensionBanner, RecommendedRegistry } from '/@api/recommendations/recommendations';
 import type { ReleaseNotesInfo } from '/@api/release-notes-info';
+import type {
+  SandboxTemplateAnalysis,
+  SandboxTemplateCreateOptions,
+  SandboxTemplateInfo,
+  SandboxTemplateUpdateOptions,
+} from '/@api/sandbox-template-info';
 import type { GatewaySecretInfo, SecretCreateOptions, SecretName } from '/@api/secret-info';
 import type { SemanticRouterConfigInfo, SemanticRouterInfo } from '/@api/semantic-router-info';
 import type { SkillFileContent, SkillFolderInfo, SkillInfo, SkillResourceEntry } from '/@api/skill/skill-info';
@@ -161,12 +167,6 @@ import type { ViewInfoUI } from '/@api/view-info';
 import type { VolumeInspectInfo, VolumeListInfo } from '/@api/volume-info';
 import type { WebviewInfo } from '/@api/webview-info';
 import type { WelcomeMessages } from '/@api/welcome-info';
-import type {
-  WorkspaceProjectAnalysis,
-  WorkspaceProjectCreateOptions,
-  WorkspaceProjectInfo,
-  WorkspaceProjectUpdateOptions,
-} from '/@api/workspace-project-info';
 
 export type DialogResultCallback = (openDialogReturnValue: Electron.OpenDialogReturnValue) => void;
 export type OpenSaveDialogResultCallback = (result: string | string[] | undefined) => void;
@@ -349,44 +349,44 @@ export function initExposure(): void {
 
   contextBridge.exposeInMainWorld(
     'createAgentWorkspace',
-    async (options: AgentWorkspaceCreateOptions): Promise<AgentWorkspaceId> => {
+    async (options: AgentSandboxCreateOptions): Promise<AgentSandboxId> => {
       return ipcInvoke('agent-workspace:create', options);
     },
   );
 
   contextBridge.exposeInMainWorld(
     'removeAgentWorkspace',
-    async (id: string, gateway: string): Promise<AgentWorkspaceId> => {
+    async (id: string, gateway: string): Promise<AgentSandboxId> => {
       return ipcInvoke('agent-workspace:remove', id, gateway);
     },
   );
 
   contextBridge.exposeInMainWorld(
     'getAgentWorkspaceConfiguration',
-    async (id: string): Promise<AgentWorkspaceConfiguration> => {
+    async (id: string): Promise<AgentSandboxConfiguration> => {
       return ipcInvoke('agent-workspace:getConfiguration', id);
     },
   );
 
   contextBridge.exposeInMainWorld(
     'updateAgentWorkspaceConfiguration',
-    async (id: string, config: AgentWorkspaceConfiguration): Promise<void> => {
+    async (id: string, config: AgentSandboxConfiguration): Promise<void> => {
       return ipcInvoke('agent-workspace:updateConfiguration', id, config);
     },
   );
 
   contextBridge.exposeInMainWorld(
     'updateAgentWorkspaceSummary',
-    async (id: string, update: Pick<AgentWorkspaceSummary, 'name'>): Promise<void> => {
+    async (id: string, update: Pick<AgentSandboxSummary, 'name'>): Promise<void> => {
       return ipcInvoke('agent-workspace:updateSummary', id, update);
     },
   );
 
-  contextBridge.exposeInMainWorld('startAgentWorkspace', async (id: string): Promise<AgentWorkspaceId> => {
+  contextBridge.exposeInMainWorld('startAgentWorkspace', async (id: string): Promise<AgentSandboxId> => {
     return ipcInvoke('agent-workspace:start', id);
   });
 
-  contextBridge.exposeInMainWorld('stopAgentWorkspace', async (id: string): Promise<AgentWorkspaceId> => {
+  contextBridge.exposeInMainWorld('stopAgentWorkspace', async (id: string): Promise<AgentSandboxId> => {
     return ipcInvoke('agent-workspace:stop', id);
   });
 
@@ -611,17 +611,17 @@ export function initExposure(): void {
   });
 
   // Workspace Projects
-  contextBridge.exposeInMainWorld('listWorkspaceProjects', async (): Promise<WorkspaceProjectInfo[]> => {
+  contextBridge.exposeInMainWorld('listWorkspaceProjects', async (): Promise<SandboxTemplateInfo[]> => {
     return ipcInvoke('workspace-project-manager:list');
   });
 
-  contextBridge.exposeInMainWorld('getWorkspaceProject', async (id: string): Promise<WorkspaceProjectInfo> => {
+  contextBridge.exposeInMainWorld('getWorkspaceProject', async (id: string): Promise<SandboxTemplateInfo> => {
     return ipcInvoke('workspace-project-manager:get', id);
   });
 
   contextBridge.exposeInMainWorld(
     'createWorkspaceProject',
-    async (options: WorkspaceProjectCreateOptions): Promise<WorkspaceProjectInfo> => {
+    async (options: SandboxTemplateCreateOptions): Promise<SandboxTemplateInfo> => {
       return ipcInvoke('workspace-project-manager:create', options);
     },
   );
@@ -632,7 +632,7 @@ export function initExposure(): void {
 
   contextBridge.exposeInMainWorld(
     'updateWorkspaceProject',
-    async (id: string, options: WorkspaceProjectUpdateOptions): Promise<WorkspaceProjectInfo> => {
+    async (id: string, options: SandboxTemplateUpdateOptions): Promise<SandboxTemplateInfo> => {
       return ipcInvoke('workspace-project-manager:update', id, options);
     },
   );
@@ -662,14 +662,14 @@ export function initExposure(): void {
 
   contextBridge.exposeInMainWorld(
     'analyzeWorkspaceProject',
-    async (folderPath: string): Promise<WorkspaceProjectAnalysis> => {
+    async (folderPath: string): Promise<SandboxTemplateAnalysis> => {
       return ipcInvoke('workspace-project-manager:analyze', folderPath);
     },
   );
 
   contextBridge.exposeInMainWorld(
     'cloneAndAnalyzeWorkspaceProject',
-    async (gitUrl: string, targetPath: string): Promise<WorkspaceProjectAnalysis> => {
+    async (gitUrl: string, targetPath: string): Promise<SandboxTemplateAnalysis> => {
       return ipcInvoke('workspace-project-manager:clone-and-analyze', gitUrl, targetPath);
     },
   );

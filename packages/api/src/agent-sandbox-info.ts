@@ -19,49 +19,49 @@
 import type { components as configComponents } from '@openkaiden/workspace-configuration';
 
 /**
- * Minimal workspace summary.
+ * Minimal sandbox summary.
  * Previously mapped to the full `Workspace` schema from `@openkaiden/kdn-api`,
- * but actual usage is exclusively `Pick<AgentWorkspaceSummary, 'name'>`.
+ * but actual usage is exclusively `Pick<AgentSandboxSummary, 'name'>`.
  */
-export interface AgentWorkspaceSummary {
+export interface AgentSandboxSummary {
   name: string;
 }
 
 /**
- * Returned by mutating workspace commands (e.g. remove, init) to confirm
- * which workspace was affected.
+ * Returned by mutating sandbox commands (e.g. remove, init) to confirm
+ * which sandbox was affected.
  */
-export interface AgentWorkspaceId {
+export interface AgentSandboxId {
   id: string;
 }
 
 /**
- * The schema for a workspace's YAML configuration file
+ * The schema for a sandbox's YAML configuration file
  * Matches the contract in @openkaiden/workspace-configuration.
  */
-export type AgentWorkspaceConfiguration = configComponents['schemas']['WorkspaceConfiguration'];
+export type AgentSandboxConfiguration = configComponents['schemas']['WorkspaceConfiguration'];
 
 /**
- * The schema for a workspace's network configuration
+ * The schema for a sandbox's network configuration
  * Matches the contract in @openkaiden/workspace-configuration.
  */
 export type NetworkConfiguration = configComponents['schemas']['NetworkConfiguration'];
 
-export type AgentWorkspaceMcpRemoteServer = configComponents['schemas']['McpServer'];
+export type AgentSandboxMcpRemoteServer = configComponents['schemas']['McpServer'];
 
-export type AgentWorkspaceMcpCommandServer = configComponents['schemas']['McpCommand'];
+export type AgentSandboxMcpCommandServer = configComponents['schemas']['McpCommand'];
 
-export type AgentWorkspaceMcpConfig = configComponents['schemas']['McpConfiguration'];
+export type AgentSandboxMcpConfig = configComponents['schemas']['McpConfiguration'];
 
-export type AgentWorkspaceMount = configComponents['schemas']['Mount'];
+export type AgentSandboxMount = configComponents['schemas']['Mount'];
 
 /** Maximum sandbox name length for OpenShell. */
 export const SANDBOX_NAME_MAX_LENGTH = 19;
 
 /**
- * Options for creating (initializing) a new workspace via `kdn init`.
+ * Options for creating (initializing) a new sandbox via `kdn init`.
  */
-export interface AgentWorkspaceCreateOptions {
+export interface AgentSandboxCreateOptions {
   sourcePath?: string;
   agent: string;
   image?: string;
@@ -69,16 +69,16 @@ export interface AgentWorkspaceCreateOptions {
   gateway: string;
   name?: string;
   description?: string;
-  project?: string;
+  template?: string;
   skills?: string[];
   network?: NetworkConfiguration;
   secrets?: string[];
-  mcp?: AgentWorkspaceMcpConfig;
-  workspaceConfiguration?: AgentWorkspaceConfiguration;
-  mounts?: AgentWorkspaceMount[];
+  mcp?: AgentSandboxMcpConfig;
+  sandboxConfiguration?: AgentSandboxConfiguration;
+  mounts?: AgentSandboxMount[];
   replaceConfig?: boolean;
   /**
-   * OCI images of the addons to add to the workspace, each a valid OCI image reference. The agent addon images are always included.
+   * OCI images of the addons to add to the sandbox, each a valid OCI image reference. The agent addon images are always included.
    * The merged list is stored in the `ADDON_IMAGES_LABEL` sandbox label.
    * Defaults to no extra addon images.
    */
