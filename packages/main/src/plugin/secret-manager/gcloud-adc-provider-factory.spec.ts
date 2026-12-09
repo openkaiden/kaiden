@@ -18,7 +18,7 @@
 
 import { readFile } from 'node:fs/promises';
 
-import type { OpenShellClient } from '@nvidia/openshell-sdk';
+import type { OpenShellClient } from '@ai-openshell/sdk';
 import { beforeEach, describe, expect, type Mock, test, vi } from 'vitest';
 
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';

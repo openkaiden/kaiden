@@ -21,8 +21,8 @@ import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { basename, dirname, join, posix } from 'node:path';
 
-import type { OpenShellClient } from '@nvidia/openshell-sdk';
-import { SdkError } from '@nvidia/openshell-sdk';
+import type { OpenShellClient } from '@ai-openshell/sdk';
+import { SdkError } from '@ai-openshell/sdk';
 import { inject, injectable } from 'inversify';
 import type { Pack, PackOptions } from 'tar-fs';
 import tar from 'tar-fs';

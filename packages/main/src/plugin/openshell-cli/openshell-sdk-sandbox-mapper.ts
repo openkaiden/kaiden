@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { SandboxPhaseName, SandboxRef } from '@nvidia/openshell-sdk';
+import type { SandboxPhaseName, SandboxRef } from '@ai-openshell/sdk';
 
 import type { SandboxInfo } from '/@api/openshell-gateway-info.js';
 

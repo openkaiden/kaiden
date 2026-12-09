@@ -16,8 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { NetworkAccessPreset, NetworkEndpointSchema, SandboxPolicySchema } from '@ai-openshell/sdk/raw';
 import { create } from '@bufbuild/protobuf';
-import { NetworkAccessPreset, NetworkEndpointSchema, SandboxPolicySchema } from '@nvidia/openshell-sdk/raw';
 import { describe, expect, test } from 'vitest';
 
 import { OPENSHELL_CONTAINER_HOST, OpenshellNetworkPolicy } from './openshell-network-policy.js';

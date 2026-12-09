@@ -84,11 +84,11 @@ jobs:
           LATEST: ${{ steps.latest.outputs.version }}
         run: |
           # registry/auth errors fail the step; an empty result means not published yet
-          PUBLISHED=$(npm view "@openkaiden/opnshll-sdk@$LATEST" version)
+          PUBLISHED=$(npm view "@ai-openshell/sdk@$LATEST" version)
           if [ -n "$PUBLISHED" ]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::@openkaiden/opnshll-sdk@$LATEST is not published yet; skipping"
+            echo "::notice::@ai-openshell/sdk@$LATEST is not published yet; skipping"
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -137,7 +137,7 @@ jobs:
           git push --force -u origin "$BRANCH_NAME"
 
           TITLE="chore(deps): bump openshell from $CURRENT to $NEW"
-          BODY="Bumps OpenShell and \`@openkaiden/opnshll-sdk\` from \`$CURRENT\` to \`$NEW\`, and pins the podman gateway image to \`quay.io/ai-openshell/gateway:$NEW\` (by digest).
+          BODY="Bumps OpenShell and \`@ai-openshell/sdk\` from \`$CURRENT\` to \`$NEW\`, and pins the podman gateway image to \`quay.io/ai-openshell/gateway:$NEW\` (by digest).
 
           Release: https://github.com/ai-openshell/openshell/releases/tag/v$NEW"
           PR_NUMBER=$(gh pr list --head "$BRANCH_NAME" --state open --json number --jq '.[0].number // empty')

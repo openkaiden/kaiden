@@ -23,7 +23,7 @@
 set -euo pipefail
 
 NEW="${1:?usage: $0 <version>}"
-SDK="npm:@openkaiden/opnshll-sdk@$NEW"
+SDK="@ai-openshell/sdk@$NEW"
 GATEWAY_IMAGE_REPO="quay.io/ai-openshell/gateway"
 GATEWAY_MANAGER="extensions/openshell-podman-gateway/src/manager/gateway-container-manager.ts"
 
@@ -37,13 +37,13 @@ set_json() {
 
 set_json extensions/openshell/package.json "$NEW" 'select(has("openshellVersion")) | .openshellVersion = $v'
 for f in package.json packages/extension-api/package.json; do
-  set_json "$f" "$SDK" 'select(.dependencies | has("@nvidia/openshell-sdk")) | .dependencies["@nvidia/openshell-sdk"] = $v'
+  set_json "$f" "$NEW" 'select(.dependencies | has("@ai-openshell/sdk")) | .dependencies["@ai-openshell/sdk"] = $v'
 done
 
 # Keep the root @bufbuild/protobuf on the SDK's range so pnpm resolves a single copy;
 # two copies make create() reject the SDK's generated message schemas.
-PROTOBUF=$(npm view "${SDK#npm:}" 'dependencies.@bufbuild/protobuf')
-set_json package.json "${PROTOBUF:?no @bufbuild/protobuf dependency found for ${SDK#npm:}}" 'select(.dependencies | has("@bufbuild/protobuf")) | .dependencies["@bufbuild/protobuf"] = $v'
+PROTOBUF=$(npm view "$SDK" 'dependencies.@bufbuild/protobuf')
+set_json package.json "${PROTOBUF:?no @bufbuild/protobuf dependency found for $SDK}" 'select(.dependencies | has("@bufbuild/protobuf")) | .dependencies["@bufbuild/protobuf"] = $v'
 
 # Resolve the (multi-arch) manifest digest of the gateway image without pulling it;
 # fails if the tag is not published.

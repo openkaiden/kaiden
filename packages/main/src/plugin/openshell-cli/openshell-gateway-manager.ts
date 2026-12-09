@@ -21,8 +21,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
-import { OpenShellClient } from '@nvidia/openshell-sdk';
-import { ServiceStatus } from '@nvidia/openshell-sdk/raw';
+import { OpenShellClient } from '@ai-openshell/sdk';
+import { ServiceStatus } from '@ai-openshell/sdk/raw';
 import { inject, injectable } from 'inversify';
 
 import {

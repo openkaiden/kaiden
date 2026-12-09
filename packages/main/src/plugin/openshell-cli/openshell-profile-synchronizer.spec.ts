@@ -16,8 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { create } from '@bufbuild/protobuf';
-import { OpenShellClient } from '@nvidia/openshell-sdk';
+import { OpenShellClient } from '@ai-openshell/sdk';
 import {
   DeleteProviderProfileResponseSchema,
   ImportProviderProfilesResponseSchema,
@@ -26,7 +25,8 @@ import {
   type ProviderProfile,
   type ProviderProfileImportItem,
   ProviderProfileSchema,
-} from '@nvidia/openshell-sdk/raw';
+} from '@ai-openshell/sdk/raw';
+import { create } from '@bufbuild/protobuf';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { Emitter } from '/@/plugin/events/emitter.js';
@@ -38,7 +38,7 @@ import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-wo
 import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
 import type { GatewayInfo } from '/@api/openshell-gateway-info.js';
 
-vi.mock(import('@nvidia/openshell-sdk'));
+vi.mock(import('@ai-openshell/sdk'));
 vi.mock(import('/@/plugin/openshell-registry.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-state-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-client-manager.js'));

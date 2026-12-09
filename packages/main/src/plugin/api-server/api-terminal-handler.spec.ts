@@ -24,7 +24,7 @@ import {
   type ExecStreamEvent,
   OpenShellClient,
   SandboxClient,
-} from '@nvidia/openshell-sdk';
+} from '@ai-openshell/sdk';
 import { Container } from 'inversify';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -35,7 +35,7 @@ import { InteractiveShellCommand } from '/@/plugin/util/shell-command.js';
 
 import { ApiTerminalHandler } from './api-terminal-handler.js';
 
-vi.mock(import('@nvidia/openshell-sdk'));
+vi.mock(import('@ai-openshell/sdk'));
 vi.mock(import('/@/plugin/agent-workspace/agent-workspace-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-client-manager.js'));
 

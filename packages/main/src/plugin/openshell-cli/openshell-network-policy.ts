@@ -19,13 +19,13 @@
 import { isIPv6 } from 'node:net';
 import { isAbsolute, matchesGlob } from 'node:path';
 
-import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import {
   NetworkAccessPreset,
   type NetworkEndpoint,
   NetworkEndpointSchema,
   SandboxPolicySchema,
-} from '@nvidia/openshell-sdk/raw';
+} from '@ai-openshell/sdk/raw';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { injectable } from 'inversify';
 
 import type { AgentWorkspaceMcpRemoteServer, NetworkConfiguration } from '/@api/agent-workspace-info.js';

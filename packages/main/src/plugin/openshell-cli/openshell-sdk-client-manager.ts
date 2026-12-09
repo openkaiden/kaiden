@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { OpenShellClient } from '@nvidia/openshell-sdk';
+import type { OpenShellClient } from '@ai-openshell/sdk';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { OpenshellGatewayConfig } from '/@/plugin/openshell-cli/openshell-gateway-config.js';
@@ -76,7 +76,7 @@ export class OpenshellSdkClientManager {
   }
 
   async #connect(gateway: GatewayMetadata): Promise<OpenShellClient> {
-    const { OpenShellClient: ClientClass } = await import('@nvidia/openshell-sdk');
+    const { OpenShellClient: ClientClass } = await import('@ai-openshell/sdk');
     const options = await this.gatewayConfig.buildConnectOptions({
       name: gateway.name,
       endpoint: gateway.gateway_endpoint,

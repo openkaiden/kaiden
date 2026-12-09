@@ -20,7 +20,7 @@ import { access, lstat, readFile, realpath, rm, writeFile } from 'node:fs/promis
 import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, posix, resolve } from 'node:path';
 
-import type { ExecInteractiveSession } from '@nvidia/openshell-sdk';
+import type { ExecInteractiveSession } from '@ai-openshell/sdk';
 import type { Agent, Disposable } from '@openkaiden/api';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { Terminal as HeadlessTerminal } from '@xterm/headless';

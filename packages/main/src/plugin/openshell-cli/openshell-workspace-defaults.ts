@@ -16,8 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { WorkspaceSelectorSchema } from '@ai-openshell/sdk/raw';
 import { create } from '@bufbuild/protobuf';
-import { WorkspaceSelectorSchema } from '@nvidia/openshell-sdk/raw';
 
 export class OpenshellWorkspaceDefaults {
   static readonly WORKSPACE = 'default';

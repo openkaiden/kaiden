@@ -16,14 +16,14 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { create } from '@bufbuild/protobuf';
 import {
   NetworkAccessPreset,
   NetworkEnforcementMode,
   ProviderCredentialRefreshStrategy,
   ProviderProfileCategory,
   ProviderProfileSchema,
-} from '@nvidia/openshell-sdk/raw';
+} from '@ai-openshell/sdk/raw';
+import { create } from '@bufbuild/protobuf';
 import type {
   CancellationToken,
   OpenShellCLI,

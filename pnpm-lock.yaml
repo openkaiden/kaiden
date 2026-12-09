@@ -39,6 +39,9 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: ^1.3.0
         version: 1.3.0(zod@4.3.6)
+      '@ai-openshell/sdk':
+        specifier: 0.1.11
+        version: 0.1.11
       '@ai-sdk/mcp':
         specifier: ^2.0.71
         version: 2.0.71(zod@4.3.6)
@@ -57,9 +60,6 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.1
         version: 1.32.1(zod@4.3.6)
-      '@nvidia/openshell-sdk':
-        specifier: npm:@openkaiden/opnshll-sdk@0.1.11
-        version: '@openkaiden/opnshll-sdk@0.1.11'
       '@segment/analytics-node':
         specifier: ^2.3.0
         version: 2.3.0(encoding@0.1.13)
@@ -992,12 +992,12 @@ importers:
 
   packages/extension-api:
     dependencies:
+      '@ai-openshell/sdk':
+        specifier: 0.1.11
+        version: 0.1.11
       '@ai-sdk/provider':
         specifier: ^4.0.25
         version: 4.0.25
-      '@nvidia/openshell-sdk':
-        specifier: npm:@openkaiden/opnshll-sdk@0.1.11
-        version: '@openkaiden/opnshll-sdk@0.1.11'
       '@openkaiden/workspace-configuration':
         specifier: ^0.16.0
         version: 0.16.0
@@ -1215,6 +1215,10 @@ packages:
     resolution: {integrity: sha512-i3h/efaeuMUFAO1HSfo97QZQnnvMd7wWBYtBsdL6UMZg3a78sk3Ffya5Xu7C7tYsXomXoDXJBAzQF2PcFKAhIQ==}
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
+
+  '@ai-openshell/sdk@0.1.11':
+    resolution: {integrity: sha512-ebESICKASi4u7DK+Llxm2DwbWPGTk7UmH1a9kjKYZKpaRfu2rtj8aYzzmCHrA4L+UpxeeVrx/gjiqXj25tjIQQ==}
+    engines: {node: '>=20.3'}
 
   '@ai-sdk/anthropic@4.0.76':
     resolution: {integrity: sha512-3sKHzUTs53rt396ulT4ghSEHVH4krWTHKVqBlA5Vr271l4jeFwI5z1P1WRFrrjwb0OWDADJv2MVSy1pF5/z5Vg==}
@@ -2110,10 +2114,6 @@ packages:
 
   '@openkaiden/mcp-registry-types@1.3.10':
     resolution: {integrity: sha512-3DJ7Pi+FtnkBC5ynYPDqK0jP9l9KkUS4GLgC/+uv0vTYRXXn/NrjOnqXqPqCmlyLTTYtwEegIR4X5vKUU2dDaw==}
-
-  '@openkaiden/opnshll-sdk@0.1.11':
-    resolution: {integrity: sha512-gqKevniLWeYW4Si8DY93mz8ukoxua9ALlKcE6SpSgKTsGIkrTcRwiOaG5SBZc5J3vrZAMQGe8PFxnMlCSKnwbA==}
-    engines: {node: '>=20.3'}
 
   '@openkaiden/workspace-configuration@0.16.0':
     resolution: {integrity: sha512-fXplxQDfEMzPnqWi1a2DnaHSv/gwbMzNvxKQYf+x/wEAaCNEoic68U//qFpyUJyTW7hzREXeCqkz+opYPbBUrQ==}
@@ -7893,6 +7893,12 @@ snapshots:
     dependencies:
       zod: 4.3.6
 
+  '@ai-openshell/sdk@0.1.11':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
+
   '@ai-sdk/anthropic@4.0.76(zod@4.4.3)':
     dependencies:
       '@ai-sdk/provider': 4.0.25
@@ -8960,12 +8966,6 @@ snapshots:
   '@openkaiden/mcp-registry-types@1.3.10':
     dependencies:
       ajv: 8.20.0
-
-  '@openkaiden/opnshll-sdk@0.1.11':
-    dependencies:
-      '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
-      '@connectrpc/connect-node': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
 
   '@openkaiden/workspace-configuration@0.16.0': {}
 

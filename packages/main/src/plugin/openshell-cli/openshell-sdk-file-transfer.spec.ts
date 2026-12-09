@@ -20,8 +20,8 @@ import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 
-import type { ExecInteractiveSessionControl, ExecStreamEvent, OpenShellClient } from '@nvidia/openshell-sdk';
-import { SdkError } from '@nvidia/openshell-sdk';
+import type { ExecInteractiveSessionControl, ExecStreamEvent, OpenShellClient } from '@ai-openshell/sdk';
+import { SdkError } from '@ai-openshell/sdk';
 import type { PackOptions } from 'tar-fs';
 import tar from 'tar-fs';
 import { assert, beforeEach, describe, expect, test, vi } from 'vitest';

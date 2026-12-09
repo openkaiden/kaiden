@@ -20,8 +20,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { OpenShellClient } from '@nvidia/openshell-sdk';
-import { ServiceStatus } from '@nvidia/openshell-sdk/raw';
+import { OpenShellClient } from '@ai-openshell/sdk';
+import { ServiceStatus } from '@ai-openshell/sdk/raw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { GatewayMetadata } from '/@api/openshell-gateway-info.js';
@@ -31,7 +31,7 @@ import { GRPC_CALL_TIMEOUT_MS, OpenshellGatewayManager } from './openshell-gatew
 
 vi.mock(import('node:fs'));
 vi.mock(import('node:fs/promises'));
-vi.mock(import('@nvidia/openshell-sdk'));
+vi.mock(import('@ai-openshell/sdk'));
 
 const USER_CONFIG = '/home/testuser/.config';
 const USER_GATEWAYS_DIR = join(USER_CONFIG, 'openshell', 'gateways');

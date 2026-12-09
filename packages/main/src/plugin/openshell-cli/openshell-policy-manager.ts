@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { PolicyStatus } from '@nvidia/openshell-sdk/raw';
+import { PolicyStatus } from '@ai-openshell/sdk/raw';
 import { inject, injectable } from 'inversify';
 
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';

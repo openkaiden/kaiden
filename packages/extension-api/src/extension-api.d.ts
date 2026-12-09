@@ -40,10 +40,10 @@
  **/
 
 declare module '@openkaiden/api' {
-  import type { ProviderV3, ProviderV4 } from '@ai-sdk/provider' with { 'resolution-mode': 'import' };
-  import type { ProviderProfile as OpenshellProviderProfile } from '@nvidia/openshell-sdk/raw' with {
+  import type { ProviderProfile as OpenshellProviderProfile } from '@ai-openshell/sdk/raw' with {
     'resolution-mode': 'import',
   };
+  import type { ProviderV3, ProviderV4 } from '@ai-sdk/provider' with { 'resolution-mode': 'import' };
 
   type AISDKInferenceProvider = ProviderV3 | ProviderV4;
 
