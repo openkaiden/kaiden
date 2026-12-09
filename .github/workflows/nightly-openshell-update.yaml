@@ -45,7 +45,7 @@ jobs:
       - name: Get latest OpenShell release version
         id: latest
         run: |
-          TAG=$(gh api repos/NVIDIA/OpenShell/releases/latest --jq '.tag_name')
+          TAG=$(gh api repos/ai-openshell/openshell/releases/latest --jq '.tag_name')
           VERSION="${TAG#v}"
           if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$'; then
             echo "::error::Unexpected version format: $VERSION"
@@ -133,13 +133,13 @@ jobs:
             extensions/openshell-podman-gateway/src/manager/gateway-container-manager.ts
           git commit -m "chore(deps): bump openshell from $CURRENT to $NEW
 
-          Release: https://github.com/NVIDIA/OpenShell/releases/tag/v$NEW"
+          Release: https://github.com/ai-openshell/openshell/releases/tag/v$NEW"
           git push --force -u origin "$BRANCH_NAME"
 
           TITLE="chore(deps): bump openshell from $CURRENT to $NEW"
           BODY="Bumps OpenShell and \`@openkaiden/opnshll-sdk\` from \`$CURRENT\` to \`$NEW\`, and pins the podman gateway image to \`quay.io/ai-openshell/gateway:$NEW\` (by digest).
 
-          Release: https://github.com/NVIDIA/OpenShell/releases/tag/v$NEW"
+          Release: https://github.com/ai-openshell/openshell/releases/tag/v$NEW"
           PR_NUMBER=$(gh pr list --head "$BRANCH_NAME" --state open --json number --jq '.[0].number // empty')
           if [ -n "$PR_NUMBER" ]; then
             gh pr edit "$PR_NUMBER" --title "$TITLE" --body "$BODY"

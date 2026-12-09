@@ -160,7 +160,7 @@ jobs:
       # Linux e2e therefore runs on ubuntu-26.04 (distro Podman 5.7.0). Assert the
       # helper here so a runner-image regression fails in seconds instead of at wizard tests.
       # https://github.com/actions/runner-images/issues/14642
-      # https://github.com/NVIDIA/OpenShell/issues/2540
+      # https://github.com/ai-openshell/openshell/issues/2540
       - name: Enable Podman socket
         if: runner.os == 'Linux'
         run: |
