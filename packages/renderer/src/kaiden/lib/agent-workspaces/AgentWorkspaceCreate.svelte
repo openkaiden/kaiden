@@ -27,16 +27,12 @@ import FormPage from '/@/lib/ui/FormPage.svelte';
 import WizardStepper from '/@/lib/ui/WizardStepper.svelte';
 import { handleNavigation } from '/@/navigation';
 import { providerInfos } from '/@/stores/providers';
-import type {
-  AgentWorkspaceConfiguration,
-  AgentWorkspaceMount,
-  NetworkConfiguration,
-} from '/@api/agent-workspace-info';
+import type { AgentSandboxConfiguration, AgentSandboxMount, NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
-import type { DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
+import type { DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import { agentWorkspaceValidator } from './agent-workspace-validator';
 import AgentWorkspaceCreateStepAgentModel from './AgentWorkspaceCreateStepAgentModel.svelte';
@@ -81,7 +77,7 @@ function clearProject(): void {
   wizard.draft.customImage = '';
 }
 
-function handleProjectSelect(project: WorkspaceProjectInfo | undefined): void {
+function handleProjectSelect(project: SandboxTemplateInfo | undefined): void {
   if (project) {
     applyProjectToDraft(project);
   } else {
@@ -119,10 +115,10 @@ let knowledgeItems: ChecklistItem[] = $derived(
 );
 
 // --- Form state (backed by persistent draft store) ---
-let defaultSettings = $state<DefaultWorkspaceSettings | undefined>(undefined);
+let defaultSettings = $state<DefaultSandboxSettings | undefined>(undefined);
 
 onMount(async () => {
-  defaultSettings = await window.getConfigurationValue<DefaultWorkspaceSettings>('onboarding.defaultWorkspaceSettings');
+  defaultSettings = await window.getConfigurationValue<DefaultSandboxSettings>('onboarding.defaultWorkspaceSettings');
 
   if (!wizard.draft.initialized) {
     const defaultAgent = defaultSettings?.defaultAgent;
@@ -372,7 +368,7 @@ function normalizeTildeToHome(p: string): string {
   return p.startsWith('~/') ? `$HOME/${p.slice(2)}` : p;
 }
 
-function getAgentWorkspaceConfiguration(agent: string): AgentWorkspaceConfiguration | undefined {
+function getAgentWorkspaceConfiguration(agent: string): AgentSandboxConfiguration | undefined {
   const config = defaultSettings?.defaultAgentSettings?.[agent]?.workspaceConfiguration;
   if (!config) return undefined;
   const snapshot = $state.snapshot(config);
@@ -402,7 +398,7 @@ function getFirstCompatibleModel(): ModelInfo | undefined {
   return unique.filter(m => m.llmMetadata?.name !== undefined && typeNames.has(m.llmMetadata.name))[0];
 }
 
-function buildMountsFrom(fileAccess: string, mounts: CustomMount[]): AgentWorkspaceMount[] | undefined {
+function buildMountsFrom(fileAccess: string, mounts: CustomMount[]): AgentSandboxMount[] | undefined {
   if (fileAccess !== 'custom') {
     return undefined;
   }
@@ -439,7 +435,7 @@ function startAsIs(): void {
       gateway: draftSnapshot.selectedGateway,
       name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
       description: draftSnapshot.description || undefined,
-      project: draftSnapshot.selectedProjectId,
+      template: draftSnapshot.selectedProjectId,
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -509,9 +505,9 @@ function startWorkspace(): void {
             ...(commandServers.length > 0 ? { commands: commandServers } : {}),
           }
         : undefined,
-      workspaceConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
+      sandboxConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
       replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
-      project: draftSnapshot.selectedProjectId,
+      template: draftSnapshot.selectedProjectId,
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {

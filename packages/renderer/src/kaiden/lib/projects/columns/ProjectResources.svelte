@@ -1,8 +1,8 @@
 <script lang="ts">
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 interface Props {
-  object: WorkspaceProjectInfo;
+  object: SandboxTemplateInfo;
 }
 
 let { object }: Props = $props();

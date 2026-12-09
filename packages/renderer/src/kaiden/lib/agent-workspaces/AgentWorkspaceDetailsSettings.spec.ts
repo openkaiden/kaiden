@@ -29,7 +29,7 @@ import * as ragStore from '/@/kaiden/stores/rag-environments';
 import * as skillsStore from '/@/kaiden/stores/skills';
 import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import { handleNavigation } from '/@/navigation';
-import type { AgentWorkspaceConfiguration } from '/@api/agent-workspace-info';
+import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { SkillInfo } from '/@api/skill/skill-info';
@@ -60,7 +60,7 @@ const workspaceSummary: SandboxInfoWithGateway = {
   created_at: Date.now().toString(),
 };
 
-const configuration: AgentWorkspaceConfiguration = {
+const configuration: AgentSandboxConfiguration = {
   mounts: [{ host: '$SOURCES/../shared-lib', target: '/workspace/shared-lib', ro: false }],
   environment: [{ name: 'API_KEY', value: 'test-key' }],
 };
@@ -92,7 +92,7 @@ test('Expect description is displayed in input when present in configuration', (
   const configWithDescription = {
     ...configuration,
     description: 'My workspace description',
-  } as AgentWorkspaceConfiguration;
+  } as AgentSandboxConfiguration;
   render(AgentWorkspaceDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
@@ -135,7 +135,7 @@ test('Expect Discard changes resets description', async () => {
   const configWithDescription = {
     ...configuration,
     description: 'Original description',
-  } as AgentWorkspaceConfiguration;
+  } as AgentSandboxConfiguration;
   render(AgentWorkspaceDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
@@ -154,7 +154,7 @@ test('Expect description shows character counter when non-empty', () => {
   const configWithDescription = {
     ...configuration,
     description: 'Hello',
-  } as AgentWorkspaceConfiguration;
+  } as AgentSandboxConfiguration;
   render(AgentWorkspaceDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
@@ -237,7 +237,7 @@ test('Expect configured skills are pre-selected', async () => {
     { name: 'code-review', description: 'Analyze code', path: '/skills/code-review', enabled: true, managed: true },
   ]);
 
-  const configWithSkills: AgentWorkspaceConfiguration = {
+  const configWithSkills: AgentSandboxConfiguration = {
     ...configuration,
     skills: ['/skills/kubernetes'],
   };
@@ -303,7 +303,7 @@ test('Expect removing all skills saves undefined when Save changes clicked', asy
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
   ]);
 
-  const configWithSkills: AgentWorkspaceConfiguration = {
+  const configWithSkills: AgentSandboxConfiguration = {
     ...configuration,
     skills: ['/skills/kubernetes'],
   };
@@ -616,7 +616,7 @@ test('Expect Knowledge section pre-selects knowledge matching workspace mcp conf
     },
   ]);
 
-  const configWithKnowledge: AgentWorkspaceConfiguration = {
+  const configWithKnowledge: AgentSandboxConfiguration = {
     ...configuration,
     mcp: { servers: [{ name: 'Project Docs MCP', url: 'http://localhost:3100/sse' }] },
   };
@@ -708,7 +708,7 @@ test('Expect saving knowledge preserves non-knowledge MCP servers', async () => 
     },
   ]);
 
-  const configWithExistingMcp: AgentWorkspaceConfiguration = {
+  const configWithExistingMcp: AgentSandboxConfiguration = {
     ...configuration,
     mcp: {
       servers: [{ name: 'GitHub MCP', url: 'https://mcp.github.com/sse' }],
@@ -843,7 +843,7 @@ test('Expect MCP section pre-selects servers matching workspace configuration', 
     },
   ]);
 
-  const configWithMcp: AgentWorkspaceConfiguration = {
+  const configWithMcp: AgentSandboxConfiguration = {
     ...configuration,
     mcp: { servers: [{ name: 'GitHub MCP', url: 'https://mcp.github.com/sse' }] },
   };
@@ -954,7 +954,7 @@ test('Expect Network section defaults to Developer Preset when no network config
 });
 
 test('Expect Network section shows disabled Allow all outbound for allow mode config', async () => {
-  const networkConfig: AgentWorkspaceConfiguration = { network: { mode: 'allow' } };
+  const networkConfig: AgentSandboxConfiguration = { network: { mode: 'allow' } };
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
@@ -967,7 +967,7 @@ test('Expect Network section shows disabled Allow all outbound for allow mode co
 });
 
 test('Expect Network section shows Deny All selected for deny mode without hosts', async () => {
-  const networkConfig: AgentWorkspaceConfiguration = { network: { mode: 'deny' } };
+  const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny' } };
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
@@ -978,7 +978,7 @@ test('Expect Network section shows Deny All selected for deny mode without hosts
 });
 
 test('Expect Network section shows Developer Preset selected for deny mode with hosts', async () => {
-  const networkConfig: AgentWorkspaceConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
+  const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
@@ -1024,7 +1024,7 @@ test('Expect saving Deny All mode calls updateAgentWorkspaceConfiguration', asyn
 });
 
 test('Expect saving Developer Preset with custom hosts calls updateAgentWorkspaceConfiguration', async () => {
-  const networkConfig: AgentWorkspaceConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
+  const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
@@ -1041,7 +1041,7 @@ test('Expect saving Developer Preset with custom hosts calls updateAgentWorkspac
 });
 
 test('Expect discarding network changes resets to original mode', async () => {
-  const networkConfig: AgentWorkspaceConfiguration = { network: { mode: 'allow' } };
+  const networkConfig: AgentSandboxConfiguration = { network: { mode: 'allow' } };
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
@@ -1057,7 +1057,7 @@ test('Expect discarding network changes resets to original mode', async () => {
 });
 
 test('Expect switching to Developer Preset auto-fills default registry hosts', async () => {
-  const networkConfig: AgentWorkspaceConfiguration = { network: { mode: 'deny' } };
+  const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny' } };
   render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });

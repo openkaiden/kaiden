@@ -10,7 +10,7 @@ import FormPage from '/@/lib/ui/FormPage.svelte';
 import WizardStepper from '/@/lib/ui/WizardStepper.svelte';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
-import type { WorkspaceProjectAnalysis } from '/@api/workspace-project-info';
+import type { SandboxTemplateAnalysis } from '/@api/sandbox-template-info';
 
 import { extractRepoName, extractRepoSlug, formatGitUrl } from './git-url-utils';
 import ProjectCreateStepMcpServers, { type McpServerItem } from './ProjectCreateStepMcpServers.svelte';
@@ -35,7 +35,7 @@ let sourcePath = $state('');
 let gitUrl = $state('');
 let analyzing = $state(false);
 let creating = $state(false);
-let analysis = $state<WorkspaceProjectAnalysis | undefined>(undefined);
+let analysis = $state<SandboxTemplateAnalysis | undefined>(undefined);
 
 let projectName = $state('');
 let projectDescription = $state('');

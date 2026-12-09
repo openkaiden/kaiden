@@ -6,7 +6,7 @@ import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
 import NoLogIcon from '/@/lib/ui/NoLogIcon.svelte';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import ProjectActions from './columns/ProjectActions.svelte';
 import ProjectFolder from './columns/ProjectFolder.svelte';
@@ -18,7 +18,7 @@ function navigateToCreate(): void {
   handleNavigation({ page: NavigationPage.PROJECT_CREATE });
 }
 
-type ProjectSelectable = WorkspaceProjectInfo & { selected: boolean };
+type ProjectSelectable = SandboxTemplateInfo & { selected: boolean };
 
 let searchTerm = $state('');
 

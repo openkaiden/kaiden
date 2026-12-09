@@ -11,7 +11,7 @@ import { agentInfos } from '/@/kaiden/stores/agents';
 import { disabledModels, isModelEnabled, modelSelectionKey } from '/@/kaiden/stores/model-catalog';
 import { catalogModels } from '/@/kaiden/stores/models';
 import IconImage from '/@/lib/appearance/IconImage.svelte';
-import type { DefaultWorkspaceModelSettings } from '/@api/onboarding-settings-info';
+import type { DefaultSandboxModelSettings } from '/@api/onboarding-settings-info';
 
 import type { GuidedSetupStepProps } from './guided-setup-steps';
 
@@ -74,7 +74,7 @@ $effect(() => {
     return;
   }
 
-  const nextModel: DefaultWorkspaceModelSettings = {
+  const nextModel: DefaultSandboxModelSettings = {
     providerId: compatible[0]!.providerId,
     connectionId: compatible[0]!.connectionId,
     label: compatible[0]!.label,

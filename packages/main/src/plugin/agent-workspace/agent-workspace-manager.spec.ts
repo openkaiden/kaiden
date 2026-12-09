@@ -43,8 +43,8 @@ import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { Task } from '/@/plugin/tasks/tasks.js';
-import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
-import { AgentWorkspaceValidator } from '/@api/agent-workspace-validator.js';
+import type { AgentSandboxCreateOptions } from '/@api/agent-sandbox-info.js';
+import { AgentSandboxValidator } from '/@api/agent-sandbox-validator.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationRegistry } from '/@api/configuration/models.js';
 import type { GatewayInfo } from '/@api/openshell-gateway-info.js';
@@ -346,7 +346,7 @@ beforeEach(() => {
     TEST_SHELL_COMMAND,
     new OpenshellGatewayPoller(openshellGatewayStateManager),
     new WorkspaceConfigWriter(),
-    new AgentWorkspaceValidator(),
+    new AgentSandboxValidator(),
   );
   manager.init();
 });
@@ -534,12 +534,12 @@ describe('sandbox polling', () => {
 });
 
 test('rejects with a descriptive error when model is missing at runtime', async () => {
-  const options = { sourcePath: '/tmp/p', agent: 'claude' } as AgentWorkspaceCreateOptions;
+  const options = { sourcePath: '/tmp/p', agent: 'claude' } as AgentSandboxCreateOptions;
   await expect(manager.create(options)).rejects.toThrow(/model is required to create a sandbox/);
 });
 
 describe('create – OpenShell mode', () => {
-  const defaultOptions: AgentWorkspaceCreateOptions = {
+  const defaultOptions: AgentSandboxCreateOptions = {
     sourcePath: '/tmp/my-project',
     agent: 'claude',
     name: 'my-sandbox',
@@ -624,11 +624,11 @@ describe('create – OpenShell mode', () => {
   });
 
   test.each([
-    ['short id', 'my-project'],
-    ['id with spaces and unicode', 'My Café Project'],
-    ['id longer than the label value limit', 'A very long project name that exceeds the sixty-three character limit'],
-  ])('stores the project id as an encoded project label (%s)', async (_label, project) => {
-    await manager.create({ ...defaultOptions, project });
+    ['short id', 'my-template'],
+    ['id with spaces and unicode', 'My Café Template'],
+    ['id longer than the label value limit', 'A very long template name that exceeds the sixty-three character limit'],
+  ])('stores the project id as an encoded project label (%s)', async (_label, template) => {
+    await manager.create({ ...defaultOptions, template });
 
     expect(sdkSandbox.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -636,7 +636,7 @@ describe('create – OpenShell mode', () => {
           gateway: 'kaiden',
           ...encodeWorkspaceLabels('/tmp/my-project'),
           [AGENT_LABEL]: 'claude',
-          ...encodeWorkspaceLabels(project, PROJECT_LABEL),
+          ...encodeWorkspaceLabels(template, PROJECT_LABEL),
         },
       }),
     );
@@ -750,7 +750,7 @@ describe('create – OpenShell mode', () => {
   });
 
   test('derives sandbox name from sourcePath basename when name is omitted', async () => {
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       sourcePath: '/tmp/my-project',
       agent: 'claude',
       model: 'ramalama::granite-4::',
@@ -763,7 +763,7 @@ describe('create – OpenShell mode', () => {
   });
 
   test('secret and profile are rolled back if create errors', async () => {
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       sourcePath: '/tmp/my-project',
       agent: 'claude',
       model: 'ramalama::granite-4::',
@@ -782,7 +782,7 @@ describe('create – OpenShell mode', () => {
   });
 
   test('rejects workspace names longer than the hostname limit', async () => {
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       ...defaultOptions,
       name: 'a'.repeat(20),
     };
@@ -793,7 +793,7 @@ describe('create – OpenShell mode', () => {
 
   test('rejects basename-derived names longer than the hostname limit', async () => {
     const longBasename = 'a'.repeat(20);
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       sourcePath: `/tmp/${longBasename}`,
       agent: 'claude',
       model: 'ramalama::granite-4::',
@@ -825,7 +825,7 @@ describe('create – OpenShell mode', () => {
       isFile: () => false,
       isSymbolicLink: () => false,
     } as Stats);
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       ...defaultOptions,
       sourcePath: '~/my-project',
     };
@@ -851,7 +851,7 @@ describe('create – OpenShell mode', () => {
       isFile: () => false,
       isSymbolicLink: () => false,
     } as Stats);
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       ...defaultOptions,
       sourcePath: '/tmp/symlinked-project',
     };
@@ -1598,7 +1598,7 @@ describe('create – OpenShell mode', () => {
 });
 
 describe('create – no-folder workspace', () => {
-  const noFolderOptions: AgentWorkspaceCreateOptions = {
+  const noFolderOptions: AgentSandboxCreateOptions = {
     agent: 'claude',
     name: 'empty-sandbox',
     model: 'ramalama::granite-4.6::',
@@ -1770,7 +1770,7 @@ describe('checkWorkspaceConfigExists', () => {
 });
 
 describe('ensureModelSecret', () => {
-  const baseOptions: AgentWorkspaceCreateOptions = {
+  const baseOptions: AgentSandboxCreateOptions = {
     sourcePath: '/tmp/my-project',
     agent: 'claude',
     model: 'anthropic::claude-sonnet-4::',
@@ -1782,8 +1782,8 @@ describe('ensureModelSecret', () => {
     const options = {
       ...baseOptions,
       model: 'anthropic::claude-sonnet-4-20250514::',
-      workspaceConfiguration: { secrets: ['anthropic'] },
-    } as AgentWorkspaceCreateOptions;
+      sandboxConfiguration: { secrets: ['anthropic'] },
+    } as AgentSandboxCreateOptions;
     await manager.ensureModelSecret(options, 'my-workspace', 'claude');
 
     expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
@@ -1856,7 +1856,7 @@ describe('list', () => {
     const result = await manager.listOpenshellSandboxes(TEST_GATEWAY.name);
 
     assert(result[0]);
-    expect(result[0].sandboxes.map(s => [s.id, s.project, s.sourcePath])).toEqual([
+    expect(result[0].sandboxes.map(s => [s.id, s.template, s.sourcePath])).toEqual([
       ['ws-1', 'My Café Project', undefined],
       ['ws-2', undefined, '/tmp/ws2'],
     ]);
@@ -2635,7 +2635,7 @@ describe('agent session lifecycle', () => {
       destinationSkillsFolder: '${HOME}/.claude/skills',
       async preWorkspaceStart(): Promise<void> {},
     };
-    const options: AgentWorkspaceCreateOptions = {
+    const options: AgentSandboxCreateOptions = {
       sourcePath: '/tmp/my-project',
       agent: 'claude',
       name: 'my-sandbox',

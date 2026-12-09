@@ -24,7 +24,7 @@ import { router } from 'tinro';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { openshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
-import type { AgentWorkspaceConfiguration } from '/@api/agent-workspace-info';
+import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 import type { GatewaySandboxes } from '/@api/openshell-gateway-info';
 
 import AgentWorkspaceDetails from './AgentWorkspaceDetails.svelte';
@@ -39,7 +39,7 @@ const routerStore = writable({
   hash: '',
 });
 
-const configuration: AgentWorkspaceConfiguration = {
+const configuration: AgentSandboxConfiguration = {
   mounts: [{ host: '$SOURCES/../shared-lib', target: '$SOURCES/../shared-lib', ro: false }],
   environment: [{ name: 'API_KEY', value: 'test-key' }],
 };

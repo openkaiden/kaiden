@@ -12,10 +12,10 @@ import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 interface Props {
-  project: WorkspaceProjectInfo;
+  project: SandboxTemplateInfo;
 }
 
 let { project }: Props = $props();

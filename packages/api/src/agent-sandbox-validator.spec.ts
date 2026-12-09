@@ -18,13 +18,13 @@
 
 import { beforeEach, expect, test } from 'vitest';
 
-import { SANDBOX_NAME_MAX_LENGTH } from './agent-workspace-info.js';
-import { AgentWorkspaceValidator } from './agent-workspace-validator.js';
+import { SANDBOX_NAME_MAX_LENGTH } from './agent-sandbox-info.js';
+import { AgentSandboxValidator } from './agent-sandbox-validator.js';
 
-let validator: AgentWorkspaceValidator;
+let validator: AgentSandboxValidator;
 
 beforeEach(() => {
-  validator = new AgentWorkspaceValidator();
+  validator = new AgentSandboxValidator();
 });
 
 test('accepts valid lowercase names', () => {
