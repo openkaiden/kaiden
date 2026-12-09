@@ -3,12 +3,12 @@ import { faCheckCircle, faCodeBranch, faFolderOpen } from '@fortawesome/free-sol
 import { Button, Input } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
-import type { WorkspaceProjectAnalysis } from '/@api/workspace-project-info';
+import type { SandboxTemplateAnalysis } from '/@api/sandbox-template-info';
 
 import { formatGitUrl } from './git-url-utils';
 
 interface Props {
-  analysis: WorkspaceProjectAnalysis | undefined;
+  analysis: SandboxTemplateAnalysis | undefined;
   projectName: string;
   projectDescription: string;
   isGitSource?: boolean;

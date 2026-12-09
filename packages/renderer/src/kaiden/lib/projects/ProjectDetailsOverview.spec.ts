@@ -23,11 +23,11 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import ProjectDetailsOverview from './ProjectDetailsOverview.svelte';
 
-const sampleProject: WorkspaceProjectInfo = {
+const sampleProject: SandboxTemplateInfo = {
   id: 'my-project',
   name: 'My Project',
   folder: '/home/user/project',

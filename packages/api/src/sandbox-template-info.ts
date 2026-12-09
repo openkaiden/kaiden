@@ -16,14 +16,14 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { AgentWorkspaceMount, NetworkConfiguration } from './agent-workspace-info.js';
+import type { AgentSandboxMount, NetworkConfiguration } from './agent-sandbox-info.js';
 
 export interface FilesystemConfiguration {
   mode: string;
-  mounts: AgentWorkspaceMount[];
+  mounts: AgentSandboxMount[];
 }
 
-export interface WorkspaceProjectInfo {
+export interface SandboxTemplateInfo {
   id: string;
   name: string;
   description?: string;
@@ -36,11 +36,11 @@ export interface WorkspaceProjectInfo {
   network: NetworkConfiguration;
 }
 
-export type WorkspaceProjectCreateOptions = Omit<WorkspaceProjectInfo, 'id'>;
+export type SandboxTemplateCreateOptions = Omit<SandboxTemplateInfo, 'id'>;
 
-export type WorkspaceProjectUpdateOptions = Partial<Omit<WorkspaceProjectInfo, 'id'>>;
+export type SandboxTemplateUpdateOptions = Partial<Omit<SandboxTemplateInfo, 'id'>>;
 
-export interface WorkspaceProjectAnalysis {
+export interface SandboxTemplateAnalysis {
   name: string;
   description?: string;
   folder: string;

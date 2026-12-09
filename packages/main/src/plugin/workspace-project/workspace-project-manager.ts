@@ -35,17 +35,17 @@ import { resolveHomePath } from '/@/plugin/util/resolve-home-path.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IDisposable } from '/@api/disposable.js';
 import type {
-  WorkspaceProjectAnalysis,
-  WorkspaceProjectCreateOptions,
-  WorkspaceProjectInfo,
-  WorkspaceProjectUpdateOptions,
-} from '/@api/workspace-project-info.js';
+  SandboxTemplateAnalysis,
+  SandboxTemplateCreateOptions,
+  SandboxTemplateInfo,
+  SandboxTemplateUpdateOptions,
+} from '/@api/sandbox-template-info.js';
 
 const execFileAsync = promisify(execFile);
 
 @injectable()
 export class WorkspaceProjectManager {
-  private projects: Map<string, WorkspaceProjectInfo> = new Map();
+  private projects: Map<string, SandboxTemplateInfo> = new Map();
   private disposables: IDisposable[] = [];
 
   constructor(
@@ -67,20 +67,20 @@ export class WorkspaceProjectManager {
 
     await this.loadFromDisk();
 
-    this.ipcHandle('workspace-project-manager:list', async (): Promise<WorkspaceProjectInfo[]> => {
+    this.ipcHandle('workspace-project-manager:list', async (): Promise<SandboxTemplateInfo[]> => {
       return this.list();
     });
 
     this.ipcHandle(
       'workspace-project-manager:get',
-      async (_listener: unknown, id: string): Promise<WorkspaceProjectInfo> => {
+      async (_listener: unknown, id: string): Promise<SandboxTemplateInfo> => {
         return this.get(id);
       },
     );
 
     this.ipcHandle(
       'workspace-project-manager:create',
-      async (_listener: unknown, options: WorkspaceProjectCreateOptions): Promise<WorkspaceProjectInfo> => {
+      async (_listener: unknown, options: SandboxTemplateCreateOptions): Promise<SandboxTemplateInfo> => {
         return this.create(options);
       },
     );
@@ -91,21 +91,21 @@ export class WorkspaceProjectManager {
 
     this.ipcHandle(
       'workspace-project-manager:update',
-      async (_listener: unknown, id: string, options: WorkspaceProjectUpdateOptions): Promise<WorkspaceProjectInfo> => {
+      async (_listener: unknown, id: string, options: SandboxTemplateUpdateOptions): Promise<SandboxTemplateInfo> => {
         return this.update(id, options);
       },
     );
 
     this.ipcHandle(
       'workspace-project-manager:analyze',
-      async (_listener: unknown, folderPath: string): Promise<WorkspaceProjectAnalysis> => {
+      async (_listener: unknown, folderPath: string): Promise<SandboxTemplateAnalysis> => {
         return this.analyze(folderPath);
       },
     );
 
     this.ipcHandle(
       'workspace-project-manager:clone-and-analyze',
-      async (_listener: unknown, gitUrl: string, targetPath: string): Promise<WorkspaceProjectAnalysis> => {
+      async (_listener: unknown, gitUrl: string, targetPath: string): Promise<SandboxTemplateAnalysis> => {
         return this.cloneAndAnalyze(gitUrl, targetPath);
       },
     );
@@ -121,11 +121,11 @@ export class WorkspaceProjectManager {
     this.disposables.push(this.apiSender.receive('rag-environment-deleted', onExternalUpdate));
   }
 
-  list(): WorkspaceProjectInfo[] {
+  list(): SandboxTemplateInfo[] {
     return Array.from(this.projects.values());
   }
 
-  get(id: string): WorkspaceProjectInfo {
+  get(id: string): SandboxTemplateInfo {
     const project = this.projects.get(id);
     if (!project) {
       throw new Error(`Workspace project "${id}" not found`);
@@ -133,11 +133,11 @@ export class WorkspaceProjectManager {
     return project;
   }
 
-  async create(options: WorkspaceProjectCreateOptions): Promise<WorkspaceProjectInfo> {
+  async create(options: SandboxTemplateCreateOptions): Promise<SandboxTemplateInfo> {
     await this.validateReferences(options);
 
     const id = this.getSafeId(options.name);
-    const project: WorkspaceProjectInfo = { ...options, id };
+    const project: SandboxTemplateInfo = { ...options, id };
     if (this.projects.has(project.id)) {
       throw new Error(`Workspace project "${project.id}" already exists`);
     }
@@ -156,9 +156,9 @@ export class WorkspaceProjectManager {
     this.apiSender.send('workspace-project-update');
   }
 
-  async update(id: string, options: WorkspaceProjectUpdateOptions): Promise<WorkspaceProjectInfo> {
+  async update(id: string, options: SandboxTemplateUpdateOptions): Promise<SandboxTemplateInfo> {
     const existing = this.get(id);
-    const updated: WorkspaceProjectInfo = { ...existing, ...options, id };
+    const updated: SandboxTemplateInfo = { ...existing, ...options, id };
     await this.validateReferences(updated);
     await this.saveToDisk(updated);
     this.projects.set(id, updated);
@@ -166,7 +166,7 @@ export class WorkspaceProjectManager {
     return updated;
   }
 
-  async analyze(folderPath: string): Promise<WorkspaceProjectAnalysis> {
+  async analyze(folderPath: string): Promise<SandboxTemplateAnalysis> {
     const resolvedPath = resolveHomePath(folderPath);
 
     if (!existsSync(resolvedPath)) {
@@ -185,7 +185,7 @@ export class WorkspaceProjectManager {
     };
   }
 
-  async cloneAndAnalyze(gitUrl: string, targetPath: string): Promise<WorkspaceProjectAnalysis> {
+  async cloneAndAnalyze(gitUrl: string, targetPath: string): Promise<SandboxTemplateAnalysis> {
     const resolvedPath = resolveHomePath(targetPath);
 
     if (existsSync(resolvedPath)) {
@@ -258,7 +258,7 @@ export class WorkspaceProjectManager {
     return result?.stdout.trim() ?? undefined;
   }
 
-  private async validateReferences(options: WorkspaceProjectCreateOptions | WorkspaceProjectInfo): Promise<void> {
+  private async validateReferences(options: SandboxTemplateCreateOptions | SandboxTemplateInfo): Promise<void> {
     const errors: string[] = [];
 
     if (options.skills.length > 0) {
@@ -310,7 +310,7 @@ export class WorkspaceProjectManager {
       }
       try {
         const raw = await readFile(join(dir, entry), 'utf-8');
-        const project = JSON.parse(raw) as WorkspaceProjectInfo;
+        const project = JSON.parse(raw) as SandboxTemplateInfo;
         const sanitized = await this.sanitizeReferences(project);
         this.projects.set(sanitized.id, sanitized);
         if (sanitized !== project) {
@@ -322,7 +322,7 @@ export class WorkspaceProjectManager {
     }
   }
 
-  private async sanitizeReferences(project: WorkspaceProjectInfo): Promise<WorkspaceProjectInfo> {
+  private async sanitizeReferences(project: SandboxTemplateInfo): Promise<SandboxTemplateInfo> {
     const knownSkills = new Set(this.skillManager.listSkills().map(s => s.name));
     const knownServers = new Set((await this.mcpManager.listMCPRemoteServers()).map(s => s.id));
     const knownSecrets = new Set((await this.secretManager.list()).map(s => s.name));
@@ -359,7 +359,7 @@ export class WorkspaceProjectManager {
     }
   }
 
-  private async saveToDisk(project: WorkspaceProjectInfo): Promise<void> {
+  private async saveToDisk(project: SandboxTemplateInfo): Promise<void> {
     await writeFile(this.getFilePath(project.id), JSON.stringify(project, undefined, 2) + '\n', 'utf-8');
   }
 

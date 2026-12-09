@@ -30,7 +30,7 @@ import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { SkillManager } from '/@/plugin/skill/skill-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import type { WorkspaceProjectCreateOptions, WorkspaceProjectInfo } from '/@api/workspace-project-info.js';
+import type { SandboxTemplateCreateOptions, SandboxTemplateInfo } from '/@api/sandbox-template-info.js';
 
 import { WorkspaceProjectManager } from './workspace-project-manager.js';
 
@@ -97,7 +97,7 @@ function createManager(): WorkspaceProjectManager {
   );
 }
 
-const sampleCreateOptions: WorkspaceProjectCreateOptions = {
+const sampleCreateOptions: SandboxTemplateCreateOptions = {
   name: 'My Project',
   folder: '/home/user/project',
   skills: ['skill-a'],
@@ -108,7 +108,7 @@ const sampleCreateOptions: WorkspaceProjectCreateOptions = {
   network: { mode: 'deny' },
 };
 
-const sampleProject: WorkspaceProjectInfo = {
+const sampleProject: SandboxTemplateInfo = {
   id: 'existing-id',
   ...sampleCreateOptions,
 };
@@ -118,7 +118,7 @@ function mockEmptyDir(): void {
   vi.mocked(readdir).mockResolvedValue([] as never);
 }
 
-function mockDirWithProject(...projects: WorkspaceProjectInfo[]): void {
+function mockDirWithProject(...projects: SandboxTemplateInfo[]): void {
   vi.mocked(existsSync).mockReturnValue(true);
   vi.mocked(readdir).mockResolvedValue(projects.map(p => `${p.id}.json`) as never);
   vi.mocked(readFile).mockImplementation(async (path: unknown) => {
@@ -194,7 +194,7 @@ test('init registers all IPC handlers', async () => {
 });
 
 test('init loads projects from disk into cache', async () => {
-  const project2: WorkspaceProjectInfo = { ...sampleProject, id: 'project-2', name: 'Second' };
+  const project2: SandboxTemplateInfo = { ...sampleProject, id: 'project-2', name: 'Second' };
   mockDirWithProject(sampleProject, project2);
   const manager = createManager();
 
@@ -376,7 +376,7 @@ test('update validates references after merge', async () => {
 });
 
 test('init removes invalid skill references from loaded projects', async () => {
-  const projectWithBadSkill: WorkspaceProjectInfo = {
+  const projectWithBadSkill: SandboxTemplateInfo = {
     ...sampleProject,
     skills: ['skill-a', 'deleted-skill'],
   };
@@ -391,7 +391,7 @@ test('init removes invalid skill references from loaded projects', async () => {
 });
 
 test('init removes invalid MCP server references from loaded projects', async () => {
-  const projectWithBadServer: WorkspaceProjectInfo = {
+  const projectWithBadServer: SandboxTemplateInfo = {
     ...sampleProject,
     mcpServers: ['mcp-1', 'deleted-server'],
   };
@@ -406,7 +406,7 @@ test('init removes invalid MCP server references from loaded projects', async ()
 });
 
 test('init removes invalid secret references from loaded projects', async () => {
-  const projectWithBadSecret: WorkspaceProjectInfo = {
+  const projectWithBadSecret: SandboxTemplateInfo = {
     ...sampleProject,
     secrets: ['secret-a', 'deleted-secret'],
   };
@@ -421,7 +421,7 @@ test('init removes invalid secret references from loaded projects', async () => 
 });
 
 test('init removes invalid knowledge references from loaded projects', async () => {
-  const projectWithBadKnowledge: WorkspaceProjectInfo = {
+  const projectWithBadKnowledge: SandboxTemplateInfo = {
     ...sampleProject,
     knowledges: ['knowledge-a', 'deleted-knowledge'],
   };
@@ -445,7 +445,7 @@ test('init does not write to disk when all references are valid', async () => {
 });
 
 test('init removes all invalid references at once and persists', async () => {
-  const projectWithAllBad: WorkspaceProjectInfo = {
+  const projectWithAllBad: SandboxTemplateInfo = {
     ...sampleProject,
     skills: ['skill-a', 'gone-skill'],
     mcpServers: ['gone-server-id'],
@@ -550,7 +550,7 @@ test('secret-manager-update event sanitizes cached projects', async () => {
 });
 
 test('rag-environment-deleted event sanitizes cached projects', async () => {
-  const projectWithKnowledge: WorkspaceProjectInfo = {
+  const projectWithKnowledge: SandboxTemplateInfo = {
     ...sampleProject,
     knowledges: ['knowledge-a'],
   };

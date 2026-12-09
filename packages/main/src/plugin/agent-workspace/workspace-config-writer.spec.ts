@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { AgentWorkspaceCreateOptions, NetworkConfiguration } from '/@api/agent-workspace-info.js';
+import type { AgentSandboxCreateOptions, NetworkConfiguration } from '/@api/agent-sandbox-info.js';
 
 import { HostPresetRegistry } from './host-preset-registry.js';
 import { WorkspaceConfigWriter } from './workspace-config-writer.js';
@@ -36,7 +36,7 @@ function mockEnoent(): NodeJS.ErrnoException {
   return err;
 }
 
-const defaultOptions: AgentWorkspaceCreateOptions = {
+const defaultOptions: AgentSandboxCreateOptions = {
   sourcePath: '/tmp/my-project',
   agent: 'claude',
   model: 'anthropic::claude-sonnet-4::',
@@ -388,7 +388,7 @@ describe('writeWorkspaceConfig', () => {
 
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [
           { name: 'CLAUDE_CODE_USE_VERTEX', value: '1' },
           { name: 'CLOUD_ML_REGION', value: 'us-east5' },
@@ -427,7 +427,7 @@ describe('writeWorkspaceConfig', () => {
 
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [{ name: 'NEW_VAR', value: 'added' }],
       },
     });
@@ -450,7 +450,7 @@ describe('writeWorkspaceConfig', () => {
 
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [
           { name: 'CLOUD_ML_REGION', value: 'new-region' },
           { name: 'NEW_VAR', value: 'added' },
@@ -478,7 +478,7 @@ describe('writeWorkspaceConfig', () => {
 
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         mounts: [
           { host: '$HOME/.config/gcloud/adc.json', target: '$HOME/.config/gcloud/adc.json', ro: false },
           { host: '$HOME/.ssh/config', target: '$HOME/.ssh/config', ro: true },
@@ -503,7 +503,7 @@ describe('writeWorkspaceConfig', () => {
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
       secrets: ['github-token', 'shared-secret'],
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         secrets: ['vertex-creds', 'shared-secret'],
       },
     });
@@ -521,7 +521,7 @@ describe('writeWorkspaceConfig', () => {
 
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [{ name: 'FOO', value: 'bar' }],
       },
     });
@@ -542,7 +542,7 @@ describe('writeWorkspaceConfig', () => {
       ...defaultOptions,
       skills: ['/home/user/.kaiden/skills/kubernetes'],
       network: { mode: 'deny', hosts: ['registry.npmjs.org'] },
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [{ name: 'CLAUDE_CODE_USE_VERTEX', value: '1' }],
         mounts: [{ host: '$HOME/.config/gcloud/adc.json', target: '$HOME/.config/gcloud/adc.json', ro: true }],
       },

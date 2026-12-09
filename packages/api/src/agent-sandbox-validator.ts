@@ -16,13 +16,13 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { SANDBOX_NAME_MAX_LENGTH } from './agent-workspace-info.js';
+import { SANDBOX_NAME_MAX_LENGTH } from './agent-sandbox-info.js';
 
 /**
  * Validation and sanitization helpers for agent workspace (sandbox) names and addon images.
  * Stateless and decorator-free (the renderer build does not support decorators): main binds it as a singleton, the renderer uses a shared instance.
  */
-export class AgentWorkspaceValidator {
+export class AgentSandboxValidator {
   private readonly imageHostRegex = /^[a-zA-Z0-9.-]+(?::\d+)?$/;
   private readonly imagePathComponentRegex = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
   private readonly imageTagRegex = /^\w[\w.-]{0,127}$/;

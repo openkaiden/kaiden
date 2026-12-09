@@ -44,9 +44,9 @@ import type { CatalogModelInfo } from '/@api/model-registry-info';
 import { MIN_GATEWAY_VERSION, type SandboxInfo } from '/@api/openshell-gateway-info';
 import type { ProviderInfo } from '/@api/provider-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 import type { SkillInfo } from '/@api/skill/skill-info';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
 import AgentWorkspaceCreate from './AgentWorkspaceCreate.svelte';
 
@@ -180,7 +180,7 @@ beforeEach(() => {
   vi.mocked(modelCatalogStore.modelSelectionKey).mockImplementation(
     (providerId: string, connectionId: string, label: string): string => `${providerId}::${connectionId}::${label}`,
   );
-  vi.mocked(workspaceProjectsStore).workspaceProjectInfos = writable<readonly WorkspaceProjectInfo[]>([]);
+  vi.mocked(workspaceProjectsStore).workspaceProjectInfos = writable<readonly SandboxTemplateInfo[]>([]);
   vi.mocked(openshellGatewaysStore).openshellGateways = writable([
     {
       canStop: false,
@@ -1629,7 +1629,7 @@ test('Expect Deny All resets to empty host list when switching from Developer Pr
   expect((screen.getByLabelText('Custom host 1') as HTMLInputElement).value).toBe('');
 });
 
-test('Expect createAgentWorkspace called with workspaceConfiguration from settings for selected agent', async () => {
+test('Expect createAgentWorkspace called with sandboxConfiguration from settings for selected agent', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({
     defaultAgent: 'claude',
     defaultAgentSettings: {
@@ -1663,7 +1663,7 @@ test('Expect createAgentWorkspace called with workspaceConfiguration from settin
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'claude',
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [
           { name: 'CLAUDE_CODE_USE_VERTEX', value: '1' },
           { name: 'CLOUD_ML_REGION', value: 'us-east5' },
@@ -1680,7 +1680,7 @@ test('Expect createAgentWorkspace called with workspaceConfiguration from settin
   );
 });
 
-test('Expect workspaceConfiguration undefined when no settings for selected agent', async () => {
+test('Expect sandboxConfiguration undefined when no settings for selected agent', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({
     defaultAgent: 'opencode',
     defaultAgentSettings: {
@@ -1701,12 +1701,12 @@ test('Expect workspaceConfiguration undefined when no settings for selected agen
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'opencode',
-      workspaceConfiguration: undefined,
+      sandboxConfiguration: undefined,
     }),
   );
 });
 
-test('Expect workspaceConfiguration looked up by agent id directly', async () => {
+test('Expect sandboxConfiguration looked up by agent id directly', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({
     defaultAgent: 'claude',
     defaultAgentSettings: {
@@ -1729,14 +1729,14 @@ test('Expect workspaceConfiguration looked up by agent id directly', async () =>
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'claude',
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         environment: [{ name: 'CLAUDE_CODE_USE_VERTEX', value: '1' }],
       },
     }),
   );
 });
 
-test('Expect tilde mount paths normalized to $HOME in workspaceConfiguration', async () => {
+test('Expect tilde mount paths normalized to $HOME in sandboxConfiguration', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({
     defaultAgent: 'claude',
     defaultAgentSettings: {
@@ -1764,7 +1764,7 @@ test('Expect tilde mount paths normalized to $HOME in workspaceConfiguration', a
 
   expect(window.createAgentWorkspace).toHaveBeenCalledWith(
     expect.objectContaining({
-      workspaceConfiguration: {
+      sandboxConfiguration: {
         mounts: [
           {
             host: '$HOME/.config/gcloud/application_default_credentials.json',
@@ -2154,7 +2154,7 @@ test('Expect navigation still called when startWorkspace fails', async () => {
 
 const wizardStepCount = 5;
 
-const sampleProject: WorkspaceProjectInfo = {
+const sampleProject: SandboxTemplateInfo = {
   id: 'my-app',
   name: 'My App',
   description: 'A sample project',
@@ -2167,8 +2167,8 @@ const sampleProject: WorkspaceProjectInfo = {
   network: { mode: 'deny', hosts: ['registry.npmjs.org'] },
 };
 
-function setProjects(projects: WorkspaceProjectInfo[]): void {
-  vi.mocked(workspaceProjectsStore).workspaceProjectInfos = writable<readonly WorkspaceProjectInfo[]>(projects);
+function setProjects(projects: SandboxTemplateInfo[]): void {
+  vi.mocked(workspaceProjectsStore).workspaceProjectInfos = writable<readonly SandboxTemplateInfo[]>(projects);
 }
 
 describe('when projects exist', () => {
@@ -2232,7 +2232,7 @@ describe('when projects exist', () => {
     expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-app');
   });
 
-  test('Expect createAgentWorkspace called with project id', async () => {
+  test('Expect createAgentWorkspace called with template id', async () => {
     render(AgentWorkspaceCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
@@ -2241,13 +2241,13 @@ describe('when projects exist', () => {
 
     expect(window.createAgentWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({
-        project: 'my-app',
+        template: 'my-app',
         sourcePath: '/home/user/my-app',
       }),
     );
   });
 
-  test('Expect createAgentWorkspace called without project when None selected', async () => {
+  test('Expect createAgentWorkspace called without template when None selected', async () => {
     render(AgentWorkspaceCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
@@ -2261,7 +2261,7 @@ describe('when projects exist', () => {
 
     expect(window.createAgentWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({
-        project: undefined,
+        template: undefined,
       }),
     );
   });
@@ -2342,7 +2342,7 @@ describe('when projects exist', () => {
 
 describe('project filesystem mapping', () => {
   test('Expect allow network maps to registries', async () => {
-    const openNetProject: WorkspaceProjectInfo = {
+    const openNetProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'open-net',
       network: { mode: 'allow' },
@@ -2362,7 +2362,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect deny network without hosts mapped to blocked mode', async () => {
-    const blockedProject: WorkspaceProjectInfo = {
+    const blockedProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'blocked',
       network: { mode: 'deny' },
@@ -2377,7 +2377,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect deny network with registry preset hosts mapped to registries mode', async () => {
-    const registryProject: WorkspaceProjectInfo = {
+    const registryProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'registry-preset',
       network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org'] },
@@ -2393,7 +2393,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect deny network with custom hosts mapped to blocked mode', async () => {
-    const customHostsProject: WorkspaceProjectInfo = {
+    const customHostsProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'custom-hosts',
       network: { mode: 'deny', hosts: ['internal.corp.local'] },
@@ -2409,7 +2409,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect Deny All radio checked on networking step after selecting project with custom hosts', async () => {
-    const customHostsProject: WorkspaceProjectInfo = {
+    const customHostsProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'custom-hosts',
       network: { mode: 'deny', hosts: ['internal.corp.local'] },
@@ -2429,7 +2429,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect Developer Preset radio checked on networking step after selecting project with registry preset', async () => {
-    const registryProject: WorkspaceProjectInfo = {
+    const registryProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'registry-preset',
       network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org'] },
@@ -2449,7 +2449,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect home mount mapped to custom file access', async () => {
-    const homeProject: WorkspaceProjectInfo = {
+    const homeProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'home-mount',
       filesystem: { mode: 'custom', mounts: [{ host: '$HOME', target: '$HOME', ro: false }] },
@@ -2465,7 +2465,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect root mount mapped to custom file access', async () => {
-    const rootProject: WorkspaceProjectInfo = {
+    const rootProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'root-mount',
       filesystem: { mode: 'custom', mounts: [{ host: '/', target: '/', ro: false }] },
@@ -2481,7 +2481,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect custom mounts mapped to custom file access', async () => {
-    const customProject: WorkspaceProjectInfo = {
+    const customProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'custom-mounts',
       filesystem: {
@@ -2500,7 +2500,7 @@ describe('project filesystem mapping', () => {
   });
 
   test('Expect empty mounts mapped to workspace file access', async () => {
-    const noMountProject: WorkspaceProjectInfo = {
+    const noMountProject: SandboxTemplateInfo = {
       ...sampleProject,
       id: 'no-mounts',
       filesystem: { mode: 'project', mounts: [] },

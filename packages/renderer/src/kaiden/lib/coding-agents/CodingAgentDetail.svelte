@@ -10,7 +10,7 @@ import { modelSelectionKey } from '/@/kaiden/stores/model-catalog';
 import { catalogModels } from '/@/kaiden/stores/models';
 import IconImage from '/@/lib/appearance/IconImage.svelte';
 import type { AgentInfo } from '/@api/agent-info';
-import type { DefaultPerAgentWorkspaceSettings, DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
+import type { DefaultPerAgentSandboxSettings, DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 
 interface Props {
   agentInfo: AgentInfo;
@@ -32,9 +32,7 @@ let selectedModel: CatalogModelInfo | undefined = $derived(
 
 async function loadSavedModel(): Promise<void> {
   try {
-    const existing = await window.getConfigurationValue<DefaultWorkspaceSettings>(
-      'onboarding.defaultWorkspaceSettings',
-    );
+    const existing = await window.getConfigurationValue<DefaultSandboxSettings>('onboarding.defaultWorkspaceSettings');
     const agentSettings = existing?.defaultAgentSettings?.[agentInfo.id];
     if (agentSettings?.defaultModel) {
       const key = modelSelectionKey(
@@ -66,13 +64,11 @@ async function saveSelection(): Promise<void> {
   if (!selectedModel) return;
   saving = true;
   try {
-    const existing = await window.getConfigurationValue<DefaultWorkspaceSettings>(
-      'onboarding.defaultWorkspaceSettings',
-    );
-    const settings: DefaultWorkspaceSettings = existing ?? {};
+    const existing = await window.getConfigurationValue<DefaultSandboxSettings>('onboarding.defaultWorkspaceSettings');
+    const settings: DefaultSandboxSettings = existing ?? {};
     settings.defaultAgentSettings ??= {};
 
-    const agentSettings: DefaultPerAgentWorkspaceSettings = settings.defaultAgentSettings[agentInfo.id] ?? {};
+    const agentSettings: DefaultPerAgentSandboxSettings = settings.defaultAgentSettings[agentInfo.id] ?? {};
     agentSettings.defaultModel = {
       providerId: selectedModel.providerId,
       connectionId: selectedModel.connectionId,

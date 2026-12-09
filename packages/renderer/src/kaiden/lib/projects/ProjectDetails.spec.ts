@@ -27,7 +27,7 @@ import { initializeDraftFromProject } from '/@/kaiden/stores/agent-workspace-cre
 import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import ProjectDetails from './ProjectDetails.svelte';
 
@@ -43,7 +43,7 @@ const routerStore = writable({
   hash: '',
 });
 
-const sampleProject: WorkspaceProjectInfo = {
+const sampleProject: SandboxTemplateInfo = {
   id: 'my-project',
   name: 'My Project',
   folder: '/home/user/project',

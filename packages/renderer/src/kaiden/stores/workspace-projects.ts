@@ -20,9 +20,9 @@ import type { Writable } from 'svelte/store';
 import { writable } from 'svelte/store';
 
 import { EventStore } from '/@/stores/event-store';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-export const workspaceProjectInfos: Writable<readonly WorkspaceProjectInfo[]> = writable([]);
+export const workspaceProjectInfos: Writable<readonly SandboxTemplateInfo[]> = writable([]);
 
 let readyToUpdate = false;
 
@@ -33,11 +33,11 @@ async function checkForUpdate(eventName: string): Promise<boolean> {
   return readyToUpdate;
 }
 
-const listWorkspaceProjects = (): Promise<readonly WorkspaceProjectInfo[]> => {
+const listWorkspaceProjects = (): Promise<readonly SandboxTemplateInfo[]> => {
   return window.listWorkspaceProjects();
 };
 
-export const workspaceProjectsEventStore = new EventStore<readonly WorkspaceProjectInfo[]>(
+export const workspaceProjectsEventStore = new EventStore<readonly SandboxTemplateInfo[]>(
   'workspace-projects',
   workspaceProjectInfos,
   checkForUpdate,
