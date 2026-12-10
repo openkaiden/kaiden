@@ -43,3 +43,8 @@ allow_unauthenticated_users = true
 signing_key_path = '''{{{gatewayDir}}}/jwt/signing.pem'''
 public_key_path = '''{{{gatewayDir}}}/jwt/public.pem'''
 kid_path = '''{{{gatewayDir}}}/jwt/kid'''
+
+# Pins the credential store key to its default location under the XDG_STATE_HOME Kaiden sets for the
+# gateway (<storage>/state), so stored credentials stay readable if XDG_STATE_HOME changes.
+[openshell.gateway.credential_storage]
+key_encryption_key_path = '''{{{gatewayDir}}}/state/openshell/gateway/credentials/key-encryption-key.bin'''

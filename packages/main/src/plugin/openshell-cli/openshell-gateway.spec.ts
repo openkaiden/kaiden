@@ -991,6 +991,31 @@ describe('createLocalGateway', () => {
     expect(parseToml(writtenContent)).toMatchObject({ openshell: { gateway: { compute_driver: driver } } });
   });
 
+  test.each([
+    'vm',
+    'podman',
+    'docker',
+  ] as const)('pins the credential store key path for a named %s gateway', async driver => {
+    vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.1.5'));
+
+    await gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675, driver });
+
+    const storageDirectory = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev');
+    const configPath = join(storageDirectory, 'gateway.toml');
+    const writtenContent = vi.mocked(writeFile).mock.calls.find(([path]) => path === configPath)?.[1];
+    assert(typeof writtenContent === 'string');
+    expect(parseToml(writtenContent)).toMatchObject({
+      openshell: {
+        gateway: {
+          credential_storage: {
+            key_encryption_key_path: `${storageDirectory}/state/openshell/gateway/credentials/key-encryption-key.bin`,
+          },
+        },
+      },
+    });
+  });
+
   test('sets a short VM driver state_dir for a named VM gateway', async () => {
     vi.mocked(spawn).mockReturnValue(createMockChildProcess());
     vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
@@ -2981,6 +3006,28 @@ describe('gateway config generation', () => {
     expect(writeFile).toHaveBeenCalledWith(GATEWAY_CONFIG_PATH, expect.stringContaining('signing_key_path'), 'utf-8');
     expect(writeFile).toHaveBeenCalledWith(GATEWAY_CONFIG_PATH, expect.stringContaining('public_key_path'), 'utf-8');
     expect(writeFile).toHaveBeenCalledWith(GATEWAY_CONFIG_PATH, expect.stringContaining('kid_path'), 'utf-8');
+  });
+
+  test.each([
+    'vm',
+    'podman',
+    'docker',
+  ] as const)('pins the credential store key path for the default %s gateway', async driver => {
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.1.5'));
+
+    await gateway.start({ driver });
+
+    const writtenContent = vi.mocked(writeFile).mock.calls.find(([path]) => path === GATEWAY_CONFIG_PATH)?.[1];
+    assert(typeof writtenContent === 'string');
+    expect(parseToml(writtenContent)).toMatchObject({
+      openshell: {
+        gateway: {
+          credential_storage: {
+            key_encryption_key_path: `${GATEWAY_STORAGE_DIRECTORY}/state/openshell/gateway/credentials/key-encryption-key.bin`,
+          },
+        },
+      },
+    });
   });
 
   test('pins supervisor image to detected gateway version', async () => {
