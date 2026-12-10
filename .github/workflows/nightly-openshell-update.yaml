@@ -92,19 +92,32 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Check that the matching gateway image is published
         if: steps.sdk.outputs.published == 'true'
+        id: gateway
+        env:
+          LATEST: ${{ steps.latest.outputs.version }}
+        run: |
+          if skopeo inspect --no-tags --raw "docker://quay.io/ai-openshell/gateway:$LATEST" > /dev/null; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::quay.io/ai-openshell/gateway:$LATEST is not published yet; skipping"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.gateway.outputs.published == 'true'
         name: Install pnpm
         with:
           run_install: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.sdk.outputs.published == 'true'
+        if: steps.gateway.outputs.published == 'true'
         with:
           node-version-file: '.nvmrc'
 
       - name: Bump versions and open or update PR
-        if: steps.sdk.outputs.published == 'true'
+        if: steps.gateway.outputs.published == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.KAIDEN_BOT_TOKEN }}
           CURRENT: ${{ steps.current.outputs.version }}
@@ -116,14 +129,15 @@ jobs:
 
           bash .github/scripts/openshell/bump-openshell.sh "$NEW"
 
-          git add extensions/openshell/package.json package.json packages/extension-api/package.json pnpm-lock.yaml
+          git add extensions/openshell/package.json package.json packages/extension-api/package.json pnpm-lock.yaml \
+            extensions/openshell-podman-gateway/src/manager/gateway-container-manager.ts
           git commit -m "chore(deps): bump openshell from $CURRENT to $NEW
 
           Release: https://github.com/NVIDIA/OpenShell/releases/tag/v$NEW"
           git push --force -u origin "$BRANCH_NAME"
 
           TITLE="chore(deps): bump openshell from $CURRENT to $NEW"
-          BODY="Bumps OpenShell and \`@openkaiden/opnshll-sdk\` from \`$CURRENT\` to \`$NEW\`.
+          BODY="Bumps OpenShell and \`@openkaiden/opnshll-sdk\` from \`$CURRENT\` to \`$NEW\`, and pins the podman gateway image to \`quay.io/ai-openshell/gateway:$NEW\` (by digest).
 
           Release: https://github.com/NVIDIA/OpenShell/releases/tag/v$NEW"
           PR_NUMBER=$(gh pr list --head "$BRANCH_NAME" --state open --json number --jq '.[0].number // empty')
