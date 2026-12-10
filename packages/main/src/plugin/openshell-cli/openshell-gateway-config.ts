@@ -20,7 +20,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ConnectOptions } from '@nvidia/openshell-sdk';
+import type { ConnectOptions } from '@ai-openshell/sdk';
 import { injectable } from 'inversify';
 
 import type { GatewayInfo } from '/@api/openshell-gateway-info.js';

@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { SandboxRef } from '@nvidia/openshell-sdk';
+import type { SandboxRef } from '@ai-openshell/sdk';
 import { describe, expect, test } from 'vitest';
 
 import { mapSdkSandboxRef } from './openshell-sdk-sandbox-mapper.js';

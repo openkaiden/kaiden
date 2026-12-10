@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 
 import * as acp from '@agentclientprotocol/sdk';
-import type { ExecInteractiveSession } from '@nvidia/openshell-sdk';
+import type { ExecInteractiveSession } from '@ai-openshell/sdk';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';

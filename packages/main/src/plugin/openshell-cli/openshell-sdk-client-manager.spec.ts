@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { OpenShellClient } from '@nvidia/openshell-sdk';
+import { OpenShellClient } from '@ai-openshell/sdk';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { GatewayMetadata } from '/@api/openshell-gateway-info.js';
@@ -24,7 +24,7 @@ import type { GatewayMetadata } from '/@api/openshell-gateway-info.js';
 import type { OpenshellGatewayConfig } from './openshell-gateway-config.js';
 import { OpenshellSdkClientManager } from './openshell-sdk-client-manager.js';
 
-vi.mock(import('@nvidia/openshell-sdk'));
+vi.mock(import('@ai-openshell/sdk'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-config.js'));
 

@@ -16,14 +16,14 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { create } from '@bufbuild/protobuf';
 import {
   ImportProviderProfilesRequestSchema,
   NetworkAccessPreset,
   NetworkBinarySchema,
   NetworkEndpointSchema,
   ProviderProfileSchema,
-} from '@nvidia/openshell-sdk/raw';
+} from '@ai-openshell/sdk/raw';
+import { create } from '@bufbuild/protobuf';
 import { inject, injectable, multiInject } from 'inversify';
 
 import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';

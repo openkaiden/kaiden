@@ -23,7 +23,7 @@ import {
   NetworkEnforcementMode,
   ProviderCredentialRefreshStrategy,
   ProviderProfileCategory,
-} from '@nvidia/openshell-sdk/raw';
+} from '@ai-openshell/sdk/raw';
 import type {
   OpenShellCLI,
   OpenShellGateway,

@@ -18,9 +18,9 @@
 
 import { randomUUID } from 'node:crypto';
 
+import type { OpenShellClient } from '@ai-openshell/sdk';
+import { ProviderProfileSchema } from '@ai-openshell/sdk/raw';
 import { create } from '@bufbuild/protobuf';
-import type { OpenShellClient } from '@nvidia/openshell-sdk';
-import { ProviderProfileSchema } from '@nvidia/openshell-sdk/raw';
 import type { FileSystemWatcher, InferenceProviderConnection } from '@openkaiden/api';
 import type { IpcMainInvokeEvent } from 'electron';
 import { assert, beforeEach, describe, expect, test, vi } from 'vitest';

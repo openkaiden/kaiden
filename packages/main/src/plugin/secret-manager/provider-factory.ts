@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { OpenShellClient } from '@nvidia/openshell-sdk';
+import type { OpenShellClient } from '@ai-openshell/sdk';
 
 import type { SecretCreateOptions } from '/@api/secret-info.js';
 

@@ -20,8 +20,8 @@ import { readFile } from 'node:fs/promises';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 
-import type { OpenShellClient } from '@nvidia/openshell-sdk';
-import { ProviderCredentialRefreshStrategy } from '@nvidia/openshell-sdk/raw';
+import type { OpenShellClient } from '@ai-openshell/sdk';
+import { ProviderCredentialRefreshStrategy } from '@ai-openshell/sdk/raw';
 import { injectable } from 'inversify';
 
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';

@@ -16,8 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { ProviderProfileSchema } from '@ai-openshell/sdk/raw';
 import { create } from '@bufbuild/protobuf';
-import { ProviderProfileSchema } from '@nvidia/openshell-sdk/raw';
 import { beforeEach, expect, test } from 'vitest';
 
 import { OpenshellProfileOwnership } from '/@/plugin/openshell-cli/openshell-profile-ownership.js';

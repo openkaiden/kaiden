@@ -250,7 +250,7 @@ describe('downloadBinaries', () => {
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.1.11', platform, arch, '/output', digests);
 
     expect(fetch).toHaveBeenCalledWith(
-      `https://github.com/NVIDIA/OpenShell/releases/download/v0.1.11/openshell-driver-podman-${triple}.tar.gz`,
+      `https://github.com/ai-openshell/openshell/releases/download/v0.1.11/openshell-driver-podman-${triple}.tar.gz`,
       expect.any(Object),
     );
     expect(tar.extract).toHaveBeenCalledWith(

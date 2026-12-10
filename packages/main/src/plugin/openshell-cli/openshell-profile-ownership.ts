@@ -16,8 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { type ProviderProfileImportItem, ProviderProfileImportItemSchema } from '@ai-openshell/sdk/raw';
 import { create } from '@bufbuild/protobuf';
-import { type ProviderProfileImportItem, ProviderProfileImportItemSchema } from '@nvidia/openshell-sdk/raw';
 import type { ProviderProfile } from '@openkaiden/api';
 import { injectable } from 'inversify';
 

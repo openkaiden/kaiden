@@ -22,7 +22,7 @@ import { access, lstat, readFile, realpath, rm, writeFile } from 'node:fs/promis
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import type { ExecInteractiveSession, OpenShellClient } from '@nvidia/openshell-sdk';
+import type { ExecInteractiveSession, OpenShellClient } from '@ai-openshell/sdk';
 import type { Agent, AgentWorkspaceConfiguration } from '@openkaiden/api';
 import { Terminal as HeadlessTerminal } from '@xterm/headless';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
