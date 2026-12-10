@@ -31,7 +31,7 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import type * as Timers from 'node:timers/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -300,6 +300,211 @@ describe.each(['default', 'created'])('%s gateway process environment', launch =
       const expectedStorageDir = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name);
       expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(join(expectedStorageDir, 'state'));
     }
+  });
+});
+
+describe('credential store key path', () => {
+  const LOCAL_DEV_STORAGE = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev');
+  const LOCAL_DEV_CONFIG = join(LOCAL_DEV_STORAGE, 'gateway.toml');
+  const CREDENTIAL_KEY_SEGMENTS = ['state', 'openshell', 'gateway', 'credentials', 'key-encryption-key.bin'];
+  const PRE_PIN_CONFIG = '[openshell]\nversion = 2\n\n[openshell.gateway.auth]\nallow_unauthenticated_users = true\n';
+
+  function writtenConfig(configPath: string): string {
+    const content = vi.mocked(writeFile).mock.calls.find(([path]) => path === configPath)?.[1];
+    assert(typeof content === 'string');
+    return content;
+  }
+
+  // The pinned config is written to a uniquely named copy next to gateway.toml, then renamed over it.
+  function isTemporaryConfig(path: unknown): path is string {
+    return (
+      typeof path === 'string' &&
+      /^gateway\.toml\.[0-9a-f-]{36}\.tmp$/.test(basename(path)) &&
+      dirname(path) === LOCAL_DEV_STORAGE
+    );
+  }
+
+  function temporaryConfigWrites(): unknown[][] {
+    return vi.mocked(writeFile).mock.calls.filter(([path]) => isTemporaryConfig(path));
+  }
+
+  function temporaryConfigWrite(): { path: string; content: unknown; options: unknown } {
+    const writes = temporaryConfigWrites();
+    expect(writes).toHaveLength(1);
+    const [path, content, options] = writes[0] ?? [];
+    assert(isTemporaryConfig(path));
+    return { path, content, options };
+  }
+
+  function mockTemporaryConfigWrite(result: () => Promise<void>): void {
+    vi.mocked(writeFile).mockImplementation(path => (isTemporaryConfig(path) ? result() : Promise.resolve()));
+  }
+
+  function expectStartedWithPinWarning(): void {
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(vi.mocked(console.warn)).toHaveBeenCalledWith(
+      expect.stringContaining('unable to pin the credential store key path of "local-dev"'),
+    );
+  }
+
+  // The PID file is read before gateway.toml, so only gateway.toml gets the given content.
+  function mockLocalDevConfig(content: Promise<string>): void {
+    vi.mocked(readFile).mockImplementation(path => (path === LOCAL_DEV_CONFIG ? content : Promise.resolve('')));
+  }
+
+  function mockCreatedLocalDev(): void {
+    vi.mocked(access).mockResolvedValue(undefined);
+    vi.mocked(gatewayManager.getGateway).mockResolvedValue({
+      name: 'local-dev',
+      gateway_endpoint: 'http://127.0.0.1:17675',
+      is_remote: false,
+      gateway_port: 17675,
+    });
+  }
+
+  beforeEach(() => {
+    console.warn = vi.fn();
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.1.11'));
+  });
+
+  test.each(['vm', 'podman', 'docker'] as const)('pins the key of the default %s gateway', async driver => {
+    await gateway.start({ driver });
+
+    expect(parseToml(writtenConfig(GATEWAY_CONFIG_PATH))).toMatchObject({
+      openshell: {
+        gateway: {
+          credential_storage: {
+            key_encryption_key_path: resolve(GATEWAY_STORAGE_DIRECTORY, ...CREDENTIAL_KEY_SEGMENTS),
+          },
+        },
+      },
+    });
+  });
+
+  test('pins an absolute key path when the data folder is relative', async () => {
+    // OpenShell rejects a relative key_encryption_key_path.
+    vi.mocked(directories.getDataDirectory).mockReturnValue('kaiden');
+
+    await gateway.start();
+
+    const content = writtenConfig(join('kaiden', 'openshell-gateways', 'kaiden-local', 'gateway.toml'));
+    const keyPath = /key_encryption_key_path = '''(.+)'''/.exec(content)?.[1];
+    assert(keyPath);
+    expect(isAbsolute(keyPath)).toBe(true);
+    expect(keyPath).toBe(resolve('kaiden', 'openshell-gateways', 'kaiden-local', ...CREDENTIAL_KEY_SEGMENTS));
+  });
+
+  test.each(['vm', 'podman', 'docker'] as const)('pins the key of a new %s gateway', async driver => {
+    await gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675, driver });
+
+    expect(parseToml(writtenConfig(LOCAL_DEV_CONFIG))).toMatchObject({
+      openshell: {
+        gateway: {
+          credential_storage: { key_encryption_key_path: resolve(LOCAL_DEV_STORAGE, ...CREDENTIAL_KEY_SEGMENTS) },
+        },
+      },
+    });
+  });
+
+  test('pins the key of a gateway created by an earlier version before starting it', async () => {
+    mockCreatedLocalDev();
+    mockLocalDevConfig(Promise.resolve(PRE_PIN_CONFIG));
+
+    await gateway.startManagedGateway('local-dev');
+
+    const { path: temporaryPath, content, options } = temporaryConfigWrite();
+    expect(options).toEqual({ encoding: 'utf-8', flag: 'wx' });
+    assert(typeof content === 'string');
+    expect(content.startsWith(PRE_PIN_CONFIG)).toBe(true);
+    expect(parseToml(content)).toMatchObject({
+      openshell: {
+        gateway: {
+          auth: { allow_unauthenticated_users: true },
+          credential_storage: { key_encryption_key_path: resolve(LOCAL_DEV_STORAGE, ...CREDENTIAL_KEY_SEGMENTS) },
+        },
+      },
+    });
+    expect(rename).toHaveBeenCalledWith(temporaryPath, LOCAL_DEV_CONFIG);
+    expect(rm).not.toHaveBeenCalledWith(temporaryPath, expect.anything());
+    expect(vi.mocked(rename).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(spawn).mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  test('leaves the config of a gateway whose credential storage is already set unchanged', async () => {
+    mockCreatedLocalDev();
+    mockLocalDevConfig(
+      Promise.resolve(`${PRE_PIN_CONFIG}\n[openshell.gateway.credential_storage]\nkey_encryption_key_env = "KEK"\n`),
+    );
+
+    await gateway.startManagedGateway('local-dev');
+
+    expect(temporaryConfigWrites()).toEqual([]);
+    expect(rename).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    { reason: 'cannot be read', content: (): Promise<string> => Promise.reject(new Error('EACCES')) },
+    { reason: 'is not valid TOML', content: (): Promise<string> => Promise.resolve('[openshell') },
+    { reason: 'does not have the expected shape', content: (): Promise<string> => Promise.resolve('openshell = 1') },
+    {
+      reason: 'defines the gateway table inline',
+      content: (): Promise<string> =>
+        Promise.resolve('[openshell]\nversion = 2\ngateway = { auth = { allow_unauthenticated_users = true } }\n'),
+    },
+  ])('still starts a created gateway whose config $reason', async ({ content }) => {
+    mockCreatedLocalDev();
+    mockLocalDevConfig(content());
+
+    await gateway.startManagedGateway('local-dev');
+
+    expect(temporaryConfigWrites()).toEqual([]);
+    expect(rename).not.toHaveBeenCalled();
+    expectStartedWithPinWarning();
+  });
+
+  test('keeps the config and still starts a created gateway when writing the pinned config fails', async () => {
+    mockCreatedLocalDev();
+    mockLocalDevConfig(Promise.resolve(PRE_PIN_CONFIG));
+    mockTemporaryConfigWrite(() => Promise.reject(new Error('ENOSPC')));
+
+    await gateway.startManagedGateway('local-dev');
+
+    const { path: temporaryPath } = temporaryConfigWrite();
+    expect(rename).not.toHaveBeenCalled();
+    expect(rm).toHaveBeenCalledWith(temporaryPath, { force: true });
+    expectStartedWithPinWarning();
+  });
+
+  test.each([
+    { cleanup: 'succeeds', rmResult: (): Promise<void> => Promise.resolve() },
+    { cleanup: 'fails', rmResult: (): Promise<void> => Promise.reject(new Error('EBUSY')) },
+  ])('removes its copy and still starts a created gateway when replacing the config fails and cleanup $cleanup', async ({
+    rmResult,
+  }) => {
+    mockCreatedLocalDev();
+    mockLocalDevConfig(Promise.resolve(PRE_PIN_CONFIG));
+    vi.mocked(rename).mockRejectedValue(new Error('EPERM'));
+    vi.mocked(rm).mockImplementation(rmResult);
+
+    await gateway.startManagedGateway('local-dev');
+
+    const { path: temporaryPath } = temporaryConfigWrite();
+    expect(rm).toHaveBeenCalledWith(temporaryPath, { force: true });
+    expectStartedWithPinWarning();
+  });
+
+  test('leaves an existing file with the copy name alone and still starts a created gateway', async () => {
+    mockCreatedLocalDev();
+    mockLocalDevConfig(Promise.resolve(PRE_PIN_CONFIG));
+    mockTemporaryConfigWrite(() => Promise.reject(Object.assign(new Error('EEXIST'), { code: 'EEXIST' })));
+
+    await gateway.startManagedGateway('local-dev');
+
+    expect(rename).not.toHaveBeenCalled();
+    expect(rm).not.toHaveBeenCalled();
+    expectStartedWithPinWarning();
   });
 });
 
@@ -2794,11 +2999,13 @@ describe('migration backup in startCreatedGateway via init()', () => {
       .mockRejectedValueOnce(new Error('not ready'))
       .mockResolvedValue({ status: 'healthy', version: '1.0.0' });
 
-    // First spawn exits immediately (migration error in log file)
+    // First spawn exits immediately (migration error in log file), read after gateway.toml
     Object.defineProperty(failProc, 'exitCode', { value: 1, configurable: true });
-    vi.mocked(readFile).mockResolvedValueOnce(
-      'migration error: migration 7 was previously applied but is missing in the resolved migrations',
-    );
+    vi.mocked(readFile)
+      .mockResolvedValueOnce('')
+      .mockResolvedValueOnce(
+        'migration error: migration 7 was previously applied but is missing in the resolved migrations',
+      );
 
     // init() → startCreatedGateway detects migration error, backs up, notifies,
     // then retries once; the retry (retryProc) succeeds via getGatewayInfo
@@ -3529,9 +3736,13 @@ describe('explicit stop cancels startup recovery', () => {
     Object.defineProperty(fixture.process, 'exitCode', { value: 1, configurable: true });
     fixture.discoverNamedGateway();
     const pending = Promise.withResolvers<string>();
-    vi.mocked(readFile).mockReturnValueOnce(pending.promise);
+    // gateway.toml is read before the gateway is spawned, then the gateway log after it exits.
+    // Its key is already set, so pinning it doesn't rename a copy over it.
+    vi.mocked(readFile)
+      .mockResolvedValueOnce('[openshell.gateway.credential_storage]\nkey_encryption_key_env = "KEK"\n')
+      .mockReturnValueOnce(pending.promise);
     const starting = gateway.init();
-    await vi.waitFor(() => expect(readFile).toHaveBeenCalled());
+    await vi.waitFor(() => expect(readFile).toHaveBeenCalledTimes(2));
     const stopping = gateway.stopAndDrainGateway('local-dev');
     pending.resolve('migration error');
     await Promise.all([starting, stopping]);
