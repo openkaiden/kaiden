@@ -46,14 +46,14 @@ import { type SandboxSecretResult, SecretManager } from '/@/plugin/secret-manage
 import { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import { resolveHomePath } from '/@/plugin/util/resolve-home-path.js';
 import { InteractiveShellCommand } from '/@/plugin/util/shell-command.js';
-import { AgentWorkspaceSettings } from '/@api/agent-workspace/agent-workspace-settings.js';
+import { AgentSandboxSettings } from '/@api/agent-sandbox/agent-sandbox-settings.js';
 import type {
-  AgentWorkspaceConfiguration,
-  AgentWorkspaceCreateOptions,
-  AgentWorkspaceId,
-  AgentWorkspaceSummary,
-} from '/@api/agent-workspace-info.js';
-import { AgentWorkspaceValidator } from '/@api/agent-workspace-validator.js';
+  AgentSandboxConfiguration,
+  AgentSandboxCreateOptions,
+  AgentSandboxId,
+  AgentSandboxSummary,
+} from '/@api/agent-sandbox-info.js';
+import { AgentSandboxValidator } from '/@api/agent-sandbox-validator.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { IConfigurationNode } from '/@api/configuration/models.js';
 import { IConfigurationRegistry } from '/@api/configuration/models.js';
@@ -189,8 +189,8 @@ export class AgentWorkspaceManager implements Disposable {
     private readonly openshellGatewayPoller: OpenshellGatewayPoller,
     @inject(WorkspaceConfigWriter)
     private readonly workspaceConfigWriter: WorkspaceConfigWriter,
-    @inject(AgentWorkspaceValidator)
-    private readonly agentWorkspaceValidator: AgentWorkspaceValidator,
+    @inject(AgentSandboxValidator)
+    private readonly agentWorkspaceValidator: AgentSandboxValidator,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -200,7 +200,7 @@ export class AgentWorkspaceManager implements Disposable {
     return join(this.directories.getAgentWorkspacesConfigDirectory(), gateway, sandboxName);
   }
 
-  async create(options: AgentWorkspaceCreateOptions): Promise<AgentWorkspaceId> {
+  async create(options: AgentSandboxCreateOptions): Promise<AgentSandboxId> {
     const suffix = options.name ? ` "${options.name}"` : '';
     const task = this.taskManager.createTask({ title: `Creating sandbox${suffix}` });
     task.state = 'running';
@@ -305,12 +305,12 @@ export class AgentWorkspaceManager implements Disposable {
   }
 
   private async createOpenshell(
-    options: AgentWorkspaceCreateOptions,
+    options: AgentSandboxCreateOptions,
     gateway: GatewayInfo,
     sandboxName: string,
     agent: Agent,
     secretResult?: SandboxSecretResult,
-  ): Promise<AgentWorkspaceId> {
+  ): Promise<AgentSandboxId> {
     const connectionInfo = this.providerRegistry.getInferenceConnectionCredentials(options.model);
 
     const modelName = options.model.split('::')[1] ?? '';
@@ -373,7 +373,7 @@ export class AgentWorkspaceManager implements Disposable {
         [AGENT_LABEL]: options.agent,
         ...(secretResult?.secretName ? { [SECRET_LABEL]: secretResult.secretName } : {}),
         ...(secretResult?.clonedProfile ? { [PROFILE_LABEL]: secretResult.clonedProfile } : {}),
-        ...(options.project ? encodeWorkspaceLabels(options.project, PROJECT_LABEL) : {}),
+        ...(options.template ? encodeWorkspaceLabels(options.template, PROJECT_LABEL) : {}),
         ...(options.addonImages?.length
           ? encodeWorkspaceLabels(options.addonImages.join(','), ADDON_IMAGES_LABEL)
           : {}),
@@ -469,7 +469,7 @@ export class AgentWorkspaceManager implements Disposable {
 
   private async buildOpenshellFilesystem(
     sourcePath: string | undefined,
-    workspace: AgentWorkspaceConfiguration,
+    workspace: AgentSandboxConfiguration,
     supportsMounts: boolean,
   ): Promise<{ uploads: OpenshellUpload[]; mounts: OpenshellBindMount[] }> {
     const { uploads, mounts } = await partitionOpenshellUploads(
@@ -596,11 +596,11 @@ export class AgentWorkspaceManager implements Disposable {
    * the inference connection.
    */
   async ensureModelSecret(
-    options: AgentWorkspaceCreateOptions,
+    options: AgentSandboxCreateOptions,
     sandboxName: string,
     agentCommand: string,
   ): Promise<SandboxSecretResult | undefined> {
-    if (options.workspaceConfiguration?.secrets?.length) {
+    if (options.sandboxConfiguration?.secrets?.length) {
       return undefined;
     }
 
@@ -608,7 +608,7 @@ export class AgentWorkspaceManager implements Disposable {
   }
 
   private async ensureModelSecretFromConfig(
-    options: AgentWorkspaceCreateOptions,
+    options: AgentSandboxCreateOptions,
     sandboxName: string,
     agentCommand: string,
   ): Promise<SandboxSecretResult | undefined> {
@@ -625,7 +625,7 @@ export class AgentWorkspaceManager implements Disposable {
     return result;
   }
 
-  async remove(id: string, gateway: string): Promise<AgentWorkspaceId> {
+  async remove(id: string, gateway: string): Promise<AgentSandboxId> {
     const workspaces = await this.listOpenshellSandboxes(gateway);
     const workspace = workspaces.flatMap(entry => entry.sandboxes).find(ws => ws.id === id);
     const workspaceName = workspace?.name ?? id;
@@ -713,7 +713,7 @@ export class AgentWorkspaceManager implements Disposable {
       : this.getGlobalConfigDir(gatewayName, sandbox.name);
   }
 
-  async getConfiguration(id: string): Promise<AgentWorkspaceConfiguration> {
+  async getConfiguration(id: string): Promise<AgentSandboxConfiguration> {
     const workspaces = await this.listOpenshellSandboxes();
     const match = this.findSandboxWithGateway(workspaces, id);
     if (!match) {
@@ -722,16 +722,16 @@ export class AgentWorkspaceManager implements Disposable {
     const configPath = join(this.resolveConfigDir(match.sandbox, match.gatewayName), 'workspace.json');
     try {
       const content = await readFile(configPath, 'utf-8');
-      return JSON.parse(content) as AgentWorkspaceConfiguration;
+      return JSON.parse(content) as AgentSandboxConfiguration;
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return {} as AgentWorkspaceConfiguration;
+        return {} as AgentSandboxConfiguration;
       }
       throw error;
     }
   }
 
-  async updateConfiguration(id: string, config: Partial<AgentWorkspaceConfiguration>): Promise<void> {
+  async updateConfiguration(id: string, config: Partial<AgentSandboxConfiguration>): Promise<void> {
     const workspaces = await this.listOpenshellSandboxes();
     const match = this.findSandboxWithGateway(workspaces, id);
     if (!match) {
@@ -744,7 +744,7 @@ export class AgentWorkspaceManager implements Disposable {
     this.apiSender.send('agent-workspace-update');
   }
 
-  async updateSummary(id: string, update: Pick<AgentWorkspaceSummary, 'name'>): Promise<void> {
+  async updateSummary(id: string, update: Pick<AgentSandboxSummary, 'name'>): Promise<void> {
     const instancesPath = join(homedir(), '.kdn', 'instances.json');
     const raw = await readFile(instancesPath, 'utf-8');
     const instances: unknown[] = JSON.parse(raw) as unknown[];
@@ -792,7 +792,7 @@ export class AgentWorkspaceManager implements Disposable {
     for (const sandbox of sandboxes) {
       if (sandbox.labels) {
         sandbox.sourcePath = decodeWorkspaceLabels(sandbox.labels);
-        sandbox.project = decodeWorkspaceLabels(sandbox.labels, PROJECT_LABEL);
+        sandbox.template = decodeWorkspaceLabels(sandbox.labels, PROJECT_LABEL);
         sandbox.addonImages = decodeWorkspaceLabels(sandbox.labels, ADDON_IMAGES_LABEL)?.split(',');
       }
     }
@@ -1231,11 +1231,11 @@ export class AgentWorkspaceManager implements Disposable {
 
   init(): void {
     const runtimeConfiguration: IConfigurationNode = {
-      id: `preferences.${AgentWorkspaceSettings.SectionName}`,
+      id: `preferences.${AgentSandboxSettings.SectionName}`,
       title: 'Agent Sandbox',
       type: 'object',
       properties: {
-        [`${AgentWorkspaceSettings.SectionName}.${AgentWorkspaceSettings.DefaultBaseImage}`]: {
+        [`${AgentSandboxSettings.SectionName}.${AgentSandboxSettings.DefaultBaseImage}`]: {
           description: 'Default base image for agent sandboxes when the agent does not specify one.',
           type: 'string',
         },
@@ -1259,35 +1259,35 @@ export class AgentWorkspaceManager implements Disposable {
 
     this.ipcHandle(
       'agent-workspace:create',
-      async (_listener: unknown, options: AgentWorkspaceCreateOptions): Promise<AgentWorkspaceId> => {
+      async (_listener: unknown, options: AgentSandboxCreateOptions): Promise<AgentSandboxId> => {
         return this.create(options);
       },
     );
 
     this.ipcHandle(
       'agent-workspace:remove',
-      async (_listener: unknown, id: string, gateway: string): Promise<AgentWorkspaceId> => {
+      async (_listener: unknown, id: string, gateway: string): Promise<AgentSandboxId> => {
         return this.remove(id, gateway);
       },
     );
 
     this.ipcHandle(
       'agent-workspace:getConfiguration',
-      async (_listener: unknown, id: string): Promise<AgentWorkspaceConfiguration> => {
+      async (_listener: unknown, id: string): Promise<AgentSandboxConfiguration> => {
         return this.getConfiguration(id);
       },
     );
 
     this.ipcHandle(
       'agent-workspace:updateConfiguration',
-      async (_listener: unknown, id: string, config: Partial<AgentWorkspaceConfiguration>): Promise<void> => {
+      async (_listener: unknown, id: string, config: Partial<AgentSandboxConfiguration>): Promise<void> => {
         return this.updateConfiguration(id, config);
       },
     );
 
     this.ipcHandle(
       'agent-workspace:updateSummary',
-      async (_listener: unknown, id: string, update: Pick<AgentWorkspaceSummary, 'name'>): Promise<void> => {
+      async (_listener: unknown, id: string, update: Pick<AgentSandboxSummary, 'name'>): Promise<void> => {
         return this.updateSummary(id, update);
       },
     );

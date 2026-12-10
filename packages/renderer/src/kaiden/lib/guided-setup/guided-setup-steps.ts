@@ -21,7 +21,7 @@ import { faRobot } from '@fortawesome/free-solid-svg-icons';
 import type { Component } from 'svelte';
 
 import type { AgentInfo } from '/@api/agent-info';
-import type { DefaultWorkspaceModelSettings, DefaultWorkspaceSettings } from '/@api/onboarding-settings-info';
+import type { DefaultSandboxModelSettings, DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 
 import GuidedSetupPage from './GuidedSetupPage.svelte';
 
@@ -29,8 +29,8 @@ export type CliAgent = AgentInfo['id'];
 
 export interface OnboardingState {
   agent: CliAgent;
-  model?: DefaultWorkspaceModelSettings;
-  workspaceSetting: DefaultWorkspaceSettings;
+  model?: DefaultSandboxModelSettings;
+  workspaceSetting: DefaultSandboxSettings;
   beforeAdvance?: () => Promise<boolean>;
 }
 

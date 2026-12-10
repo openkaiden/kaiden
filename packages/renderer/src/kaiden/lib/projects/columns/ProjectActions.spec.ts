@@ -24,14 +24,14 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { initializeDraftFromProject } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import ProjectActions from './ProjectActions.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/agent-workspace-create-draft.svelte'));
 
-const sampleProject: WorkspaceProjectInfo = {
+const sampleProject: SandboxTemplateInfo = {
   id: 'my-project',
   name: 'My Project',
   folder: '/home/user/project',

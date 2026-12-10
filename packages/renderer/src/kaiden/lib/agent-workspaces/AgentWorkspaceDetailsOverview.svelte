@@ -16,13 +16,13 @@ import { catalogModels } from '/@/kaiden/stores/models';
 import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
 import { skillInfos } from '/@/kaiden/stores/skills';
 import IconImage from '/@/lib/appearance/IconImage.svelte';
-import type { AgentWorkspaceConfiguration } from '/@api/agent-workspace-info';
+import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 
 import { getAgentId, getReferenceTime, isActiveWorkspace } from './workspace-utils';
 
 interface Props {
   workspaceSummary: SandboxInfoWithGateway | undefined;
-  configuration: AgentWorkspaceConfiguration;
+  configuration: AgentSandboxConfiguration;
 }
 
 let { workspaceSummary, configuration }: Props = $props();

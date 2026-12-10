@@ -24,9 +24,9 @@ import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
-import type { NetworkConfiguration } from '/@api/agent-workspace-info';
+import type { NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { ModelInfo } from '/@api/model-registry-info';
-import type { FilesystemConfiguration, WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { FilesystemConfiguration, SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 export const WORKSPACE_REGISTRY_HOSTS = ['registry.npmjs.org', 'pypi.python.org'];
 
@@ -141,7 +141,7 @@ function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
   }
 }
 
-export function applyProjectToDraft(project: WorkspaceProjectInfo): void {
+export function applyProjectToDraft(project: SandboxTemplateInfo): void {
   wizard.draft.selectedProjectId = project.id;
   wizard.draft.sourcePath = project.folder;
   wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(project.name);
@@ -155,7 +155,7 @@ export function applyProjectToDraft(project: WorkspaceProjectInfo): void {
 }
 
 /** Opens the project in the wizard with fresh workspace details while preserving runtime choices. */
-export function initializeDraftFromProject(project: WorkspaceProjectInfo): void {
+export function initializeDraftFromProject(project: SandboxTemplateInfo): void {
   applyProjectToDraft(project);
   wizard.draft.description = '';
   wizard.draft.configAction = 'merge';

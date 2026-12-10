@@ -24,9 +24,9 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import * as secretVaultStore from '/@/kaiden/stores/secret-vault';
 import * as skillsStore from '/@/kaiden/stores/skills';
+import type { SandboxTemplateAnalysis, SandboxTemplateInfo } from '/@api/sandbox-template-info';
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 import type { SkillInfo } from '/@api/skill/skill-info';
-import type { WorkspaceProjectAnalysis, WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
 import ProjectCreate from './ProjectCreate.svelte';
 
@@ -73,7 +73,7 @@ test('step counter shows Step 1 of 5', () => {
 });
 
 test('navigates to review step after analyze with local path', async () => {
-  const analysisResult: WorkspaceProjectAnalysis = {
+  const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     description: 'A project',
     folder: '/home/user/my-project',
@@ -94,7 +94,7 @@ test('navigates to review step after analyze with local path', async () => {
 });
 
 test('secrets step shows all vault secrets selected by default', async () => {
-  const analysisResult: WorkspaceProjectAnalysis = {
+  const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
@@ -125,7 +125,7 @@ test('secrets step shows all vault secrets selected by default', async () => {
 });
 
 test('skills step shows all enabled skills selected by default', async () => {
-  const analysisResult: WorkspaceProjectAnalysis = {
+  const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
@@ -161,12 +161,12 @@ test('skills step shows all enabled skills selected by default', async () => {
 });
 
 test('passes selected skills and secrets to createWorkspaceProject', async () => {
-  const analysisResult: WorkspaceProjectAnalysis = {
+  const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
   vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
-  vi.mocked(window.createWorkspaceProject).mockResolvedValue({} as unknown as WorkspaceProjectInfo);
+  vi.mocked(window.createWorkspaceProject).mockResolvedValue({} as unknown as SandboxTemplateInfo);
 
   render(ProjectCreate);
 
@@ -209,12 +209,12 @@ test('passes selected skills and secrets to createWorkspaceProject', async () =>
 });
 
 test('passes deselected secrets to createWorkspaceProject', async () => {
-  const analysisResult: WorkspaceProjectAnalysis = {
+  const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
   vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
-  vi.mocked(window.createWorkspaceProject).mockResolvedValue({} as unknown as WorkspaceProjectInfo);
+  vi.mocked(window.createWorkspaceProject).mockResolvedValue({} as unknown as SandboxTemplateInfo);
 
   render(ProjectCreate);
 

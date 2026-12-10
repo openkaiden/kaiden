@@ -24,21 +24,21 @@ import { injectable } from 'inversify';
 
 import type { WorkspaceRequirements } from '/@/plugin/mcp/package/mcp-spawner.js';
 import { mcpSpawnerFactoryRegistry } from '/@/plugin/mcp/package/mcp-spawner-factory-registry.js';
-import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
+import type { AgentSandboxCreateOptions } from '/@api/agent-sandbox-info.js';
 
 export type WorkspaceConfiguration = workspaceComponents['schemas']['WorkspaceConfiguration'];
 
 @injectable()
 export class WorkspaceConfigWriter {
   async writeWorkspaceConfig(
-    options: AgentWorkspaceCreateOptions,
+    options: AgentSandboxCreateOptions,
     overrideConfigDir?: string,
   ): Promise<WorkspaceConfiguration> {
     const mcpServers = options.mcp?.servers;
     const mcpCommands = options.mcp?.commands;
     const hasSkills = !!options.skills?.length;
     const hasMcp = !!mcpServers?.length || !!mcpCommands?.length;
-    const hasWsConfig = !!options.workspaceConfiguration;
+    const hasWsConfig = !!options.sandboxConfiguration;
     const hasMounts = !!options.mounts?.length;
 
     if (!overrideConfigDir && !options.sourcePath) {
@@ -59,7 +59,7 @@ export class WorkspaceConfigWriter {
     }
 
     if (hasWsConfig) {
-      const wc = options.workspaceConfiguration!;
+      const wc = options.sandboxConfiguration!;
       if (wc.environment?.length) {
         const merged = [...(existing.environment ?? []), ...wc.environment];
         const seen = new Set<string>();
@@ -98,7 +98,7 @@ export class WorkspaceConfigWriter {
       existing.network = options.network;
     }
 
-    const wsConfigSecrets = options.workspaceConfiguration?.secrets ?? [];
+    const wsConfigSecrets = options.sandboxConfiguration?.secrets ?? [];
     const explicitSecrets = options.secrets ?? [];
     if (explicitSecrets.length > 0 || wsConfigSecrets.length > 0) {
       const mergedSecrets = [...new Set([...explicitSecrets, ...wsConfigSecrets])];
