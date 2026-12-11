@@ -18,6 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
+import type { HostPreset } from '@openkaiden/api';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
@@ -25,6 +26,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { initializeDraftFromProject, resetDraft, wizard } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
 import * as agentsStore from '/@/kaiden/stores/agents';
+import * as hostPresetsStore from '/@/kaiden/stores/host-presets';
 import * as mcpStore from '/@/kaiden/stores/mcp-remote-servers';
 import * as modelCatalogStore from '/@/kaiden/stores/model-catalog';
 import * as modelsStore from '/@/kaiden/stores/models';
@@ -50,6 +52,7 @@ import AgentWorkspaceCreate from './AgentWorkspaceCreate.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/agents'));
+vi.mock(import('/@/kaiden/stores/host-presets'));
 vi.mock(import('/@/kaiden/stores/skills'));
 vi.mock(import('/@/kaiden/stores/mcp-remote-servers'));
 vi.mock(import('/@/kaiden/stores/secret-vault'));
@@ -162,6 +165,7 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(skillsStore).skillInfos = writable<SkillInfo[]>([]);
+  vi.mocked(hostPresetsStore).hostPresets = writable<HostPreset[]>([]);
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<MCPRemoteServerInfo[]>([]);
   vi.mocked(secretVaultStore).secretVaultInfos = writable<readonly SecretVaultInfo[]>([]);
   setProviders([mockAnthropicProvider]);
@@ -1492,6 +1496,68 @@ test('Expect createAgentWorkspace splits MCP servers into remote and command ent
       },
     }),
   );
+});
+
+describe('host presets', () => {
+  beforeEach(() => {
+    vi.mocked(hostPresetsStore).hostPresets = writable<HostPreset[]>([
+      {
+        id: 'github',
+        name: 'GitHub',
+        description: 'Clone repositories',
+        hosts: [{ hostname: 'github.com' }, { hostname: '*.github.com' }],
+      },
+      { id: 'npm', name: 'npm', hosts: [{ hostname: 'registry.npmjs.org' }] },
+    ]);
+  });
+
+  test('Expect registered presets listed with their hosts and none selected', async () => {
+    render(AgentWorkspaceCreate);
+
+    await navigateToNetworkingStep();
+
+    expect(screen.getByText('Host Presets')).toBeInTheDocument();
+    expect(screen.getByText('Clone repositories · github.com, *.github.com')).toBeInTheDocument();
+    expect(screen.getByText('registry.npmjs.org')).toBeInTheDocument();
+    expect(screen.getByText('0 of 2 selected')).toBeInTheDocument();
+  });
+
+  test('Expect ids of the selected presets passed to createAgentWorkspace', async () => {
+    render(AgentWorkspaceCreate);
+
+    await navigateToNetworkingStep();
+    await fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
+
+    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org'] },
+        hostPresets: ['github'],
+      }),
+    );
+  });
+
+  test('Expect no preset passed to createAgentWorkspace when none is selected', async () => {
+    render(AgentWorkspaceCreate);
+
+    await navigateToNetworkingStep();
+    await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
+
+    expect(window.createAgentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ hostPresets: undefined }));
+  });
+
+  test('Expect selected presets not passed to createAgentWorkspace when the network is not restricted', async () => {
+    render(AgentWorkspaceCreate);
+
+    await navigateToNetworkingStep();
+    await fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Use Agent mode' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
+
+    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ network: undefined, hostPresets: undefined }),
+    );
+  });
 });
 
 test('Expect createAgentWorkspace called with custom hosts only for Deny All with custom host', async () => {

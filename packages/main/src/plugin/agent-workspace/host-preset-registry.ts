@@ -55,4 +55,16 @@ export class HostPresetRegistry {
   getHostPresets(): ReadonlyArray<HostPreset> {
     return Array.from(this.presets.values());
   }
+
+  /** Hostnames of all the given presets, without duplicates. Throws if one of the presets is not registered. */
+  getHostnames(presetIds: readonly string[]): string[] {
+    const hostnames = presetIds.flatMap(id => {
+      const preset = this.presets.get(id);
+      if (!preset) {
+        throw new Error(`Host preset with id '${id}' is not registered`);
+      }
+      return preset.hosts.map(host => host.hostname);
+    });
+    return [...new Set(hostnames)];
+  }
 }

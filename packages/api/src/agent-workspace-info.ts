@@ -83,4 +83,10 @@ export interface AgentWorkspaceCreateOptions {
    * Defaults to no extra addon images.
    */
   addonImages?: string[];
+  /**
+   * Ids of the registered host presets whose hosts are added to the workspace network configuration.
+   * Has no effect on a workspace whose network mode is `allow`, which is not limited to a list of hosts.
+   * Defaults to no host preset.
+   */
+  hostPresets?: string[];
 }

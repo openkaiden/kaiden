@@ -18,6 +18,7 @@
 
 import { assert, beforeEach, describe, expect, test } from 'vitest';
 
+import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
@@ -55,6 +56,7 @@ beforeEach(() => {
   mcpRemoteServerInfos.set([]);
   secretVaultInfos.set([]);
   ragEnvironments.set([]);
+  hostPresets.set([]);
   resetDraft();
 });
 
@@ -250,6 +252,33 @@ describe('state persistence', () => {
     expect(wizard.draft.sourcePath).toBe('/home/user/project');
     expect(wizard.draft.currentStepIndex).toBe(2);
     expect(wizard.draft.selectedSkillIds).toEqual(['k8s', 'docker']);
+  });
+});
+
+describe('host presets selection', () => {
+  beforeEach(() => {
+    hostPresets.set([
+      { id: 'github', name: 'GitHub', hosts: [{ hostname: 'github.com' }] },
+      { id: 'npm', name: 'npm', hosts: [{ hostname: 'registry.npmjs.org' }] },
+    ]);
+  });
+
+  test('registered presets are not selected by default', () => {
+    expect(wizard.draft.selectedHostPresetIds).toEqual([]);
+    resetDraft();
+    expect(wizard.draft.selectedHostPresetIds).toEqual([]);
+  });
+
+  test('a preset which is no longer registered is unselected', () => {
+    wizard.draft.selectedHostPresetIds = ['github', 'npm'];
+    hostPresets.set([{ id: 'npm', name: 'npm', hosts: [{ hostname: 'registry.npmjs.org' }] }]);
+    expect(wizard.draft.selectedHostPresetIds).toEqual(['npm']);
+  });
+
+  test('selecting a project replaces the selected presets by the project network', () => {
+    wizard.draft.selectedHostPresetIds = ['github'];
+    applyProjectToDraft(project);
+    expect(wizard.draft.selectedHostPresetIds).toEqual([]);
   });
 });
 

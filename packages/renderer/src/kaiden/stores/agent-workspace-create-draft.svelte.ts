@@ -20,6 +20,7 @@ import { get } from 'svelte/store';
 
 import { agentWorkspaceValidator } from '/@/kaiden/lib/agent-workspaces/agent-workspace-validator';
 import type { CustomMount } from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceCreateStepFileSystem.svelte';
+import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
@@ -45,6 +46,7 @@ interface WorkspaceCreateDraft {
   selectedNetwork: string;
   customMounts: CustomMount[];
   hostsByMode: Record<string, string[]>;
+  selectedHostPresetIds: string[];
   nameManuallyEdited: boolean;
   descriptionOpen: boolean;
   projectOpen: boolean;
@@ -76,6 +78,7 @@ function createInitialDraft(): WorkspaceCreateDraft {
       registries: [...WORKSPACE_REGISTRY_HOSTS],
       blocked: [''],
     },
+    selectedHostPresetIds: [],
     nameManuallyEdited: false,
     descriptionOpen: false,
     projectOpen: false,
@@ -150,6 +153,7 @@ export function applyProjectToDraft(project: WorkspaceProjectInfo): void {
   wizard.draft.selectedMcpIds = [...project.mcpServers];
   wizard.draft.selectedSecretIds = [...project.secrets];
   wizard.draft.selectedKnowledgeIds = [...project.knowledges];
+  wizard.draft.selectedHostPresetIds = [];
   applyFilesystemFromProject(project.filesystem);
   applyNetworkFromProject(project.network);
 }
@@ -182,6 +186,12 @@ mcpRemoteServerInfos.subscribe(servers => {
 secretVaultInfos.subscribe(secrets => {
   const available = new Set(secrets.map(s => s.id));
   wizard.draft.selectedSecretIds = wizard.draft.selectedSecretIds.filter(id => available.has(id));
+});
+
+// presets open the sandbox network, so a newly registered one is never selected automatically
+hostPresets.subscribe(presets => {
+  const available = new Set(presets.map(p => p.id));
+  wizard.draft.selectedHostPresetIds = wizard.draft.selectedHostPresetIds.filter(id => available.has(id));
 });
 
 let prevKnowledge: Set<string> | undefined;

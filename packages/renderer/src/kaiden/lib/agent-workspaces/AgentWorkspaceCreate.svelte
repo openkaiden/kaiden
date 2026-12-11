@@ -13,6 +13,7 @@ import {
   WORKSPACE_REGISTRY_HOSTS,
 } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
 import { agentInfos } from '/@/kaiden/stores/agents';
+import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { disabledModels, isModelEnabled, modelKey } from '/@/kaiden/stores/model-catalog';
 import { catalogModels } from '/@/kaiden/stores/models';
@@ -78,6 +79,7 @@ function clearProject(): void {
   wizard.draft.selectedNetwork = 'registries';
   wizard.draft.customMounts = [{ host: '', target: '', ro: false }];
   wizard.draft.hostsByMode = { registries: [...WORKSPACE_REGISTRY_HOSTS], blocked: [''] };
+  wizard.draft.selectedHostPresetIds = [];
   wizard.draft.customImage = '';
 }
 
@@ -116,6 +118,14 @@ let knowledgeItems: ChecklistItem[] = $derived(
         description: [providerName, sourcesLabel].filter(Boolean).join(' · '),
       };
     }),
+);
+
+let hostPresetItems: ChecklistItem[] = $derived(
+  $hostPresets.map(p => ({
+    id: p.id,
+    name: p.name,
+    description: [p.description, p.hosts.map(h => h.hostname).join(', ')].filter(Boolean).join(' · '),
+  })),
 );
 
 // --- Form state (backed by persistent draft store) ---
@@ -501,6 +511,8 @@ function startWorkspace(): void {
       description: draftSnapshot.description || undefined,
       skills: selectedSkillPaths.length > 0 ? selectedSkillPaths : undefined,
       network,
+      hostPresets:
+        network && draftSnapshot.selectedHostPresetIds.length > 0 ? draftSnapshot.selectedHostPresetIds : undefined,
       secrets: draftSnapshot.selectedSecretIds.length > 0 ? [...draftSnapshot.selectedSecretIds] : undefined,
       mounts,
       mcp: hasMcp
@@ -597,7 +609,9 @@ function startWorkspace(): void {
                 customHosts={customHosts}
                 onAddCustomHost={addCustomHost}
                 onRemoveCustomHost={removeCustomHost}
-                onUpdateCustomHost={updateCustomHost} />
+                onUpdateCustomHost={updateCustomHost}
+                {hostPresetItems}
+                bind:selectedHostPresetIds={wizard.draft.selectedHostPresetIds} />
             {/if}
           </div>
 

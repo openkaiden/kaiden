@@ -3,6 +3,9 @@ import { faPlus, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import { Button, Input } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
+import type { ChecklistItem } from '/@/lib/ui/ChecklistPanel.svelte';
+import ChecklistPanel from '/@/lib/ui/ChecklistPanel.svelte';
+
 export interface NetworkAccessOption {
   value: string;
   name: string;
@@ -58,6 +61,8 @@ interface Props {
   onRemoveCustomHost: (index: number) => void;
   onUpdateCustomHost: (index: number, value: string) => void;
   onchange?: (selected: string) => void;
+  hostPresetItems?: ChecklistItem[];
+  selectedHostPresetIds?: string[];
 }
 
 let {
@@ -67,6 +72,8 @@ let {
   onRemoveCustomHost,
   onUpdateCustomHost,
   onchange,
+  hostPresetItems = [],
+  selectedHostPresetIds = $bindable([]),
 }: Props = $props();
 
 let displayedNetworkOptions = $derived(
@@ -145,6 +152,15 @@ let showCustomHosts = $derived(selectedNetwork === 'blocked' || selectedNetwork 
     {/each}
     <Button class="mt-2" icon={faPlus} onclick={onAddCustomHost}>Add Another Host</Button>
   </div>
+  {#if hostPresetItems.length > 0}
+    <div class="mt-4">
+      <ChecklistPanel
+        title="Host Presets"
+        subtitle="Sets of hosts provided by extensions to allow in addition to the hosts above"
+        items={hostPresetItems}
+        bind:selected={selectedHostPresetIds} />
+    </div>
+  {/if}
 {:else}
   <p class="mt-4 text-xs text-[var(--pd-content-card-text)] opacity-70 leading-relaxed max-w-2xl">
     <strong class="text-[var(--pd-modal-text)]">Allowlists and more</strong> — Fine-grained host allowlists and static egress rules live in project or sandbox settings when you need them.
