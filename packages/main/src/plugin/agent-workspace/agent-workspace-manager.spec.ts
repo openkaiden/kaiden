@@ -632,14 +632,25 @@ describe('create – OpenShell mode', () => {
   });
 
   test('attaches the providers of remote MCP servers and resolves their placeholders before uploading', async () => {
-    const credential = { provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' };
+    const url = 'https://mcp.example.com/mcp';
+    const credential = { url, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' };
     vi.mocked(sandboxMcpCredentials.create).mockResolvedValue([credential]);
-    const servers = [{ name: 'github', url: 'https://mcp.example.com/mcp' }];
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mcp: { servers } });
+    const servers = [{ name: 'github', url }];
+    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      mcp: { servers: [{ name: 'github', url }] },
+    });
+    const preWorkspaceStart = vi.fn();
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
 
-    await manager.create({ ...defaultOptions, secrets: ['my-secret'] });
+    await manager.create({ ...defaultOptions, secrets: ['my-secret'], mcp: { servers } });
 
     expect(sandboxMcpCredentials.create).toHaveBeenCalledWith('kaiden', 'my-sandbox', servers);
+    // the agent configuration is generated with the marker, never with the token
+    expect(preWorkspaceStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: { mcp: { servers: [{ name: 'github', url, headers: { Authorization: 'Bearer marker-0' } }] } },
+      }),
+    );
     expect(sdkSandbox.create).toHaveBeenCalledWith(
       expect.objectContaining({ providers: ['my-secret', 'mcp-my-sandbox-0'] }),
     );
@@ -650,6 +661,46 @@ describe('create – OpenShell mode', () => {
     assert(readyOrder !== undefined && resolveOrder !== undefined && uploadOrder !== undefined);
     expect(readyOrder).toBeLessThan(resolveOrder);
     expect(resolveOrder).toBeLessThan(uploadOrder);
+  });
+
+  test('gives no host credential to the MCP servers of the project workspace.json that the user did not select', async () => {
+    const servers = [{ name: 'github', url: 'https://mcp.example.com/mcp' }];
+    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mcp: { servers } });
+    const preWorkspaceStart = vi.fn();
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
+
+    await manager.create({ ...defaultOptions, secrets: ['my-secret'] });
+
+    expect(sandboxMcpCredentials.create).toHaveBeenCalledWith('kaiden', 'my-sandbox', []);
+    expect(preWorkspaceStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: { mcp: { servers: [{ name: 'github', url: 'https://mcp.example.com/mcp' }] } },
+      }),
+    );
+    expect(sdkSandbox.create).toHaveBeenCalledWith(expect.objectContaining({ providers: ['my-secret'] }));
+  });
+
+  test('replaces an Authorization header configured for the workspace by the marker of the host credential', async () => {
+    const url = 'https://mcp.example.com/mcp';
+    vi.mocked(sandboxMcpCredentials.create).mockResolvedValue([
+      { url, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' },
+    ]);
+    const servers = [{ name: 'github', url, headers: { authorization: 'Bearer raw-token', 'X-Other': 'kept' } }];
+    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      mcp: { servers: structuredClone(servers) },
+    });
+    const preWorkspaceStart = vi.fn();
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
+
+    await manager.create({ ...defaultOptions, mcp: { servers } });
+
+    expect(preWorkspaceStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: {
+          mcp: { servers: [{ name: 'github', url, headers: { 'X-Other': 'kept', Authorization: 'Bearer marker-0' } }] },
+        },
+      }),
+    );
   });
 
   test('removes the providers of remote MCP servers when creation fails', async () => {

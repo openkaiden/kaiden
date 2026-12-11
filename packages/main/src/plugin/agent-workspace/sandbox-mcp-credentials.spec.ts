@@ -22,6 +22,7 @@ import type { OpenShellClient } from '@ai-openshell/sdk';
 import { ProviderCredentialRefreshStrategy } from '@ai-openshell/sdk/raw';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 
+import { Emitter } from '/@/plugin/events/emitter.js';
 import { MCPManager } from '/@/plugin/mcp/mcp-manager.js';
 import { MCPOAuthManager } from '/@/plugin/mcp/mcp-oauth-manager.js';
 import { MCPRegistry } from '/@/plugin/mcp/mcp-registry.js';
@@ -73,6 +74,8 @@ const gateways: GatewayInfo[] = ['one', 'two'].map(name => ({
 }));
 
 let credentials: SandboxMcpCredentials;
+// the gateway state manager exposes its events as instance members, which automocking cannot produce
+let gatewaysEmitter: Emitter<readonly GatewayInfo[]>;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -84,9 +87,12 @@ beforeEach(() => {
   vi.mocked(MCPManager.prototype.listMCPRemoteServers).mockResolvedValue([]);
   raw.importProviderProfiles.mockResolvedValue({ imported: true, diagnostics: [] });
   raw.listProviders.mockResolvedValue({ providers: [] });
+  gatewaysEmitter = new Emitter<readonly GatewayInfo[]>();
   credentials = new SandboxMcpCredentials(
     Object.create(OpenshellSdkClientManager.prototype),
-    Object.create(OpenshellGatewayStateManager.prototype),
+    Object.assign(Object.create(OpenshellGatewayStateManager.prototype), {
+      onDidUpdateGateways: gatewaysEmitter.event,
+    }),
     new OpenshellNetworkPolicy(),
     Object.create(MCPOAuthManager.prototype),
     Object.create(MCPManager.prototype),
@@ -97,9 +103,7 @@ beforeEach(() => {
 
 test('create binds the OAuth token of a server to its host and gives the agent a marker', async () => {
   vi.mocked(MCPOAuthManager.prototype.getAccessToken).mockResolvedValue('oauth-token');
-  const servers: { url: string; headers?: Record<string, string> }[] = [{ url: MCP_URL }];
-
-  const created = await credentials.create('kaiden', 'my-sandbox', servers);
+  const created = await credentials.create('kaiden', 'my-sandbox', [{ url: MCP_URL }]);
 
   expect(OpenshellSdkClientManager.prototype.getClient).toHaveBeenCalledWith('kaiden');
   const profile = raw.importProviderProfiles.mock.calls[0]?.[0].profiles[0].profile;
@@ -110,15 +114,7 @@ test('create binds the OAuth token of a server to its host and gives the agent a
       'kdn-network'
     ]?.endpoints ?? [];
   assert(networkEndpoint);
-  expect(profile.endpoints).toEqual([
-    {
-      host: networkEndpoint.host,
-      port: networkEndpoint.port,
-      protocol: networkEndpoint.protocol,
-      access: networkEndpoint.access,
-      allowEncodedSlash: networkEndpoint.allowEncodedSlash,
-    },
-  ]);
+  expect(profile.endpoints).toEqual([networkEndpoint]);
   expect(profile.credentials).toEqual([
     expect.objectContaining({
       envVars: ['MCP_TOKEN_0'],
@@ -139,50 +135,39 @@ test('create binds the OAuth token of a server to its host and gives the agent a
   );
   const [credential] = created;
   assert(credential);
-  expect(credential).toEqual(expect.objectContaining({ provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0' }));
-  // the token itself never reaches the agent configuration
-  expect(servers[0]?.headers).toEqual({ Authorization: `Bearer ${credential.marker}` });
-});
-
-test.each(['Authorization', 'Bearer'])('create uses the bearer token configured in the %s header', async header => {
-  vi.mocked(MCPManager.prototype.listMCPRemoteServers).mockResolvedValue([remoteServer]);
-  vi.mocked(MCPRegistry.prototype.getCredentials).mockResolvedValue({ headers: { [header]: 'Bearer static-token' } });
-
-  await credentials.create('kaiden', 'my-sandbox', [{ url: MCP_URL }]);
-
-  expect(MCPRegistry.prototype.getCredentials).toHaveBeenCalledWith('server-1', 0);
-  expect(raw.createProvider).toHaveBeenCalledWith(
-    expect.objectContaining({ provider: expect.objectContaining({ credentials: { MCP_TOKEN_0: 'static-token' } }) }),
+  expect(credential).toEqual(
+    expect.objectContaining({ url: MCP_URL, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0' }),
   );
+  // the agent configuration gets the marker, never the token
+  expect(credential.marker).not.toContain('oauth-token');
 });
 
-test('create prefers the configured header over the OAuth token, like the host does', async () => {
+test('create prefers the bearer token of the configured header over the OAuth token, like the host does', async () => {
   vi.mocked(MCPManager.prototype.listMCPRemoteServers).mockResolvedValue([remoteServer]);
-  vi.mocked(MCPRegistry.prototype.getCredentials).mockResolvedValue({
-    headers: { Authorization: 'Bearer static-token' },
-  });
+  vi.mocked(MCPRegistry.prototype.getRemoteAuthorization).mockResolvedValue('Bearer static-token');
   vi.mocked(MCPOAuthManager.prototype.getAccessToken).mockResolvedValue('oauth-token');
 
   await credentials.create('kaiden', 'my-sandbox', [{ url: MCP_URL }]);
 
+  expect(MCPRegistry.prototype.getRemoteAuthorization).toHaveBeenCalledWith('server-1', 0);
   expect(raw.createProvider).toHaveBeenCalledWith(
     expect.objectContaining({ provider: expect.objectContaining({ credentials: { MCP_TOKEN_0: 'static-token' } }) }),
   );
 });
 
 test.each([
-  ['is unknown to the host', [], {}],
-  ['has no credentials', [remoteServer], {}],
-  ['uses another kind of authorization', [remoteServer], { Authorization: 'Basic dXNlcjpwYXNz' }],
-])('create leaves a server alone when it %s', async (_label, hostServers, headers) => {
+  ['is unknown to the host', [], undefined, undefined],
+  ['has no credentials', [remoteServer], undefined, undefined],
+  // the host sends this header instead of the OAuth token
+  ['uses another kind of authorization', [remoteServer], 'Basic dXNlcjpwYXNz', 'oauth-token'],
+])('create gives no credential to a server that %s', async (_label, hostServers, authorization, oauthToken) => {
   vi.mocked(MCPManager.prototype.listMCPRemoteServers).mockResolvedValue(hostServers);
-  vi.mocked(MCPRegistry.prototype.getCredentials).mockResolvedValue({ headers });
-  const servers: { url: string; headers?: Record<string, string> }[] = [{ url: MCP_URL }];
+  vi.mocked(MCPRegistry.prototype.getRemoteAuthorization).mockResolvedValue(authorization);
+  vi.mocked(MCPOAuthManager.prototype.getAccessToken).mockResolvedValue(oauthToken);
 
-  expect(await credentials.create('kaiden', 'my-sandbox', servers)).toEqual([]);
+  expect(await credentials.create('kaiden', 'my-sandbox', [{ url: MCP_URL }])).toEqual([]);
 
   expect(raw.createProvider).not.toHaveBeenCalled();
-  expect(servers[0]?.headers).toBeUndefined();
 });
 
 test('create removes what it created and fails when a provider cannot be created', async () => {
@@ -199,6 +184,10 @@ test('create removes what it created and fails when a provider cannot be created
   ).rejects.toThrow('gateway down');
 
   expect(raw.deleteProvider).toHaveBeenCalledWith(expect.objectContaining({ name: 'mcp-my-sandbox-0' }));
+  // the profile left without provider would refuse the next import of its id
+  expect(raw.deleteProviderProfile).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'mcp-my-sandbox-1', allowMissing: true }),
+  );
 });
 
 test('create fails with the diagnostics when the gateway refuses the profile', async () => {
@@ -217,7 +206,7 @@ test('resolve replaces the markers in the agent configuration with the placehold
   await credentials.resolve(
     'kaiden',
     'my-sandbox',
-    [{ provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' }],
+    [{ url: MCP_URL, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' }],
     ['/tmp/config.json'],
   );
 
@@ -229,6 +218,30 @@ test('resolve replaces the markers in the agent configuration with the placehold
   );
 });
 
+test('resolve does not mix up the markers of servers whose index starts with the same digits', async () => {
+  vi.mocked(MCPOAuthManager.prototype.getAccessToken).mockResolvedValue('oauth-token');
+  const created = await credentials.create(
+    'kaiden',
+    'my-sandbox',
+    Array.from({ length: 11 }, () => ({ url: MCP_URL })),
+  );
+  const [first, tenth] = [created[1], created[10]];
+  assert(first && tenth);
+  sandbox.exec.mockImplementation(async (_name: string, command: string[]) => ({
+    exitCode: 0,
+    stdout: Buffer.from(`placeholder:${command[1]}`),
+  }));
+  vi.mocked(readFile).mockResolvedValue(`${tenth.marker} ${first.marker}`);
+
+  await credentials.resolve('kaiden', 'my-sandbox', [first, tenth], ['/tmp/config.json']);
+
+  expect(writeFile).toHaveBeenCalledWith(
+    '/tmp/config.json',
+    'placeholder:MCP_TOKEN_10 placeholder:MCP_TOKEN_1',
+    'utf-8',
+  );
+});
+
 test('resolve fails when the sandbox has no placeholder for a credential', async () => {
   sandbox.exec.mockResolvedValue({ exitCode: 1, stdout: Buffer.from('') });
 
@@ -236,7 +249,7 @@ test('resolve fails when the sandbox has no placeholder for a credential', async
     credentials.resolve(
       'kaiden',
       'my-sandbox',
-      [{ provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' }],
+      [{ url: MCP_URL, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' }],
       ['/tmp/config.json'],
     ),
   ).rejects.toThrow('no placeholder for MCP_TOKEN_0');
@@ -266,6 +279,25 @@ test('remove deletes only the providers and profiles of the sandbox', async () =
   expect(raw.deleteProvider).toHaveBeenCalledWith(expect.objectContaining({ name: 'mcp-my-sandbox-0' }));
   expect(raw.deleteProviderProfile).toHaveBeenCalledTimes(1);
   expect(raw.deleteProviderProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'mcp-my-sandbox-0' }));
+});
+
+test('remove reads every page of providers', async () => {
+  raw.listProviders
+    .mockResolvedValueOnce({
+      providers: [{ metadata: { name: 'model-secret' }, type: 'openai', config: {} }],
+      nextPageToken: 'page-2',
+    })
+    .mockResolvedValueOnce({
+      providers: [
+        { metadata: { name: 'mcp-my-sandbox-0' }, type: 'mcp-my-sandbox-0', config: { 'mcp-sandbox': 'my-sandbox' } },
+      ],
+      nextPageToken: '',
+    });
+
+  await credentials.remove('kaiden', 'my-sandbox');
+
+  expect(raw.listProviders).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: 'page-2' }));
+  expect(raw.deleteProvider).toHaveBeenCalledWith(expect.objectContaining({ name: 'mcp-my-sandbox-0' }));
 });
 
 test('remove does not throw when the gateway fails', async () => {
@@ -326,11 +358,73 @@ test('a gateway that cannot be updated does not prevent the others from getting 
   expect(OpenshellSdkClientManager.prototype.getClient).toHaveBeenCalledWith('two');
 });
 
-test('dispose stops listening to token changes', () => {
+test('a token is written only once the previous update is done, so that the last one obtained stays', async () => {
+  vi.mocked(OpenshellGatewayStateManager.prototype.listGateways).mockReturnValue(gateways.slice(0, 1));
+  vi.mocked(MCPOAuthManager.prototype.getAccessToken).mockResolvedValueOnce('token-2').mockResolvedValueOnce('token-3');
+  const page = {
+    providers: [
+      { metadata: { name: 'p' }, type: 'p', config: { 'mcp-url': MCP_URL }, credentials: { MCP_TOKEN_0: '' } },
+    ],
+  };
+  const firstList = Promise.withResolvers<typeof page>();
+  raw.listProviders.mockReturnValueOnce(firstList.promise).mockResolvedValue(page);
+  const listener = vi.mocked(MCPOAuthManager.prototype.onDidChangeTokens).mock.calls[0]?.[0];
+  assert(listener);
+
+  listener(MCP_URL);
+  listener(MCP_URL);
+  await vi.waitFor(() => expect(raw.listProviders).toHaveBeenCalledTimes(1));
+  // the second update waits for the first one
+  await new Promise(resolve => setImmediate(resolve));
+  expect(raw.listProviders).toHaveBeenCalledTimes(1);
+  firstList.resolve(page);
+
+  await vi.waitFor(() => expect(raw.updateProvider).toHaveBeenCalledTimes(2));
+  expect(raw.updateProvider).toHaveBeenLastCalledWith(
+    expect.objectContaining({ provider: expect.objectContaining({ credentials: { MCP_TOKEN_0: 'token-3' } }) }),
+  );
+});
+
+test('a gateway that is not reachable is skipped, and gets the current tokens once it is back', async () => {
+  const [one, two] = gateways;
+  assert(one && two);
+  const down: GatewayInfo = { ...two, gatewayState: { reachable: false, health: 'unknown', compatible: true } };
+  vi.mocked(OpenshellGatewayStateManager.prototype.listGateways).mockReturnValue([one, down]);
+  vi.mocked(MCPOAuthManager.prototype.getAccessToken).mockResolvedValue('token-2');
+  raw.listProviders.mockResolvedValue({
+    providers: [
+      { metadata: { name: 'p' }, type: 'p', config: { 'mcp-url': MCP_URL }, credentials: { MCP_TOKEN_0: '' } },
+      { metadata: { name: 'model-secret' }, type: 'openai', config: {}, credentials: { KEY: 'secret' } },
+    ],
+  });
+  const listener = vi.mocked(MCPOAuthManager.prototype.onDidChangeTokens).mock.calls[0]?.[0];
+  assert(listener);
+  gatewaysEmitter.fire([one, down]);
+  await vi.waitFor(() => expect(raw.updateProvider).toHaveBeenCalledTimes(1));
+
+  listener(MCP_URL);
+
+  await vi.waitFor(() => expect(raw.updateProvider).toHaveBeenCalledTimes(2));
+  expect(OpenshellSdkClientManager.prototype.getClient).not.toHaveBeenCalledWith('two');
+
+  gatewaysEmitter.fire([one, two]);
+
+  // only the gateway that came back, and only its MCP providers
+  await vi.waitFor(() => expect(raw.updateProvider).toHaveBeenCalledTimes(3));
+  expect(OpenshellSdkClientManager.prototype.getClient).toHaveBeenLastCalledWith('two');
+  expect(raw.updateProvider).not.toHaveBeenCalledWith(
+    expect.objectContaining({ provider: expect.objectContaining({ metadata: { name: 'model-secret' } }) }),
+  );
+});
+
+test('dispose stops listening to token and gateway changes', async () => {
   const [subscription] = vi.mocked(MCPOAuthManager.prototype.onDidChangeTokens).mock.results;
   assert(subscription?.type === 'return');
 
   credentials.dispose();
+  gatewaysEmitter.fire(gateways);
 
   expect(subscription.value.dispose).toHaveBeenCalled();
+  await new Promise(resolve => setImmediate(resolve));
+  expect(OpenshellSdkClientManager.prototype.getClient).not.toHaveBeenCalled();
 });

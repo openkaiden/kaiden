@@ -28,8 +28,11 @@ import type { WebContents } from 'electron';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
-import { SandboxMcpCredentials } from '/@/plugin/agent-workspace/sandbox-mcp-credentials.js';
-import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
+import { type SandboxMcpCredential, SandboxMcpCredentials } from '/@/plugin/agent-workspace/sandbox-mcp-credentials.js';
+import {
+  type WorkspaceConfiguration,
+  WorkspaceConfigWriter,
+} from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import { WritableConfigurationFile } from '/@/plugin/agent-workspace/writable-configuration-file.js';
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -308,6 +311,27 @@ export class AgentWorkspaceManager implements Disposable {
     return [...new Set([...(this.agentRegistry.getAddonImages(agent) ?? []), ...selected])];
   }
 
+  /** Sets the marker of each credential as bearer token of its MCP server in the workspace configuration. */
+  private applyMcpCredentialMarkers(workspace: WorkspaceConfiguration, credentials: SandboxMcpCredential[]): void {
+    for (const server of workspace.mcp?.servers ?? []) {
+      const credential = credentials.find(c => c.url === server.url);
+      if (!credential) {
+        continue;
+      }
+      if (Object.keys(server.headers ?? {}).some(name => name.toLowerCase() === 'authorization')) {
+        console.warn(
+          `[AgentWorkspace] the Authorization header of MCP server '${server.name}' is replaced by its host credential`,
+        );
+      }
+      server.headers = {
+        ...Object.fromEntries(
+          Object.entries(server.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'authorization'),
+        ),
+        Authorization: `Bearer ${credential.marker}`,
+      };
+    }
+  }
+
   private async createOpenshell(
     options: AgentWorkspaceCreateOptions,
     gateway: GatewayInfo,
@@ -324,12 +348,14 @@ export class AgentWorkspaceManager implements Disposable {
     const configDir = options.sourcePath ? undefined : this.getGlobalConfigDir(options.gateway, sandboxName);
     const workspace = await this.workspaceConfigWriter.writeWorkspaceConfig(options, configDir);
     const effectiveImage = workspace.image ?? agent.baseImage;
-    // tokens of remote MCP servers stay on the gateway: the agent configuration gets a placeholder instead
+    // tokens of remote MCP servers stay on the gateway: the agent configuration gets a placeholder instead.
+    // Only for the servers selected by the user: the project workspace.json must not obtain host tokens
     const mcpCredentials = await this.sandboxMcpCredentials.create(
       options.gateway,
       sandboxName,
-      workspace.mcp?.servers ?? [],
+      options.mcp?.servers ?? [],
     );
+    this.applyMcpCredentialMarkers(workspace, mcpCredentials);
     const configurationUploads: OpenshellUpload[] = [];
     const supportsMounts = await this.openshellGateway.supportsMounts(gateway);
 
