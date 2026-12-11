@@ -229,6 +229,20 @@ export class OpenshellNetworkPolicy {
     return endpoint;
   }
 
+  /**
+   * Endpoint giving full HTTP access to a host. Every policy naming that host has to describe it
+   * the same way, or the gateway refuses them: build it here.
+   */
+  buildFullAccessEndpoint(endpoint: ModelEndpoint): NetworkEndpoint {
+    return create(NetworkEndpointSchema, {
+      host: endpoint.host,
+      port: endpoint.port,
+      protocol: 'rest',
+      access: NetworkAccessPreset.FULL,
+      allowEncodedSlash: true,
+    });
+  }
+
   buildPolicyObject(
     network?: NetworkConfiguration,
     modelEndpoint?: string,
@@ -242,15 +256,7 @@ export class OpenshellNetworkPolicy {
         if (!parsed) return [];
 
         const ports = parsed.port === undefined ? [443, 80] : [parsed.port];
-        return ports.map(port =>
-          create(NetworkEndpointSchema, {
-            host: parsed.host,
-            port,
-            protocol: 'rest',
-            access: NetworkAccessPreset.FULL,
-            allowEncodedSlash: true,
-          }),
-        );
+        return ports.map(port => this.buildFullAccessEndpoint({ host: parsed.host, port }));
       });
       if (endpoints.length > 0) {
         networkPolicies[NETWORK_RULE_NAME] = {

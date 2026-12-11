@@ -144,6 +144,17 @@ describe('parseModelEndpoint', () => {
   });
 });
 
+test('buildFullAccessEndpoint describes a host like the network rule of the policy does', () => {
+  const policy = networkPolicy.buildPolicyObject({ mode: 'deny', hosts: ['mcp.example.com:8443'] });
+
+  expect(policy?.networkPolicies?.['kdn-network']?.endpoints).toEqual([
+    networkPolicy.buildFullAccessEndpoint({ host: 'mcp.example.com', port: 8443 }),
+  ]);
+  expect(networkPolicy.buildFullAccessEndpoint({ host: 'mcp.example.com', port: 8443 })).toEqual(
+    expect.objectContaining({ host: 'mcp.example.com', port: 8443, protocol: 'rest', allowEncodedSlash: true }),
+  );
+});
+
 describe('buildPolicyObject', () => {
   test('returns undefined when no network and no model endpoint', () => {
     expect(networkPolicy.buildPolicyObject()).toBeUndefined();
