@@ -61,6 +61,30 @@ describe('HostPresetRegistry', () => {
     expect(registry.getHostPresets()).toStrictEqual([]);
   });
 
+  test('returns the hostnames of the given presets without duplicates', () => {
+    registry.registerHostPreset({
+      id: 'npm',
+      name: 'npm',
+      hosts: [{ hostname: 'registry.npmjs.org' }, { hostname: 'github.com' }],
+    });
+    registry.registerHostPreset({
+      id: 'github',
+      name: 'GitHub',
+      hosts: [{ hostname: 'github.com' }, { hostname: '*.github.com' }],
+    });
+    registry.registerHostPreset({ id: 'other', name: 'Other', hosts: [{ hostname: 'example.com' }] });
+
+    expect(registry.getHostnames(['npm', 'github'])).toStrictEqual([
+      'registry.npmjs.org',
+      'github.com',
+      '*.github.com',
+    ]);
+  });
+
+  test('rejects the hostnames of a preset which is not registered', () => {
+    expect(() => registry.getHostnames(['unknown'])).toThrow(`Host preset with id 'unknown' is not registered`);
+  });
+
   test('init exposes host presets over IPC', async () => {
     const preset: HostPreset = { id: 'registries', name: 'Registries', hosts: [{ hostname: 'registry.npmjs.org' }] };
     registry.init();

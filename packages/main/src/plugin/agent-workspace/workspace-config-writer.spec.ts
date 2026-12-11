@@ -22,11 +22,13 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
+import type { AgentWorkspaceCreateOptions, NetworkConfiguration } from '/@api/agent-workspace-info.js';
 
+import { HostPresetRegistry } from './host-preset-registry.js';
 import { WorkspaceConfigWriter } from './workspace-config-writer.js';
 
 vi.mock(import('node:fs/promises'));
+vi.mock(import('./host-preset-registry.js'));
 
 function mockEnoent(): NodeJS.ErrnoException {
   const err: NodeJS.ErrnoException = new Error('ENOENT');
@@ -45,7 +47,7 @@ let writer: WorkspaceConfigWriter;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  writer = new WorkspaceConfigWriter();
+  writer = new WorkspaceConfigWriter(HostPresetRegistry.prototype);
 });
 
 describe('writeWorkspaceConfig', () => {
@@ -163,6 +165,79 @@ describe('writeWorkspaceConfig', () => {
     const parsed = JSON.parse(call[1]);
     expect(parsed.mcp).toEqual({ servers: [] });
     expect(parsed.network).toEqual({ mode: 'allow' });
+  });
+
+  describe('host presets', () => {
+    beforeEach(() => {
+      vi.mocked(HostPresetRegistry.prototype.getHostnames).mockReturnValue(['github.com', '*.github.com']);
+    });
+
+    test.each<{
+      scenario: string;
+      existing?: NetworkConfiguration;
+      selected?: NetworkConfiguration;
+      expected: NetworkConfiguration;
+    }>([
+      {
+        scenario: 'added to the selected hosts without duplicates',
+        selected: { mode: 'deny', hosts: ['registry.npmjs.org', 'github.com'] },
+        expected: { mode: 'deny', hosts: ['registry.npmjs.org', 'github.com', '*.github.com'] },
+      },
+      {
+        scenario: 'added when all hosts are denied',
+        selected: { mode: 'deny' },
+        expected: { mode: 'deny', hosts: ['github.com', '*.github.com'] },
+      },
+      {
+        scenario: 'added to the hosts of the existing workspace.json when no network is selected',
+        existing: { mode: 'deny', hosts: ['example.com'] },
+        expected: { mode: 'deny', hosts: ['example.com', 'github.com', '*.github.com'] },
+      },
+      {
+        scenario: 'the only hosts when there is no network configuration',
+        expected: { mode: 'deny', hosts: ['github.com', '*.github.com'] },
+      },
+    ])('hosts are $scenario', async ({ existing, selected, expected }) => {
+      vi.mocked(readFile).mockResolvedValue(JSON.stringify({ network: existing }));
+
+      const result = await writer.writeWorkspaceConfig({
+        ...defaultOptions,
+        network: selected,
+        hostPresets: ['github'],
+      });
+
+      expect(HostPresetRegistry.prototype.getHostnames).toHaveBeenCalledWith(['github']);
+      expect(result.network).toEqual(expected);
+      const content = vi.mocked(writeFile).mock.calls[0]?.[1];
+      assert(typeof content === 'string', 'writeFile second argument is not a string');
+      expect(JSON.parse(content).network).toEqual(expected);
+    });
+
+    test('presets are ignored when all hosts are allowed', async () => {
+      vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+      const result = await writer.writeWorkspaceConfig({
+        ...defaultOptions,
+        network: { mode: 'allow' },
+        hostPresets: ['github'],
+      });
+
+      expect(HostPresetRegistry.prototype.getHostnames).not.toHaveBeenCalled();
+      expect(result.network).toEqual({ mode: 'allow' });
+    });
+
+    test('does not write workspace.json when a preset is not registered', async () => {
+      vi.mocked(HostPresetRegistry.prototype.getHostnames).mockImplementation(() => {
+        throw new Error(`Host preset with id 'unknown' is not registered`);
+      });
+      vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+      await expect(
+        writer.writeWorkspaceConfig({ ...defaultOptions, network: { mode: 'deny' }, hostPresets: ['unknown'] }),
+      ).rejects.toThrow(`Host preset with id 'unknown' is not registered`);
+
+      expect(writeFile).not.toHaveBeenCalled();
+    });
   });
 
   test('writes workspace.json with both skills and network', async () => {

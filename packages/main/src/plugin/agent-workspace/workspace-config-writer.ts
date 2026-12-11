@@ -20,8 +20,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { components as workspaceComponents } from '@openkaiden/workspace-configuration';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
+import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
 import type { WorkspaceRequirements } from '/@/plugin/mcp/package/mcp-spawner.js';
 import { mcpSpawnerFactoryRegistry } from '/@/plugin/mcp/package/mcp-spawner-factory-registry.js';
 import type { AgentWorkspaceCreateOptions } from '/@api/agent-workspace-info.js';
@@ -30,6 +31,11 @@ export type WorkspaceConfiguration = workspaceComponents['schemas']['WorkspaceCo
 
 @injectable()
 export class WorkspaceConfigWriter {
+  constructor(
+    @inject(HostPresetRegistry)
+    private readonly hostPresetRegistry: HostPresetRegistry,
+  ) {}
+
   async writeWorkspaceConfig(
     options: AgentWorkspaceCreateOptions,
     overrideConfigDir?: string,
@@ -96,6 +102,14 @@ export class WorkspaceConfigWriter {
     }
     if (options.network !== undefined) {
       existing.network = options.network;
+    }
+    if (options.hostPresets?.length && existing.network?.mode !== 'allow') {
+      const presetHosts = this.hostPresetRegistry.getHostnames(options.hostPresets);
+      existing.network = {
+        ...existing.network,
+        mode: 'deny',
+        hosts: [...new Set([...(existing.network?.hosts ?? []), ...presetHosts])],
+      };
     }
 
     const wsConfigSecrets = options.workspaceConfiguration?.secrets ?? [];

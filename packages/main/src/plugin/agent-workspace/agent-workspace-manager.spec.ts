@@ -29,6 +29,7 @@ import type { IpcMainInvokeEvent, WebContents } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { AgentRegistry } from '/@/plugin/agent-registry.js';
+import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
 import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import type { IPCHandle } from '/@/plugin/api.js';
 import type { Directories } from '/@/plugin/directories.js';
@@ -66,6 +67,7 @@ vi.mock(import('node:fs/promises'));
 vi.mock(import('node:os'));
 vi.mock(import('js-yaml'));
 vi.mock(import('yaml'));
+vi.mock(import('/@/plugin/agent-workspace/host-preset-registry.js'));
 vi.mock(import('/@/plugin/agent-workspace/workspace-config-writer.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
@@ -345,7 +347,7 @@ beforeEach(() => {
     openshellNetworkPolicy,
     TEST_SHELL_COMMAND,
     new OpenshellGatewayPoller(openshellGatewayStateManager),
-    new WorkspaceConfigWriter(),
+    new WorkspaceConfigWriter(HostPresetRegistry.prototype),
     new AgentWorkspaceValidator(),
   );
   manager.init();
