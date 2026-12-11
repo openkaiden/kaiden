@@ -85,7 +85,20 @@ test('cancel replaces sign in while a sign-in is in progress', async () => {
   expect(screen.queryByRole('button', { name: 'Sign in to MCP server' })).not.toBeInTheDocument();
   await fireEvent.click(screen.getByRole('button', { name: 'Cancel sign-in' }));
 
-  expect(window.cancelMcpServerSignIn).toHaveBeenCalledWith('internal:test:package:0');
+  expect(window.cancelMcpServerSignIn).toHaveBeenCalledWith('https://example.com');
+});
+
+test('an error while cancelling the sign-in is reported to the user', async () => {
+  vi.mocked(window.cancelMcpServerSignIn).mockRejectedValue(new Error('cancel failed'));
+  render(MCPServerRemoteListActions, { object: { ...remoteServer, authState: 'in-progress' } });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Cancel sign-in' }));
+
+  await vi.waitFor(() =>
+    expect(window.showMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'error', message: expect.stringContaining('cancel failed') }),
+    ),
+  );
 });
 
 test('clicking sign in calls startMcpServer', async () => {

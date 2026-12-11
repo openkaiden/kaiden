@@ -77,7 +77,7 @@ export class MCPIPCHandler {
     await this.mcpRegistry.stopMCPServer(key);
   }
 
-  protected cancelMCPServerSignIn(_: IpcMainInvokeEvent, key: string): void {
-    this.mcpRegistry.cancelMCPServerSignIn(key);
+  protected cancelMCPServerSignIn(_: IpcMainInvokeEvent, url: string): void {
+    this.mcpRegistry.cancelMCPServerSignIn(url);
   }
 }

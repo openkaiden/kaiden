@@ -46,7 +46,16 @@ async function handleStartStop(): Promise<void> {
 }
 
 async function cancelSignIn(): Promise<void> {
-  await window.cancelMcpServerSignIn(object.id);
+  try {
+    await window.cancelMcpServerSignIn(object.url);
+  } catch (error: unknown) {
+    await window.showMessageBox({
+      title: 'MCP Server',
+      type: 'error',
+      message: `Error while cancelling the sign-in to "${object.name}": ${error instanceof Error ? error.message : String(error)}`,
+      buttons: ['OK'],
+    });
+  }
 }
 
 async function removeMcp(): Promise<void> {

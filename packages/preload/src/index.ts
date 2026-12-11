@@ -2189,8 +2189,8 @@ export function initExposure(): void {
     return ipcInvoke('mcp-manager:stopMCPServer', key);
   });
 
-  contextBridge.exposeInMainWorld('cancelMcpServerSignIn', async (key: string): Promise<void> => {
-    return ipcInvoke('mcp-manager:cancelMCPServerSignIn', key);
+  contextBridge.exposeInMainWorld('cancelMcpServerSignIn', async (url: string): Promise<void> => {
+    return ipcInvoke('mcp-manager:cancelMCPServerSignIn', url);
   });
 
   // can't send configuration object as it is not serializable

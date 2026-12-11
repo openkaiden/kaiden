@@ -749,8 +749,8 @@ export class MCPRegistry {
     }
   }
 
-  cancelMCPServerSignIn(key: string): void {
-    this.oauthManager.cancel(this.mcpManager.get(key).url);
+  cancelMCPServerSignIn(url: string): void {
+    this.oauthManager.cancel(url);
   }
 
   async stopMCPServer(key: string): Promise<void> {

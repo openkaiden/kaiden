@@ -587,9 +587,7 @@ describe('startMCPServer / stopMCPServer', () => {
   });
 
   test('cancelMCPServerSignIn cancels the sign-in of the server', () => {
-    vi.mocked(mockMcpManager.get).mockReturnValue(remoteServer);
-
-    registry.cancelMCPServerSignIn(SERVER_KEY);
+    registry.cancelMCPServerSignIn('https://example.com');
 
     expect(oauthManager.cancel).toHaveBeenCalledWith('https://example.com');
   });
