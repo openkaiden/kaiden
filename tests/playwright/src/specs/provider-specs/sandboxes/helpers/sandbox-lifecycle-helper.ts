@@ -21,7 +21,7 @@
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import type { Expect } from '@playwright/test';
 
@@ -351,8 +351,8 @@ export function registerSandboxLifecycleTests(
         }
         for (const [index, mount] of (sandbox.customMounts ?? []).entries()) {
           const hostPath = mountHostPaths[index] ?? '';
-          // a target defaults to the host path when omitted
-          const sandboxPath = mount.target ? resolveSandboxTarget(mount.target) : hostPath;
+          // an empty target defaults the app to the host path's basename, mounted at /sandbox (buildMountsFrom)
+          const sandboxPath = mount.target ? resolveSandboxTarget(mount.target) : `/sandbox/${basename(hostPath)}`;
 
           // host → sandbox: a file created on the host after creation is visible through the mount
           const fromHost = `from-host-${index}.txt`;
