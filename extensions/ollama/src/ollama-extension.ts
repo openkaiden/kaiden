@@ -23,12 +23,12 @@ import { createOllama } from 'ollama-ai-provider-v2';
 function getContainerReachableHost(): string {
   if (env.isWindows) {
     // WSL2: host.containers.internal doesn't reach Windows loopback.
-    // Use the first non-internal address (the WSL2 gateway-facing NIC).
+    // Use the first non-internal IPv4 address: WSL2 NAT has no IPv6 route, and model IDs are split on '::'.
     // Requires OLLAMA_HOST=0.0.0.0 on the Windows side.
     for (const entries of Object.values(networkInterfaces())) {
       for (const entry of entries ?? []) {
-        if (!entry.internal) {
-          return entry.family === 'IPv6' ? `[${entry.address}]` : entry.address;
+        if (entry.family === 'IPv4' && !entry.internal) {
+          return entry.address;
         }
       }
     }

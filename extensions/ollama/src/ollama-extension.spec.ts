@@ -38,6 +38,24 @@ class TestOllamaExtension extends OllamaExtension {
 }
 
 describe('OllamaExtension', () => {
+  const ethernetIPv4: NetworkInterfaceInfo = {
+    address: '192.168.1.100',
+    netmask: '255.255.255.0',
+    family: 'IPv4',
+    mac: '00:11:22:33:44:55',
+    internal: false,
+    cidr: '192.168.1.100/24',
+  };
+  const ethernetIPv6: NetworkInterfaceInfo = {
+    address: '2001:db8::1',
+    netmask: 'ffff:ffff:ffff:ffff::',
+    family: 'IPv6',
+    mac: '00:11:22:33:44:55',
+    internal: false,
+    cidr: '2001:db8::1/64',
+    scopeid: 0,
+  };
+
   let extensionContext: ExtensionContext;
   let ollamaProvider: Provider;
   let extension: TestOllamaExtension;
@@ -51,7 +69,7 @@ describe('OllamaExtension', () => {
     } as unknown as Provider;
     vi.resetAllMocks();
     vi.mocked(networkInterfaces).mockReturnValue({
-      eth0: [{ address: '192.168.1.100', family: 'IPv4', internal: false } as NetworkInterfaceInfo],
+      eth0: [ethernetIPv4],
     });
     vi.mocked(provider.createProvider).mockReturnValue(ollamaProvider);
     extensionContext = { subscriptions: [] } as unknown as ExtensionContext;
@@ -80,6 +98,36 @@ describe('OllamaExtension', () => {
     expect(vi.mocked(ollamaProvider.updateStatus)).toHaveBeenCalledWith('started');
   });
 
+  test('should skip IPv6 addresses listed before the IPv4 address on Windows', async () => {
+    vi.mocked(env).isWindows = true;
+    vi.mocked(networkInterfaces).mockReturnValue({
+      eth0: [ethernetIPv6, ethernetIPv4],
+    });
+    server = setupServer(
+      http.get('http://localhost:11434/api/tags', () => HttpResponse.json({ models: [{ name: 'm1' }] })),
+    );
+    server.listen({ onUnhandledRequest: 'error' });
+    await extension.activate();
+    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'http://192.168.1.100:11434/v1' }),
+    );
+  });
+
+  test('should fall back to localhost on Windows when only IPv6 addresses exist', async () => {
+    vi.mocked(env).isWindows = true;
+    vi.mocked(networkInterfaces).mockReturnValue({
+      eth0: [ethernetIPv6],
+    });
+    server = setupServer(
+      http.get('http://localhost:11434/api/tags', () => HttpResponse.json({ models: [{ name: 'm1' }] })),
+    );
+    server.listen({ onUnhandledRequest: 'error' });
+    await extension.activate();
+    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'http://localhost:11434/v1' }),
+    );
+  });
+
   test('should use localhost endpoint on macOS/Linux', async () => {
     vi.mocked(env).isWindows = false;
     const handlers = [
@@ -93,6 +141,7 @@ describe('OllamaExtension', () => {
     expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'http://localhost:11434/v1' }),
     );
+    expect(networkInterfaces).not.toHaveBeenCalled();
   });
 
   test('should set status to stopped if fetch fails', async () => {
