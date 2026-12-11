@@ -66,6 +66,10 @@ describe('LinuxXDGDirectories', () => {
       expect(provider.getDataDirectory()).toBe(expectedDataDir);
     });
 
+    test('should use a state directory under the home folder', () => {
+      expect(provider.getStateDirectory()).toBe(path.resolve(os.homedir(), '.local', 'state', 'kaiden'));
+    });
+
     test('should separate configuration and data directories', () => {
       const configDir = provider.getConfigurationDirectory();
       const dataDir = provider.getDataDirectory();
@@ -105,6 +109,18 @@ describe('LinuxXDGDirectories', () => {
 
       expect(configDir).toBe(path.resolve(customConfigHome, 'kaiden'));
       expect(dataDir).toBe(path.resolve(customDataHome, 'kaiden'));
+    });
+
+    test('should keep the state directory under the home folder when XDG variables are set', () => {
+      // Flatpak sets XDG_STATE_HOME and XDG_DATA_HOME under ~/.var/app/<app id>, which is too long for socket paths.
+      // biome-ignore lint/complexity/useLiteralKeys: XDG_STATE_HOME comes from an index signature
+      process.env['XDG_STATE_HOME'] = '/home/user/.var/app/ai.openkaiden.Kaiden/.local/state';
+      // biome-ignore lint/complexity/useLiteralKeys: XDG_DATA_HOME comes from an index signature
+      process.env['XDG_DATA_HOME'] = '/home/user/.var/app/ai.openkaiden.Kaiden/data';
+
+      provider = new LinuxXDGDirectories();
+
+      expect(provider.getStateDirectory()).toBe(path.resolve(os.homedir(), '.local', 'state', 'kaiden'));
     });
 
     test('should use custom paths for data subdirectories', () => {

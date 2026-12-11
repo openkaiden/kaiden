@@ -66,6 +66,7 @@ vi.mock(import('/@/util.js'));
 
 const GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
 const KAIDEN_DATA_DIRECTORY = '/home/user/.local/share/kaiden';
+const KAIDEN_STATE_DIRECTORY = '/home/user/.local/state/kaiden';
 const GATEWAY_STORAGE_DIRECTORY = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'kaiden-local');
 const GATEWAY_CONFIG_PATH = join(GATEWAY_STORAGE_DIRECTORY, 'gateway.toml');
 const GATEWAY_DB_URL = `sqlite:${join(GATEWAY_STORAGE_DIRECTORY, 'gateway.db')}?mode=rwc`;
@@ -167,6 +168,7 @@ const gatewayManager = {
 
 const directories = {
   getDataDirectory: vi.fn().mockReturnValue(KAIDEN_DATA_DIRECTORY),
+  getStateDirectory: vi.fn().mockReturnValue(KAIDEN_STATE_DIRECTORY),
 } as unknown as Directories;
 
 const notificationRegistry = {
@@ -200,6 +202,7 @@ beforeEach(() => {
   vi.mocked(getFreePort).mockResolvedValue(29670);
   gatewayLogStream.removeAllListeners();
   vi.mocked(directories.getDataDirectory).mockReturnValue(KAIDEN_DATA_DIRECTORY);
+  vi.mocked(directories.getStateDirectory).mockReturnValue(KAIDEN_STATE_DIRECTORY);
   vi.mocked(cliToolRegistry.getCliToolInfos).mockReturnValue([
     { name: 'openshell-gateway', path: GATEWAY_BINARY },
   ] as unknown as CliToolInfo[]);
@@ -280,26 +283,123 @@ describe.each(['default', 'created'])('%s gateway process environment', launch =
     expect(process.env['NO_COLOR']).toBe('0');
   });
 
-  test('should set XDG_STATE_HOME to gateway storage state directory', async () => {
+  test.each([
+    { platform: 'macOS and Linux', windows: false, defaultStateHome: join(KAIDEN_STATE_DIRECTORY, '67d3b7e3') },
+    { platform: 'Windows', windows: true, defaultStateHome: join(GATEWAY_STORAGE_DIRECTORY, 'state') },
+  ])('should set XDG_STATE_HOME to the gateway state folder on $platform', async ({ windows, defaultStateHome }) => {
+    vi.mocked(isWindows).mockReturnValue(windows);
     vi.mocked(spawn).mockReturnValue(createMockChildProcess());
     vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
 
     if (launch === 'default') {
       await gateway.start();
-      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(
-        join(GATEWAY_STORAGE_DIRECTORY, 'state'),
-      );
+      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(defaultStateHome);
     } else {
-      const name = 'local-dev';
       await gateway.createLocalGateway({
-        name,
+        name: 'local-dev',
         bindAddress: '127.0.0.1',
         port: 17675,
         driver: 'vm',
       });
-      const expectedStorageDir = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name);
-      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(join(expectedStorageDir, 'state'));
+      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(
+        windows
+          ? join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev', 'state')
+          : join(KAIDEN_STATE_DIRECTORY, '81cbc66b'),
+      );
     }
+  });
+});
+
+describe('gateway state folder', () => {
+  const LOCAL_DEV_STATE_HOME = join(KAIDEN_STATE_DIRECTORY, '81cbc66b');
+
+  async function createdStateHome(name: string): Promise<string> {
+    await gateway.createLocalGateway({ name, bindAddress: '127.0.0.1', port: 17675, driver: 'podman' });
+    const stateHome = vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME'];
+    assert(stateHome);
+    return stateHome;
+  }
+
+  beforeEach(() => {
+    vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+    vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.1.11'));
+  });
+
+  test('gives instances with different data folders their own state folder', async () => {
+    vi.mocked(directories.getDataDirectory).mockReturnValue('/home/user/kaiden-dev');
+
+    const stateHome = await createdStateHome('local-dev');
+
+    expect(dirname(stateHome)).toBe(dirname(LOCAL_DEV_STATE_HOME));
+    expect(stateHome).not.toBe(LOCAL_DEV_STATE_HOME);
+  });
+
+  test('keeps the state folder length independent of a long gateway name', async () => {
+    // OpenShell binds the driver socket at `$XDG_STATE_HOME/openshell/run/<driver>/<6 chars>/driver.sock`.
+    const stateHome = await createdStateHome('customer-environment-podman-gateway-with-a-long-name');
+
+    expect(dirname(stateHome)).toBe(dirname(LOCAL_DEV_STATE_HOME));
+    expect(basename(stateHome)).toMatch(/^[0-9a-f]{8}$/);
+  });
+
+  test('keeps the default gateway in its storage folder when its config cannot be written', async () => {
+    vi.mocked(writeFile).mockRejectedValueOnce(new Error('permission denied'));
+
+    await gateway.start();
+
+    expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(join(GATEWAY_STORAGE_DIRECTORY, 'state'));
+  });
+
+  describe('of a created gateway that is started again', () => {
+    const LOCAL_DEV_STORAGE = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev');
+    const LOCAL_DEV_CONFIG = join(LOCAL_DEV_STORAGE, 'gateway.toml');
+    const UNPINNED_CONFIG = '[openshell]\nversion = 2\n';
+
+    async function startedStateHome(config: Promise<string>): Promise<string | undefined> {
+      vi.mocked(access).mockResolvedValue(undefined);
+      vi.mocked(gatewayManager.getGateway).mockResolvedValue({
+        name: 'local-dev',
+        gateway_endpoint: 'http://127.0.0.1:17675',
+        is_remote: false,
+        gateway_port: 17675,
+      });
+      vi.mocked(readFile).mockImplementation(path => (path === LOCAL_DEV_CONFIG ? config : Promise.resolve('')));
+
+      await gateway.startManagedGateway('local-dev');
+
+      return vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME'];
+    }
+
+    test.each([
+      {
+        config: 'sets the key path',
+        content: `${UNPINNED_CONFIG}\n[openshell.gateway.credential_storage]\nkey_encryption_key_path = '/key'\n`,
+      },
+      {
+        config: 'sets the key variable',
+        content: `${UNPINNED_CONFIG}\n[openshell.gateway.credential_storage]\nkey_encryption_key_env = 'KEY'\n`,
+      },
+      { config: 'gets the key pinned', content: UNPINNED_CONFIG },
+    ])('uses the short state folder when its gateway.toml $config', async ({ content }) => {
+      expect(await startedStateHome(Promise.resolve(content))).toBe(LOCAL_DEV_STATE_HOME);
+    });
+
+    test.each([
+      {
+        reason: 'has an empty credential storage table',
+        config: (): Promise<string> => Promise.resolve(`${UNPINNED_CONFIG}\n[openshell.gateway.credential_storage]\n`),
+      },
+      { reason: 'cannot be read', config: (): Promise<string> => Promise.reject(new Error('EACCES')) },
+      { reason: 'is not valid TOML', config: (): Promise<string> => Promise.resolve('[openshell') },
+    ])('keeps its storage folder when its gateway.toml $reason', async ({ config }) => {
+      expect(await startedStateHome(config())).toBe(join(LOCAL_DEV_STORAGE, 'state'));
+    });
+
+    test('keeps its storage folder when writing the pinned config fails', async () => {
+      vi.mocked(writeFile).mockRejectedValue(new Error('ENOSPC'));
+
+      expect(await startedStateHome(Promise.resolve(UNPINNED_CONFIG))).toBe(join(LOCAL_DEV_STORAGE, 'state'));
+    });
   });
 });
 
@@ -1626,6 +1726,7 @@ describe('stopManagedGateway', () => {
 describe('deleteManagedGateway', () => {
   const LOCAL_DEV_STORAGE = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev');
   const LOCAL_DEV_VM_STATE = join(KAIDEN_DATA_DIRECTORY, 'state', 'local-de-08846e81');
+  const LOCAL_DEV_STATE_HOME = join(KAIDEN_STATE_DIRECTORY, '81cbc66b');
   const LOCAL_DEV_METADATA = {
     name: 'local-dev',
     gateway_endpoint: 'http://127.0.0.1:17675',
@@ -1660,11 +1761,12 @@ describe('deleteManagedGateway', () => {
 
     expect(proc.kill).toHaveBeenCalledExactlyOnceWith('SIGTERM');
     expect(rm).toHaveBeenNthCalledWith(1, LOCAL_DEV_VM_STATE, { recursive: true, force: true });
-    expect(rm).toHaveBeenNthCalledWith(2, LOCAL_DEV_STORAGE, { recursive: true, force: true });
+    expect(rm).toHaveBeenNthCalledWith(2, LOCAL_DEV_STATE_HOME, { recursive: true, force: true });
+    expect(rm).toHaveBeenNthCalledWith(3, LOCAL_DEV_STORAGE, { recursive: true, force: true });
     expect(vi.mocked(proc.kill).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(rm).mock.invocationCallOrder[0] ?? 0,
     );
-    expect(vi.mocked(rm).mock.invocationCallOrder[1]).toBeLessThan(
+    expect(vi.mocked(rm).mock.invocationCallOrder[2]).toBeLessThan(
       vi.mocked(gatewayManager.deleteGateway).mock.invocationCallOrder[0] ?? 0,
     );
     expect(gatewayManager.deleteGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
@@ -1716,6 +1818,7 @@ describe('deleteManagedGateway', () => {
 
     expect(vi.mocked(rm).mock.calls.map(([path]) => path)).toEqual([
       LOCAL_DEV_VM_STATE,
+      LOCAL_DEV_STATE_HOME,
       join(LOCAL_DEV_STORAGE, 'openshell.db'),
       join(LOCAL_DEV_STORAGE, 'tls'),
       LOCAL_DEV_STORAGE,
@@ -1790,12 +1893,13 @@ describe('deleteManagedGateway', () => {
 
   test.each([
     { folder: 'VM driver state', failing: LOCAL_DEV_VM_STATE, entries: [], removedBefore: 0 },
-    { folder: 'storage folder', failing: LOCAL_DEV_STORAGE, entries: [], removedBefore: 1 },
+    { folder: 'gateway state', failing: LOCAL_DEV_STATE_HOME, entries: [], removedBefore: 1 },
+    { folder: 'storage folder', failing: LOCAL_DEV_STORAGE, entries: [], removedBefore: 2 },
     {
       folder: 'storage database',
       failing: join(LOCAL_DEV_STORAGE, 'openshell.db'),
       entries: ['gateway.toml', 'openshell.db'],
-      removedBefore: 1,
+      removedBefore: 2,
     },
   ])('keeps the registration when its $folder cannot be removed, so the delete can be retried', async ({
     failing,
@@ -1804,7 +1908,7 @@ describe('deleteManagedGateway', () => {
   }) => {
     registerCreatedLocalDev();
     vi.mocked(readdir).mockResolvedValueOnce(entries as never);
-    if (removedBefore) {
+    for (let removed = 0; removed < removedBefore; removed++) {
       vi.mocked(rm).mockResolvedValueOnce(undefined);
     }
     vi.mocked(rm).mockRejectedValueOnce(new Error('EBUSY'));

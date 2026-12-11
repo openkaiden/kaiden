@@ -110,7 +110,10 @@ interface GatewayBookkeeping {
 @injectable()
 export class OpenshellGateway implements IAsyncDisposable {
   protected static readonly WILL_START_TIMEOUT_MS = 60_000;
-  /** OpenShell's default credential store key path under the XDG_STATE_HOME Kaiden sets (<storage>/state). */
+  /**
+   * The credential store key's former default location, under the XDG_STATE_HOME Kaiden used to set for
+   * every gateway (<storage>/state). The key stays there so existing gateways keep it.
+   */
   private static readonly CREDENTIAL_KEY_PATH_SEGMENTS = [
     'state',
     'openshell',
@@ -470,11 +473,13 @@ export class OpenshellGateway implements IAsyncDisposable {
     const gateway = this.getOrCreateGatewayBookkeeping(name);
     gateway.port = port;
     gateway.bindAddress = bindAddress;
+    // The new gateway's config pins the credential store key.
     const { gatewayProcess, processState } = await this.spawnCreatedGateway(
       name,
       binaryPath,
       configPath,
       storageDirectory,
+      this.getPinnedKeyStateHome(name),
       gateway,
       'w',
       signal,
@@ -596,13 +601,14 @@ export class OpenshellGateway implements IAsyncDisposable {
     gatewayBookkeeping.bindAddress = url.hostname;
     const storageDirectory = this.getGatewayStorageDirectory(name);
     const configPath = join(storageDirectory, GATEWAY_CONFIG_FILENAME);
-    await this.pinCredentialKeyPath(name, configPath, storageDirectory);
+    const credentialKeyPinned = await this.pinCredentialKeyPath(name, configPath, storageDirectory);
     signal.throwIfAborted();
     const { gatewayProcess, processState } = await this.spawnCreatedGateway(
       name,
       binaryPath,
       configPath,
       storageDirectory,
+      credentialKeyPinned ? this.getPinnedKeyStateHome(name) : this.getLegacyStateHome(name),
       gatewayBookkeeping,
       'a',
       signal,
@@ -657,6 +663,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     binaryPath: string,
     configPath: string,
     storageDirectory: string,
+    stateHome: string,
     gateway: GatewayBookkeeping,
     logFlags: 'a' | 'w',
     signal: AbortSignal,
@@ -670,7 +677,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       gatewayProcess = spawn(binaryPath, args, {
         stdio: ['ignore', logFile.fd, logFile.fd],
         detached: false,
-        env: this.getGatewayEnvironment(binaryPath, storageDirectory),
+        env: this.getGatewayEnvironment(binaryPath, stateHome),
       });
       gatewayProcess.once('error', err => (processState.spawnError = err));
       this.trackGatewayProcess(name, gatewayProcess);
@@ -685,9 +692,9 @@ export class OpenshellGateway implements IAsyncDisposable {
     return isMac() || isLinux() ? 'vm' : 'podman';
   }
 
-  private getGatewayEnvironment(binaryPath: string, storageDirectory: string): NodeJS.ProcessEnv {
+  private getGatewayEnvironment(binaryPath: string, stateHome: string): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: '1' };
-    env['XDG_STATE_HOME'] = join(storageDirectory, 'state');
+    env['XDG_STATE_HOME'] = stateHome;
     if (isMac() || isLinux()) {
       // The VM driver finds the bundled e2fsprogs wrappers through PATH.
       env['PATH'] = [dirname(binaryPath), env['PATH']].filter(Boolean).join(delimiter);
@@ -839,6 +846,10 @@ export class OpenshellGateway implements IAsyncDisposable {
       options?.supervisorImage,
     );
     const args = this.buildArgs(options?.disableTls ?? true, configPath);
+    // The generated config pins the credential store key; without it the key is at its former default location.
+    const stateHome = configPath
+      ? this.getPinnedKeyStateHome(DEFAULT_GATEWAY_NAME)
+      : this.getLegacyStateHome(DEFAULT_GATEWAY_NAME);
     console.log(`[openshell-gateway] starting: ${binaryPath} ${args.join(' ')}`);
     await this.initializeGatewayLog();
     signal.throwIfAborted();
@@ -846,7 +857,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     const gatewayProcess = spawn(binaryPath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: false,
-      env: this.getGatewayEnvironment(binaryPath, this.getGatewayStorageDirectory(DEFAULT_GATEWAY_NAME)),
+      env: this.getGatewayEnvironment(binaryPath, stateHome),
     });
     this.trackGatewayProcess(DEFAULT_GATEWAY_NAME, gatewayProcess);
 
@@ -1036,6 +1047,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       if (vmStateDirectory) {
         await rm(vmStateDirectory, { recursive: true, force: true });
       }
+      await rm(this.getPinnedKeyStateHome(name), { recursive: true, force: true });
       await this.removeGatewayStorage(name);
       await this.gatewayManager.deleteGateway(name);
       if (name !== DEFAULT_GATEWAY_NAME) {
@@ -1491,9 +1503,37 @@ export class OpenshellGateway implements IAsyncDisposable {
   }
 
   /**
-   * OpenShell's default credential store key path under the XDG_STATE_HOME Kaiden sets for the gateway.
-   * It is absolute because OpenShell rejects a relative `key_encryption_key_path`, and the data folder can
-   * be relative (`KAIDEN_HOME_DIR=./kaiden`).
+   * XDG_STATE_HOME of a gateway whose credential store key is pinned. OpenShell binds the Podman and
+   * Docker driver sockets at `$XDG_STATE_HOME/openshell/run/<driver>/<6 chars>/driver.sock`, and Unix
+   * socket paths are limited to about 104 bytes, so on macOS and Linux it is a short folder outside the
+   * data folder (which is long under Flatpak). The hash covers the data folder so instances with different
+   * data folders don't share it. A socket folder setting for these drivers in OpenShell would make this
+   * folder unnecessary.
+   *
+   * OpenShell doesn't build the driver launcher on Windows, so there is no socket there and the folder
+   * stays in the gateway storage folder:
+   * https://github.com/ai-openshell/openshell/blob/v0.1.11/crates/openshell-gateway/src/lib.rs#L19-L28
+   */
+  private getPinnedKeyStateHome(name: string): string {
+    if (isWindows()) {
+      return this.getLegacyStateHome(name);
+    }
+    const hash = createHash('sha256').update(`${this.directories.getDataDirectory()}\0${name}`).digest('hex');
+    return join(this.directories.getStateDirectory(), hash.slice(0, 8));
+  }
+
+  /**
+   * XDG_STATE_HOME of a gateway whose credential store key is not pinned. OpenShell keeps that key under
+   * XDG_STATE_HOME, so the gateway keeps the folder it always had to keep its saved credentials readable.
+   */
+  private getLegacyStateHome(name: string): string {
+    return join(this.getGatewayStorageDirectory(name), 'state');
+  }
+
+  /**
+   * The credential store key's former default location, kept so existing gateways keep their key. It is
+   * absolute because OpenShell rejects a relative `key_encryption_key_path`, and the data folder can be
+   * relative (`KAIDEN_HOME_DIR=./kaiden`).
    */
   private getCredentialKeyPath(storageDirectory: string): string {
     return resolve(storageDirectory, ...OpenshellGateway.CREDENTIAL_KEY_PATH_SEGMENTS);
@@ -1503,14 +1543,21 @@ export class OpenshellGateway implements IAsyncDisposable {
    * A created gateway's gateway.toml is only written when the gateway is created, so one created
    * before the credential store key was pinned has no `credential_storage` table. Add it before
    * starting, so the key no longer depends on XDG_STATE_HOME. A gateway whose config can't be
-   * updated starts as before, with the key at the same default location.
+   * updated keeps its previous XDG_STATE_HOME, with the key at the same default location.
+   *
+   * Returns whether the config sets where the key comes from. A credential storage table without a key
+   * path or key variable still uses the default key under XDG_STATE_HOME.
    */
-  private async pinCredentialKeyPath(name: string, configPath: string, storageDirectory: string): Promise<void> {
+  private async pinCredentialKeyPath(name: string, configPath: string, storageDirectory: string): Promise<boolean> {
     try {
       const content = await readFile(configPath, 'utf-8');
       const config = OpenshellGateway.CREDENTIAL_STORAGE_CONFIG_SCHEMA.parse(parseToml(content));
-      if (config.openshell?.gateway?.credential_storage !== undefined) {
-        return;
+      const credentialStorage = config.openshell?.gateway?.credential_storage;
+      if (credentialStorage !== undefined) {
+        return (
+          credentialStorage.key_encryption_key_path !== undefined ||
+          credentialStorage.key_encryption_key_env !== undefined
+        );
       }
       const section = Mustache.render(credentialStorageTemplate, {
         credentialKeyPath: this.getCredentialKeyPath(storageDirectory),
@@ -1534,11 +1581,13 @@ export class OpenshellGateway implements IAsyncDisposable {
         throw err;
       }
       console.log(`[openshell-gateway] pinned the credential store key path of "${name}" in ${configPath}`);
+      return true;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn(
-        `[openshell-gateway] unable to pin the credential store key path of "${name}" in ${configPath}: ${message}`,
+        `[openshell-gateway] unable to pin the credential store key path of "${name}" in ${configPath}, keeping its previous state folder: ${message}`,
       );
+      return false;
     }
   }
 
