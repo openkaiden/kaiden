@@ -77,13 +77,22 @@ describe('ContainerHostResolver', () => {
     expect(resolver.getReachableHost()).toBe('192.168.1.100');
   });
 
-  test('should wrap an IPv6 address in brackets on Windows', () => {
+  test('should skip IPv6 addresses listed before the IPv4 address on Windows', () => {
+    vi.mocked(env).isWindows = true;
+    vi.mocked(networkInterfaces).mockReturnValue({
+      eth0: [ethernetIPv6, ethernetIPv4],
+    });
+
+    expect(resolver.getReachableHost()).toBe('192.168.1.100');
+  });
+
+  test('should fall back to localhost on Windows when only IPv6 addresses exist', () => {
     vi.mocked(env).isWindows = true;
     vi.mocked(networkInterfaces).mockReturnValue({
       eth0: [ethernetIPv6],
     });
 
-    expect(resolver.getReachableHost()).toBe('[fe80::1]');
+    expect(resolver.getReachableHost()).toBe('localhost');
   });
 
   test('should fall back to localhost on Windows when only internal interfaces exist', () => {
