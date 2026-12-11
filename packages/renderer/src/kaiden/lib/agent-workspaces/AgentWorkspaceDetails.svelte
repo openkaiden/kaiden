@@ -1,11 +1,17 @@
 <script lang="ts">
-import { faArrowsRotate, faTerminal, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faArrowsRotate, faPlay, faStop, faTerminal, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { ErrorMessage, Tab } from '@podman-desktop/ui-svelte';
 import { router } from 'tinro';
 
 import AgentWorkspaceDetailsOverview from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceDetailsOverview.svelte';
 import AgentWorkspaceDetailsSettings from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceDetailsSettings.svelte';
 import AgentWorkspaceTerminal from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceTerminal.svelte';
+import {
+  getSandboxRunAction,
+  isSandboxRunActionEnabled,
+  isSandboxTransitioning,
+  startOrStopSandbox,
+} from '/@/kaiden/lib/agent-workspaces/workspace-utils';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import DetailsPage from '/@/lib/ui/DetailsPage.svelte';
@@ -27,6 +33,11 @@ const workspaceSummary = $derived($allOpenshellSandboxes.find(ws => ws.id === wo
 const status = $derived(workspaceSummary?.phase ?? 'Unknown');
 const isRunning = $derived(status === 'Ready' || status === 'Deleting');
 const inProgress = $derived(status === 'Provisioning' || status === 'Deleting');
+const transitioning = $derived(isSandboxTransitioning(status));
+const runAction = $derived(getSandboxRunAction(status));
+let runActionPending = $state(false);
+// only a start/stop in flight, or the phases it moves through, prevent attaching a terminal
+const busy = $derived(runActionPending || status === 'Starting' || status === 'Stopping');
 
 let agentTerminalReconnectExhausted = $state(false);
 let agentTerminalReconnect: (() => void) | undefined = $state(undefined);
@@ -65,6 +76,7 @@ $effect(() => {
 });
 
 async function handleTerminal(): Promise<void> {
+  if (busy) return;
   if (!isRunning && !inProgress) {
     await window.showMessageBox({
       title: 'Agent Sandbox',
@@ -74,6 +86,21 @@ async function handleTerminal(): Promise<void> {
     });
   }
   router.goto(`/agent-workspaces/${encodeURIComponent(workspaceId)}/terminal-agent`);
+}
+
+async function handleStartStop(): Promise<void> {
+  if (!workspaceSummary) return;
+  const action = runAction;
+  try {
+    await startOrStopSandbox(workspaceSummary, status, pending => (runActionPending = pending));
+  } catch (error: unknown) {
+    await window.showMessageBox({
+      title: 'Agent Sandbox',
+      type: 'error',
+      message: `Error while ${action === 'stop' ? 'stopping' : 'starting'} sandbox "${workspaceSummary.name}": ${error}`,
+      buttons: ['OK'],
+    });
+  }
 }
 
 function handleRemove(): void {
@@ -93,7 +120,7 @@ function handleRemove(): void {
 
 <DetailsPage title={workspaceSummary?.name ?? ''}>
   {#snippet actionsSnippet()}
-    {#if isRunning && terminalReconnect}
+    {#if isRunning && !busy && terminalReconnect}
       <ListItemButtonIcon
         title="Reconnect"
         onClick={terminalReconnect}
@@ -102,7 +129,14 @@ function handleRemove(): void {
     <ListItemButtonIcon
       title="Open Terminal"
       onClick={handleTerminal}
-      icon={faTerminal} />
+      icon={faTerminal}
+      enabled={!busy} />
+    <ListItemButtonIcon
+      title={runAction === 'stop' ? 'Stop Sandbox' : 'Start Sandbox'}
+      onClick={handleStartStop}
+      icon={runAction === 'stop' ? faStop : faPlay}
+      inProgress={busy || transitioning}
+      enabled={isSandboxRunActionEnabled(status)} />
     <ListItemButtonIcon
       title="Remove Sandbox"
       onClick={handleRemove}

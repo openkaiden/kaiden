@@ -18,7 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { get, writable } from 'svelte/store';
 import { router } from 'tinro';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -62,8 +62,6 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
   vi.mocked(window.getAgentWorkspaceConfiguration).mockResolvedValue(configuration);
-  vi.mocked(window.startAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
-  vi.mocked(window.stopAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
   vi.mocked(window.removeAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
   openshellSandboxes.set([{ ...workspaceSummary }]);
@@ -245,4 +243,132 @@ test('Expect settings tab is present', async () => {
   await waitFor(() => {
     expect(screen.getByText('Settings')).toBeInTheDocument();
   });
+});
+
+function setWorkspacePhase(phase: GatewaySandboxes['sandboxes'][number]['phase']): void {
+  openshellSandboxes.set([
+    { ...workspaceSummary, sandboxes: workspaceSummary.sandboxes.map(sandbox => ({ ...sandbox, phase })) },
+  ]);
+}
+
+test.each([
+  { phase: 'Ready', name: 'Stop Sandbox' },
+  { phase: 'Stopped', name: 'Start Sandbox' },
+] as const)('Expect $name button for phase $phase', async ({ phase, name }) => {
+  setWorkspacePhase(phase);
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  expect(await screen.findByRole('button', { name })).toBeEnabled();
+});
+
+test.each([
+  'Starting',
+  'Stopping',
+  'Provisioning',
+  'Deleting',
+  'Suspending',
+] as const)('Expect start/stop button disabled while phase is %s', async phase => {
+  setWorkspacePhase(phase);
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  const button = await screen.findByRole('button', { name: /^(Start|Stop) Sandbox$/ });
+  expect(button).toBeDisabled();
+});
+
+test.each(['Starting', 'Stopping'] as const)('Expect terminal button disabled while phase is %s', async phase => {
+  setWorkspacePhase(phase);
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  expect(await screen.findByRole('button', { name: 'Open Terminal' })).toBeDisabled();
+});
+
+test.each([
+  'Provisioning',
+  'Deleting',
+  'Suspending',
+] as const)('Expect terminal button enabled while phase is %s', async phase => {
+  setWorkspacePhase(phase);
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  expect(await screen.findByRole('button', { name: 'Open Terminal' })).toBeEnabled();
+});
+
+test('Expect start/stop action comes after the terminal action', async () => {
+  setWorkspacePhase('Ready');
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  expect(await screen.findByRole('button', { name: 'Open Terminal' })).toBeInTheDocument();
+  const actionLabels = screen
+    .getAllByRole('button', { name: /^(Open Terminal|Stop Sandbox|Remove Sandbox)$/ })
+    .map(button => button.getAttribute('aria-label'));
+  expect(actionLabels).toEqual(['Open Terminal', 'Stop Sandbox', 'Remove Sandbox']);
+});
+
+test('Expect clicking stop button stops the sandbox on its gateway', async () => {
+  vi.mocked(window.stopOpenshellSandbox).mockImplementation(async () => setWorkspacePhase('Stopping'));
+  setWorkspacePhase('Ready');
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Stop Sandbox' }));
+
+  await waitFor(() => expect(window.stopOpenshellSandbox).toHaveBeenCalledWith('api-refactor', 'kaiden'));
+  expect(window.startOpenshellSandbox).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Stop Sandbox' })).toBeDisabled());
+});
+
+test('Expect clicking start button starts the sandbox on its gateway', async () => {
+  vi.mocked(window.startOpenshellSandbox).mockImplementation(async () => setWorkspacePhase('Starting'));
+  setWorkspacePhase('Stopped');
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Start Sandbox' }));
+
+  await waitFor(() => expect(window.startOpenshellSandbox).toHaveBeenCalledWith('api-refactor', 'kaiden'));
+  expect(window.stopOpenshellSandbox).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Start Sandbox' })).toBeDisabled());
+});
+
+test('Expect terminal button disabled from the stop request until the sandbox phase changes', async () => {
+  let resolveStop: (() => void) | undefined;
+  vi.mocked(window.stopOpenshellSandbox).mockImplementation(
+    () => new Promise<void>(resolve => (resolveStop = resolve)),
+  );
+  setWorkspacePhase('Ready');
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  const stopButton = await screen.findByRole('button', { name: 'Stop Sandbox' });
+  await fireEvent.click(stopButton);
+
+  // the request is still in flight: nothing can attach to a sandbox that is going away
+  expect(screen.getByRole('button', { name: 'Open Terminal' })).toBeDisabled();
+  expect(within(stopButton).getByLabelText('spinner')).not.toHaveClass('hidden');
+
+  resolveStop?.();
+
+  // the RPC returned but the gateway has not reported the new phase yet: still busy
+  await fireEvent.click(screen.getByRole('button', { name: 'Stop Sandbox' }));
+  expect(window.stopOpenshellSandbox).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Open Terminal' })).toBeDisabled();
+
+  setWorkspacePhase('Stopping');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Stop Sandbox' })).toBeDisabled());
+  expect(screen.getByRole('button', { name: 'Open Terminal' })).toBeDisabled();
+});
+
+test('Expect error dialog and re-enabled button when start fails', async () => {
+  vi.mocked(window.startOpenshellSandbox).mockRejectedValue(new Error('start failed'));
+  setWorkspacePhase('Stopped');
+  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Start Sandbox' }));
+
+  await waitFor(() =>
+    expect(window.showMessageBox).toHaveBeenCalledWith({
+      title: 'Agent Sandbox',
+      type: 'error',
+      message: 'Error while starting sandbox "api-refactor": Error: start failed',
+      buttons: ['OK'],
+    }),
+  );
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Start Sandbox' })).toBeEnabled());
 });
