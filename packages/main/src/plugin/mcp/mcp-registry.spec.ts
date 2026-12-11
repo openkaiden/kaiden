@@ -587,6 +587,19 @@ describe('startMCPServer / stopMCPServer', () => {
   });
 
   test.each([
+    ['no Authorization header', {}, undefined],
+    ['an empty Authorization header', { Authorization: '' }, undefined],
+    ['an Authorization header without token', { Authorization: 'Bearer ' }, undefined],
+    ['an Authorization header', { Authorization: 'Bearer static-token' }, 'Bearer static-token'],
+    ['a Bearer header over the Authorization one', { Authorization: 'Bearer a', Bearer: 'Bearer b' }, 'Bearer b'],
+    ['an empty Bearer header over the Authorization one', { Authorization: 'Bearer a', Bearer: '' }, undefined],
+  ])('getRemoteAuthorization with %s', async (_label, headers, expected) => {
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers }];
+
+    expect(await registry.getRemoteAuthorization(SERVER_ID, 0)).toBe(expected);
+  });
+
+  test.each([
     ['is empty', '', 'Bearer oauth-token'],
     ['has no token', 'Bearer ', 'Bearer oauth-token'],
     ['has a token', 'Bearer static-token', 'Bearer static-token'],

@@ -59,6 +59,7 @@ import { AddonRegistry } from '/@/plugin/addon-registry.js';
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
 import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
+import { SandboxMcpCredentials } from '/@/plugin/agent-workspace/sandbox-mcp-credentials.js';
 import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import { IPCHandle, IPCMainOn, WebContentsType } from '/@/plugin/api.js';
 import { ApiServer } from '/@/plugin/api-server/api-server.js';
@@ -610,6 +611,7 @@ export class PluginSystem {
     container.bind<ImageRegistry>(ImageRegistry).toSelf().inSingletonScope();
     container.bind<MCPSchemaValidator>(MCPSchemaValidator).toSelf().inSingletonScope();
     container.bind<MCPOAuthManager>(MCPOAuthManager).toSelf().inSingletonScope();
+    container.bind<SandboxMcpCredentials>(SandboxMcpCredentials).toSelf().inSingletonScope();
     container.bind<MCPRegistry>(MCPRegistry).toSelf().inSingletonScope();
     container.bind<MCPExporter>(MCPExporter).toSelf().inSingletonScope();
     container.bind<MCPIPCHandler>(MCPIPCHandler).toSelf().inSingletonScope();

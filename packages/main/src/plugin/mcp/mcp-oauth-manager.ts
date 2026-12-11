@@ -26,7 +26,9 @@ import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprot
 import { shell } from 'electron';
 import { inject, injectable, preDestroy } from 'inversify';
 
+import { Emitter } from '/@/plugin/events/emitter.js';
 import { SafeStorageRegistry } from '/@/plugin/safe-storage/safe-storage-registry.js';
+import type { IDisposable } from '/@api/disposable.js';
 import product from '/@product.json' with { type: 'json' };
 
 interface StoredGrant {
@@ -34,6 +36,10 @@ interface StoredGrant {
   redirectUrl?: string;
   client?: OAuthClientInformationMixed;
   tokens?: OAuthTokens;
+  // epoch milliseconds, unknown when the server gave no lifetime
+  expiresAt?: number;
+  // epoch milliseconds from which the tokens are due for a refresh
+  refreshAt?: number;
 }
 
 interface SignInAttempt {
@@ -52,12 +58,20 @@ interface SignInAttempt {
 export class MCPOAuthManager {
   private static readonly STORAGE_PREFIX = 'mcp:oauth:';
   private static readonly SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
+  // tokens are refreshed this long before they expire
+  private static readonly REFRESH_MARGIN_MS = 60 * 1000;
+  private static readonly MAX_TIMEOUT_MS = 2 ** 31 - 1;
+  private static readonly REFRESH_RETRY_MS = 30 * 1000;
+  private static readonly MAX_REFRESH_RETRIES = 5;
   private static readonly LOOPBACK_HOST = '127.0.0.1';
   // abort reason of a sign-in cancelled by the user: it is an outcome, not a failure
   private static readonly SIGN_IN_CANCELLED = new Error('sign-in cancelled');
 
   #attempts = new Map<string, SignInAttempt>();
   #signInRequired = new Set<string>();
+  #refreshTimers = new Map<string, NodeJS.Timeout>();
+
+  readonly #onDidChangeTokens = new Emitter<string>();
 
   constructor(@inject(SafeStorageRegistry) private safeStorageRegistry: SafeStorageRegistry) {}
 
@@ -66,6 +80,16 @@ export class MCPOAuthManager {
     for (const serverUrl of this.#attempts.keys()) {
       this.cancel(serverUrl);
     }
+    for (const timer of this.#refreshTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.#refreshTimers.clear();
+    this.#onDidChangeTokens.dispose();
+  }
+
+  /** Calls the listener with the server URL each time new tokens are stored for it. */
+  onDidChangeTokens(listener: (serverUrl: string) => void): IDisposable {
+    return this.#onDidChangeTokens.event(listener);
   }
 
   /**
@@ -79,6 +103,25 @@ export class MCPOAuthManager {
 
   isSignInRequired(serverUrl: string): boolean {
     return this.#signInRequired.has(serverUrl);
+  }
+
+  /**
+   * Valid access token of this server, kept fresh while the application runs.
+   * A token expired or about to expire is refreshed first: the caller may be unable to (sandboxes).
+   * Undefined without a token, or when the stored one expired and could not be refreshed.
+   */
+  async getAccessToken(serverUrl: string): Promise<string | undefined> {
+    let grant = await this.load(serverUrl);
+    if (grant.tokens && (grant.refreshAt ?? Infinity) <= Date.now()) {
+      try {
+        await this.refresh(serverUrl);
+      } catch (err: unknown) {
+        console.error(`[MCPOAuthManager] failed to refresh the tokens of MCP server ${serverUrl}`, err);
+      }
+      grant = await this.load(serverUrl);
+    }
+    this.scheduleRefresh(serverUrl, grant.refreshAt);
+    return (grant.expiresAt ?? Infinity) <= Date.now() ? undefined : grant.tokens?.access_token;
   }
 
   /**
@@ -137,9 +180,15 @@ export class MCPOAuthManager {
     this.#attempts.get(serverUrl)?.controller.abort(MCPOAuthManager.SIGN_IN_CANCELLED);
   }
 
+  /**
+   * Deletes the grant of this server and stops its refreshes. Copies of the access token
+   * handed out earlier (sandboxes) are not revoked: they stop working when the token expires.
+   */
   async signOut(serverUrl: string): Promise<void> {
     this.#attempts.get(serverUrl)?.controller.abort(new Error('signed out'));
     this.#signInRequired.delete(serverUrl);
+    clearTimeout(this.#refreshTimers.get(serverUrl));
+    this.#refreshTimers.delete(serverUrl);
     await this.safeStorageRegistry.getCoreStorage().delete(`${MCPOAuthManager.STORAGE_PREFIX}${serverUrl}`);
   }
 
@@ -168,6 +217,56 @@ export class MCPOAuthManager {
         }
       });
     });
+  }
+
+  /**
+   * Refreshes the tokens once they are due, so that holders of a copy
+   * (sandboxes) never keep an expired one while the application runs.
+   * Tokens already due are left to the next request, which refreshes them.
+   */
+  protected scheduleRefresh(serverUrl: string, refreshAt: number | undefined): void {
+    const delay = (refreshAt ?? 0) - Date.now();
+    if (delay <= 0 || this.#refreshTimers.has(serverUrl)) {
+      return;
+    }
+    this.armRefresh(serverUrl, delay, 0);
+  }
+
+  protected armRefresh(serverUrl: string, delay: number, attempt: number): void {
+    const timer = setTimeout(
+      () => {
+        this.#refreshTimers.delete(serverUrl);
+        this.refreshOnSchedule(serverUrl, attempt).catch((err: unknown) => {
+          console.error(`[MCPOAuthManager] failed to refresh the tokens of MCP server ${serverUrl}`, err);
+        });
+      },
+      Math.min(delay, MCPOAuthManager.MAX_TIMEOUT_MS),
+    );
+    this.#refreshTimers.set(serverUrl, timer);
+  }
+
+  protected async refreshOnSchedule(serverUrl: string, attempt: number): Promise<void> {
+    try {
+      await this.refresh(serverUrl);
+    } catch (err: unknown) {
+      console.error(`[MCPOAuthManager] failed to refresh the tokens of MCP server ${serverUrl}`, err);
+    }
+    // a transient failure (network not back after a sleep) must not end the refreshes. It does not
+    // always throw: tokens that are still due and can be refreshed tell that the refresh did not happen
+    const grant = await this.load(serverUrl);
+    if (
+      grant.tokens?.refresh_token &&
+      (grant.refreshAt ?? Infinity) <= Date.now() &&
+      attempt < MCPOAuthManager.MAX_REFRESH_RETRIES &&
+      !this.#refreshTimers.has(serverUrl)
+    ) {
+      this.armRefresh(serverUrl, MCPOAuthManager.REFRESH_RETRY_MS * 2 ** attempt, attempt + 1);
+    }
+  }
+
+  /** With a stored refresh token this refreshes, otherwise it flags the server as needing a sign-in. */
+  protected async refresh(serverUrl: string): Promise<void> {
+    await auth(this.createProvider(serverUrl), { serverUrl });
   }
 
   protected toError(reason: unknown): Error {
@@ -209,11 +308,29 @@ export class MCPOAuthManager {
       },
       tokens: async (): Promise<OAuthTokens | undefined> => {
         const grant = await this.load(serverUrl);
+        this.scheduleRefresh(serverUrl, grant.refreshAt);
         return grant.tokens;
       },
       saveTokens: async (tokens): Promise<void> => {
-        await this.save(serverUrl, { ...(await this.load(serverUrl)), tokens });
+        const grant = await this.load(serverUrl);
+        // a refresh ending after a sign-out must not bring the deleted grant back
+        if (!attempt && !grant.client) {
+          return;
+        }
+        const now = Date.now();
+        const lifetime = tokens.expires_in ? tokens.expires_in * 1000 : undefined;
+        const expiresAt = lifetime ? now + lifetime : undefined;
+        // a margin before the expiry, but never before half of the lifetime: a short-lived token
+        // would be due as soon as it is issued
+        const refreshAt = lifetime
+          ? now + Math.max(lifetime - MCPOAuthManager.REFRESH_MARGIN_MS, lifetime / 2)
+          : undefined;
+        await this.save(serverUrl, { ...grant, tokens, expiresAt, refreshAt });
         this.#signInRequired.delete(serverUrl);
+        clearTimeout(this.#refreshTimers.get(serverUrl));
+        this.#refreshTimers.delete(serverUrl);
+        this.scheduleRefresh(serverUrl, refreshAt);
+        this.#onDidChangeTokens.fire(serverUrl);
       },
       redirectToAuthorization: async (authorizationUrl): Promise<void> => {
         if (!attempt) {

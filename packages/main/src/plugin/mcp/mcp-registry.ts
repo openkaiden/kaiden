@@ -821,26 +821,37 @@ export class MCPRegistry {
     return template;
   }
 
+  /**
+   * Authorization header sent to a remote server for these configured headers,
+   * or undefined when they hold no credential.
+   */
+  protected getAuthorization(headers: Record<string, string>): string | undefined {
+    /**
+     * HARDCODED BAD BAD BAD
+     */
+    const authorization = 'Bearer' in headers ? headers['Bearer'] : headers['Authorization'];
+    return authorization === undefined || /^(Bearer)?\s*$/i.test(authorization) ? undefined : authorization;
+  }
+
+  /** Authorization header the host sends to this remote server from its configuration, if any. */
+  public async getRemoteAuthorization(serverId: string, remoteId: number): Promise<string | undefined> {
+    const { headers } = await this.getCredentials(serverId, remoteId);
+    return this.getAuthorization(headers);
+  }
+
   protected setupRemote(
     remote: components['schemas']['StreamableHttpTransport'] | components['schemas']['SseTransport'] | undefined,
     headers: Record<string, string>,
   ): Transport {
     if (!remote) throw new Error('remote not found');
 
-    /**
-     * HARDCODED BAD BAD BAD
-     */
-    if ('Bearer' in headers) {
-      headers['Authorization'] = headers['Bearer'];
-    }
-
     // a configured Authorization header replaces the OAuth token in every request,
     // so one without a credential (token left empty to sign in instead) is not sent
-    const authorization = headers['Authorization'];
-    const withoutCredential = authorization !== undefined && /^(Bearer)?\s*$/i.test(authorization);
-    const requestHeaders = withoutCredential
-      ? Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'Authorization'))
-      : headers;
+    const authorization = this.getAuthorization(headers);
+    const requestHeaders = {
+      ...Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'Authorization')),
+      ...(authorization === undefined ? {} : { Authorization: authorization }),
+    };
 
     // create transport
     return new StreamableHTTPClientTransport(new URL(remote.url), {

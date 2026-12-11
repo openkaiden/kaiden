@@ -47,6 +47,11 @@ let authorizationEndpoint: string;
 let tokenRequests: URLSearchParams[];
 let registrations: number;
 // lifetime in seconds of the next issued token
+let expiresIn: number | undefined;
+// number of next token requests answered with an error
+let failingTokenRequests: number;
+// when set, the token endpoint answers once it resolves
+let tokenGate: Promise<void> | undefined;
 
 // plays the user and the authorization server: consents and calls the redirect URI back
 async function consent(authorizationUrl: string, params: Record<string, string> = { code: 'code-1' }): Promise<number> {
@@ -60,6 +65,7 @@ async function consent(authorizationUrl: string, params: Record<string, string> 
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.useRealTimers();
 
   const stored = new Map<string, string>();
   vi.mocked(SecretStorageWrapper.prototype.get).mockImplementation(async key => stored.get(key));
@@ -77,6 +83,9 @@ beforeEach(() => {
   authorizationEndpoint = `${AUTH_URL}/authorize`;
   tokenRequests = [];
   registrations = 0;
+  expiresIn = undefined;
+  failingTokenRequests = 0;
+  tokenGate = undefined;
 
   const server = setupServer(
     http.get('https://mcp.example.com/.well-known/oauth-protected-resource/mcp', () =>
@@ -102,10 +111,19 @@ beforeEach(() => {
     }),
     http.post(`${AUTH_URL}/token`, async ({ request }) => {
       tokenRequests.push(new URLSearchParams(await request.text()));
+      await tokenGate;
+      if (failingTokenRequests > 0) {
+        failingTokenRequests--;
+        return new HttpResponse(undefined, { status: 503 });
+      }
+      const expires_in = expiresIn;
+      // only one short-lived token, so that a test does not refresh in a loop
+      expiresIn = undefined;
       return HttpResponse.json({
         access_token: `access-${tokenRequests.length}`,
         token_type: 'Bearer',
         refresh_token: `refresh-${tokenRequests.length}`,
+        expires_in,
       });
     }),
     http.all('https://mcp.example.com/*', () => new HttpResponse(undefined, { status: 404 })),
@@ -260,4 +278,147 @@ test('signOut removes the stored tokens', async () => {
   await manager.signOut(MCP_URL);
 
   expect(await manager.getProvider(MCP_URL).tokens()).toBeUndefined();
+});
+
+test('getAccessToken returns the stored token and onDidChangeTokens fires when it changes', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  const changed: string[] = [];
+  manager.onDidChangeTokens(serverUrl => changed.push(serverUrl));
+
+  expect(await manager.getAccessToken(MCP_URL)).toBeUndefined();
+  await manager.signIn(MCP_URL);
+
+  expect(await manager.getAccessToken(MCP_URL)).toBe('access-1');
+  expect(changed).toEqual([MCP_URL]);
+});
+
+test('tokens are refreshed shortly before they expire', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  // only the timers of the manager are faked: the sign-in still talks to its callback server for real
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  expiresIn = 3600;
+  await manager.signIn(MCP_URL);
+
+  // one minute before expiry is not reached yet
+  await vi.advanceTimersByTimeAsync(3500 * 1000);
+  expect(tokenRequests).toHaveLength(1);
+
+  await vi.advanceTimersByTimeAsync(60 * 1000);
+  vi.useRealTimers();
+
+  await vi.waitFor(() => expect(tokenRequests).toHaveLength(2));
+  expect(tokenRequests[1]?.get('grant_type')).toBe('refresh_token');
+  await vi.waitFor(async () => expect(await manager.getAccessToken(MCP_URL)).toBe('access-2'));
+});
+
+test('a token living less than the refresh margin is refreshed at half of its life', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  // only the timers of the manager are faked: the sign-in still talks to its callback server for real
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  expiresIn = 30;
+  await manager.signIn(MCP_URL);
+
+  await vi.advanceTimersByTimeAsync(14 * 1000);
+  expect(tokenRequests).toHaveLength(1);
+
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.useRealTimers();
+
+  await vi.waitFor(() => expect(tokenRequests).toHaveLength(2));
+});
+
+test('getAccessToken refreshes a token that is due before returning it', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  expiresIn = 3600;
+  await manager.signIn(MCP_URL);
+
+  // as after a restart: the token expired and no timer refreshed it
+  vi.setSystemTime(Date.now() + 2 * 3600 * 1000);
+
+  expect(await manager.getAccessToken(MCP_URL)).toBe('access-2');
+  expect(tokenRequests[1]?.get('grant_type')).toBe('refresh_token');
+});
+
+test('getAccessToken returns no token when the stored one expired and cannot be refreshed', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  expiresIn = 3600;
+  await manager.signIn(MCP_URL);
+  vi.setSystemTime(Date.now() + 2 * 3600 * 1000);
+  failingTokenRequests = 1;
+
+  expect(await manager.getAccessToken(MCP_URL)).toBeUndefined();
+  expect(tokenRequests).toHaveLength(2);
+});
+
+test('a scheduled refresh that fails is tried again', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  // only the timers of the manager are faked: the sign-in still talks to its callback server for real
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  expiresIn = 3600;
+  await manager.signIn(MCP_URL);
+  failingTokenRequests = 1;
+
+  await vi.advanceTimersByTimeAsync(3540 * 1000);
+  await vi.waitFor(() => expect(tokenRequests).toHaveLength(2));
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+  await vi.advanceTimersByTimeAsync(30 * 1000);
+  vi.useRealTimers();
+
+  await vi.waitFor(() => expect(tokenRequests).toHaveLength(3));
+  await vi.waitFor(async () => expect(await manager.getAccessToken(MCP_URL)).toBe('access-3'));
+});
+
+test('a refresh ending after a sign-out does not bring the tokens back', async () => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  expiresIn = 3600;
+  await manager.signIn(MCP_URL);
+  const changed: string[] = [];
+  manager.onDidChangeTokens(serverUrl => changed.push(serverUrl));
+  vi.setSystemTime(Date.now() + 2 * 3600 * 1000);
+  const gate = Promise.withResolvers<void>();
+  tokenGate = gate.promise;
+
+  const pending = manager.getAccessToken(MCP_URL);
+  await vi.waitFor(() => expect(tokenRequests).toHaveLength(2));
+  await manager.signOut(MCP_URL);
+  gate.resolve();
+
+  expect(await pending).toBeUndefined();
+  expect(await manager.getAccessToken(MCP_URL)).toBeUndefined();
+  expect(changed).toEqual([]);
+});
+
+test.each([
+  ['signOut', async (): Promise<void> => manager.signOut(MCP_URL)],
+  ['dispose', async (): Promise<void> => manager.dispose()],
+])('%s cancels the scheduled refresh', async (_label, stop) => {
+  vi.mocked(shell.openExternal).mockImplementation(async url => {
+    await consent(url);
+  });
+  // only the timers of the manager are faked: the sign-in still talks to its callback server for real
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  expiresIn = 3600;
+  await manager.signIn(MCP_URL);
+  expect(vi.getTimerCount()).toBe(1);
+
+  await stop();
+
+  expect(vi.getTimerCount()).toBe(0);
 });
