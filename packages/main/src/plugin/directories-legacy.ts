@@ -50,6 +50,7 @@ export class LegacyDirectories implements Directories {
   private readonly semanticRoutersDirectory: string;
   private readonly agentWorkspacesConfigDirectory: string;
   private readonly acpSessionsDirectory: string;
+  private readonly stateDirectory: string;
 
   constructor() {
     // Check for custom directory override
@@ -75,6 +76,7 @@ export class LegacyDirectories implements Directories {
     this.semanticRoutersDirectory = path.resolve(this.desktopAppHomeDir, 'semantic-routers');
     this.agentWorkspacesConfigDirectory = path.resolve(this.desktopAppHomeDir, 'agent-workspaces');
     this.acpSessionsDirectory = path.resolve(this.desktopAppHomeDir, 'acp-sessions');
+    this.stateDirectory = path.resolve(os.homedir(), '.local', 'state', product.paths.config);
   }
 
   getConfigurationDirectory(): string {
@@ -141,5 +143,9 @@ export class LegacyDirectories implements Directories {
 
   getAcpSessionsDirectory(): string {
     return this.acpSessionsDirectory;
+  }
+
+  getStateDirectory(): string {
+    return this.stateDirectory;
   }
 }

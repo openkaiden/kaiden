@@ -39,6 +39,8 @@ sandbox_gid = {{gid}}
 [openshell.gateway.auth]
 allow_unauthenticated_users = true
 
+{{> credentialStorage}}
+
 [openshell.gateway.gateway_jwt]
 signing_key_path = '''{{{gatewayDir}}}/jwt/signing.pem'''
 public_key_path = '''{{{gatewayDir}}}/jwt/public.pem'''
