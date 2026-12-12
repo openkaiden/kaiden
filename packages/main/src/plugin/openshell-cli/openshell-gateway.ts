@@ -18,11 +18,11 @@
 
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { WriteStream } from 'node:fs';
 import { createWriteStream } from 'node:fs';
 import { access, mkdir, open, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { inject, injectable, preDestroy } from 'inversify';
@@ -52,6 +52,7 @@ import {
 } from '/@api/openshell-gateway-info.js';
 
 import gatewayConfigTemplate from './openshell-gateway.toml.template?raw';
+import credentialStorageTemplate from './openshell-gateway-credential-storage.toml.template?raw';
 
 const DEFAULT_PORT = 29670;
 const DEFAULT_BIND_ADDRESS = '127.0.0.1';
@@ -109,6 +110,26 @@ interface GatewayBookkeeping {
 @injectable()
 export class OpenshellGateway implements IAsyncDisposable {
   protected static readonly WILL_START_TIMEOUT_MS = 60_000;
+  /** OpenShell's default credential store key path under the XDG_STATE_HOME Kaiden sets (<storage>/state). */
+  private static readonly CREDENTIAL_KEY_PATH_SEGMENTS = [
+    'state',
+    'openshell',
+    'gateway',
+    'credentials',
+    'key-encryption-key.bin',
+  ];
+  /** The `[openshell.gateway.credential_storage]` settings of gateway.toml that say where the key comes from. */
+  private static readonly CREDENTIAL_STORAGE_SCHEMA = z.object({
+    key_encryption_key_path: z.string().optional(),
+    key_encryption_key_env: z.string().optional(),
+  });
+  private static readonly CREDENTIAL_STORAGE_CONFIG_SCHEMA = z.object({
+    openshell: z
+      .object({
+        gateway: z.object({ credential_storage: OpenshellGateway.CREDENTIAL_STORAGE_SCHEMA.optional() }).optional(),
+      })
+      .optional(),
+  });
 
   readonly #defaultGatewayBookkeeping: GatewayBookkeeping = {
     startups: new Map(),
@@ -509,6 +530,10 @@ export class OpenshellGateway implements IAsyncDisposable {
     return err instanceof Error && 'code' in err && err.code === 'ENOENT';
   }
 
+  private isFileExistsError(err: unknown): boolean {
+    return err instanceof Error && 'code' in err && err.code === 'EEXIST';
+  }
+
   async supportsMounts(gateway: GatewayInfo): Promise<boolean> {
     if (gateway.type !== 'local' || gateway.is_remote || !this.isLocalEndpoint(gateway.endpoint)) {
       return false;
@@ -571,6 +596,8 @@ export class OpenshellGateway implements IAsyncDisposable {
     gatewayBookkeeping.bindAddress = url.hostname;
     const storageDirectory = this.getGatewayStorageDirectory(name);
     const configPath = join(storageDirectory, GATEWAY_CONFIG_FILENAME);
+    await this.pinCredentialKeyPath(name, configPath, storageDirectory);
+    signal.throwIfAborted();
     const { gatewayProcess, processState } = await this.spawnCreatedGateway(
       name,
       binaryPath,
@@ -1327,15 +1354,20 @@ export class OpenshellGateway implements IAsyncDisposable {
       const configPath = join(storageDirectory, GATEWAY_CONFIG_FILENAME);
       await mkdir(storageDirectory, { recursive: true });
       await this.generateCerts(binaryPath, storageDirectory, signal);
-      const config = Mustache.render(gatewayConfigTemplate, {
-        supervisorImage: image,
-        supportsContainerSettings: driver !== 'vm',
-        vmStateDir: this.getVmDriverStateDirectory(DEFAULT_GATEWAY_NAME, driver),
-        vmSandboxIdentity: this.getVmSandboxIdentity(driver),
-        gatewayDir: storageDirectory,
-        q: '"',
-        driver,
-      });
+      const config = Mustache.render(
+        gatewayConfigTemplate,
+        {
+          supervisorImage: image,
+          supportsContainerSettings: driver !== 'vm',
+          vmStateDir: this.getVmDriverStateDirectory(DEFAULT_GATEWAY_NAME, driver),
+          vmSandboxIdentity: this.getVmSandboxIdentity(driver),
+          gatewayDir: storageDirectory,
+          credentialKeyPath: this.getCredentialKeyPath(storageDirectory),
+          q: '"',
+          driver,
+        },
+        { credentialStorage: credentialStorageTemplate },
+      );
 
       signal.throwIfAborted();
       await writeFile(configPath, config, 'utf-8');
@@ -1459,6 +1491,58 @@ export class OpenshellGateway implements IAsyncDisposable {
   }
 
   /**
+   * OpenShell's default credential store key path under the XDG_STATE_HOME Kaiden sets for the gateway.
+   * It is absolute because OpenShell rejects a relative `key_encryption_key_path`, and the data folder can
+   * be relative (`KAIDEN_HOME_DIR=./kaiden`).
+   */
+  private getCredentialKeyPath(storageDirectory: string): string {
+    return resolve(storageDirectory, ...OpenshellGateway.CREDENTIAL_KEY_PATH_SEGMENTS);
+  }
+
+  /**
+   * A created gateway's gateway.toml is only written when the gateway is created, so one created
+   * before the credential store key was pinned has no `credential_storage` table. Add it before
+   * starting, so the key no longer depends on XDG_STATE_HOME. A gateway whose config can't be
+   * updated starts as before, with the key at the same default location.
+   */
+  private async pinCredentialKeyPath(name: string, configPath: string, storageDirectory: string): Promise<void> {
+    try {
+      const content = await readFile(configPath, 'utf-8');
+      const config = OpenshellGateway.CREDENTIAL_STORAGE_CONFIG_SCHEMA.parse(parseToml(content));
+      if (config.openshell?.gateway?.credential_storage !== undefined) {
+        return;
+      }
+      const section = Mustache.render(credentialStorageTemplate, {
+        credentialKeyPath: this.getCredentialKeyPath(storageDirectory),
+      });
+      const separator = content.endsWith('\n') ? '\n' : '\n\n';
+      const pinnedContent = `${content}${separator}${section}`;
+      // Appending can't extend a table the config defines inline, so make sure the result still parses.
+      parseToml(pinnedContent);
+      // Write a copy and rename it over the config, so a failed write leaves the config intact. The copy has
+      // a unique name and is created exclusively, so Kaiden instances sharing the data folder, or a file the
+      // user saved next to the config, can't overwrite each other.
+      const temporaryPath = `${configPath}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporaryPath, pinnedContent, { encoding: 'utf-8', flag: 'wx' });
+        await rename(temporaryPath, configPath);
+      } catch (err: unknown) {
+        // A name that already exists isn't this attempt's file to remove.
+        if (!this.isFileExistsError(err)) {
+          await rm(temporaryPath, { force: true });
+        }
+        throw err;
+      }
+      console.log(`[openshell-gateway] pinned the credential store key path of "${name}" in ${configPath}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[openshell-gateway] unable to pin the credential store key path of "${name}" in ${configPath}: ${message}`,
+      );
+    }
+  }
+
+  /**
    * On Linux with a non-root gateway, a VM sandbox can only create files in a read-write bind
    * mount when its UID/GID match the gateway user's, so new VM sandboxes run as that user.
    */
@@ -1508,15 +1592,20 @@ export class OpenshellGateway implements IAsyncDisposable {
     signal.throwIfAborted();
     await writeFile(
       configPath,
-      Mustache.render(gatewayConfigTemplate, {
-        supervisorImage,
-        supportsContainerSettings: driver !== 'vm',
-        vmStateDir: this.getVmDriverStateDirectory(name, driver),
-        vmSandboxIdentity: this.getVmSandboxIdentity(driver),
-        gatewayDir: storageDirectory,
-        q: '"',
-        driver,
-      }),
+      Mustache.render(
+        gatewayConfigTemplate,
+        {
+          supervisorImage,
+          supportsContainerSettings: driver !== 'vm',
+          vmStateDir: this.getVmDriverStateDirectory(name, driver),
+          vmSandboxIdentity: this.getVmSandboxIdentity(driver),
+          gatewayDir: storageDirectory,
+          credentialKeyPath: this.getCredentialKeyPath(storageDirectory),
+          q: '"',
+          driver,
+        },
+        { credentialStorage: credentialStorageTemplate },
+      ),
       'utf-8',
     );
     return configPath;
