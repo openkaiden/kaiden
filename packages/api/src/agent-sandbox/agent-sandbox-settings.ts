@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-export enum AgentWorkspaceSettings {
+export enum AgentSandboxSettings {
   SectionName = 'agentWorkspace',
   DefaultBaseImage = 'defaultBaseImage',
 }

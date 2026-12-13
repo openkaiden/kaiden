@@ -1,10 +1,10 @@
 <script lang="ts">
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 interface Props {
-  object: WorkspaceProjectInfo;
+  object: SandboxTemplateInfo;
 }
 
 let { object }: Props = $props();

@@ -12,7 +12,7 @@ import NoLogIcon from '/@/lib/ui/NoLogIcon.svelte';
 import { handleNavigation } from '/@/navigation';
 import Route from '/@/Route.svelte';
 import { NavigationPage } from '/@api/navigation-page';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import ProjectDetailsOverview from './ProjectDetailsOverview.svelte';
 
@@ -32,7 +32,7 @@ $effect(() => {
   }
 });
 
-function handleCreateWorkspace(current: WorkspaceProjectInfo): void {
+function handleCreateWorkspace(current: SandboxTemplateInfo): void {
   initializeDraftFromProject(current);
   handleNavigation({ page: NavigationPage.AGENT_WORKSPACE_CREATE });
 }

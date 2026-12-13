@@ -25,7 +25,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import * as agentsStore from '/@/kaiden/stores/agents';
 import * as modelsStore from '/@/kaiden/stores/models';
 import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
-import type { AgentWorkspaceConfiguration } from '/@api/agent-workspace-info';
+import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 import type { CatalogModelInfo } from '/@api/model-registry-info';
 
 import AgentWorkspaceDetailsOverview from './AgentWorkspaceDetailsOverview.svelte';
@@ -45,7 +45,7 @@ const workspaceSummary: SandboxInfoWithGateway = {
   },
 };
 
-const configuration: AgentWorkspaceConfiguration = {
+const configuration: AgentSandboxConfiguration = {
   mounts: [
     { host: '$SOURCES/../shared-lib', target: '/workspace/shared-lib', ro: false },
     { host: '$HOME/.gitconfig', target: '/workspace/.gitconfig', ro: true },

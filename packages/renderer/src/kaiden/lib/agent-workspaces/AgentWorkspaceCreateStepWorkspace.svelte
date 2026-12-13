@@ -5,7 +5,7 @@ import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import WorkspaceDescriptionField from '/@/kaiden/lib/agent-workspaces/WorkspaceDescriptionField.svelte';
 import type { GatewayInfo } from '/@api/openshell-gateway-info';
-import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
+import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import { agentWorkspaceValidator } from './agent-workspace-validator';
 
@@ -23,9 +23,9 @@ interface Props {
   configAction?: 'merge' | 'replace';
   onStartAsIs?: () => void;
   startAsIsDisabled?: boolean;
-  projects?: WorkspaceProjectInfo[];
+  projects?: SandboxTemplateInfo[];
   selectedProjectId?: string;
-  onProjectSelect?: (project: WorkspaceProjectInfo | undefined) => void;
+  onProjectSelect?: (project: SandboxTemplateInfo | undefined) => void;
   errors?: { name?: string };
 }
 

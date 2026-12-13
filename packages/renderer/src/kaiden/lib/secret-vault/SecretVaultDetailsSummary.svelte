@@ -2,7 +2,7 @@
 import { getServiceLabel } from '/@/kaiden/lib/secret-vault/secret-vault-utils';
 import type { SecretVaultInfoUI } from '/@/kaiden/lib/secret-vault/SecretVaultInfoUI';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
-import type { AgentWorkspaceConfiguration } from '/@api/agent-workspace-info';
+import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 
 interface Props {
   secretInfo: SecretVaultInfoUI | undefined;
@@ -18,7 +18,7 @@ interface UsedByEntry {
 
 let usedBy: UsedByEntry[] = $state([]);
 
-function workspaceUsesSecret(config: AgentWorkspaceConfiguration, secretName: string): boolean {
+function workspaceUsesSecret(config: AgentSandboxConfiguration, secretName: string): boolean {
   if (config.secrets?.includes(secretName)) return true;
   if (config.environment?.some(e => e.secret === secretName)) return true;
   return false;

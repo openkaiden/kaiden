@@ -28,7 +28,7 @@ import {
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { injectable } from 'inversify';
 
-import type { AgentWorkspaceMcpRemoteServer, NetworkConfiguration } from '/@api/agent-workspace-info.js';
+import type { AgentSandboxMcpRemoteServer, NetworkConfiguration } from '/@api/agent-sandbox-info.js';
 
 export type OpenshellPolicy = MessageInitShape<typeof SandboxPolicySchema>;
 
@@ -51,7 +51,7 @@ export interface ModelEndpoint {
 
 export interface McpPolicyOptions {
   /** remote MCP servers selected by the user */
-  servers: AgentWorkspaceMcpRemoteServer[];
+  servers: AgentSandboxMcpRemoteServer[];
   /** command of the agent, the only binary allowed to reach the servers */
   agentCommand: string;
 }
@@ -211,7 +211,7 @@ export class OpenshellNetworkPolicy {
   /**
    * Endpoint to allow for a remote MCP server, or undefined if it cannot or need not be allowed.
    */
-  protected getMcpServerEndpoint(server: AgentWorkspaceMcpRemoteServer): ModelEndpoint | undefined {
+  protected getMcpServerEndpoint(server: AgentSandboxMcpRemoteServer): ModelEndpoint | undefined {
     // unlike the model endpoint, the url of a local MCP server is not rewritten to OPENSHELL_CONTAINER_HOST,
     // so allowing it would not make it reachable from the sandbox
     const url = URL.parse(server.url);
