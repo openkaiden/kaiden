@@ -33,7 +33,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { inject, injectable, postConstruct, preDestroy } from 'inversify';
 import { WebSocketServer } from 'ws';
 
-import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
 import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
@@ -64,7 +64,7 @@ export class ApiServer {
 
   constructor(
     @inject(Directories) private directories: Directories,
-    @inject(AgentWorkspaceManager) private agentWorkspaceManager: AgentWorkspaceManager,
+    @inject(AgentSandboxManager) private agentSandboxManager: AgentSandboxManager,
     @inject(IConfigurationRegistry) private configurationRegistry: IConfigurationRegistry,
     @inject(OpenshellGatewayStateManager) private openshellGatewayStateManager: OpenshellGatewayStateManager,
     @inject(ApiTerminalHandler) private apiTerminalHandler: ApiTerminalHandler,
@@ -285,7 +285,7 @@ export class ApiServer {
 
   // the manager only lists Kaiden sandboxes and decodes their source path
   protected async listSandboxes(gateway: string): Promise<components['schemas']['Sandbox'][]> {
-    const gateways = await this.agentWorkspaceManager.listOpenshellSandboxes(gateway);
+    const gateways = await this.agentSandboxManager.listOpenshellSandboxes(gateway);
     return gateways.flatMap(({ gateway, sandboxes }) =>
       sandboxes.map(sandbox => ({
         id: sandbox.id,
@@ -304,7 +304,7 @@ export class ApiServer {
   protected async deleteSandbox(name: string, gateway: string): Promise<boolean> {
     if (!(await this.#sandboxExists(name, gateway))) return false;
     // the manager also removes the linked secret, profile, config dir and terminals
-    await this.agentWorkspaceManager.deleteOpenshellSandbox(name, gateway);
+    await this.agentSandboxManager.deleteOpenshellSandbox(name, gateway);
     return true;
   }
 
@@ -356,7 +356,7 @@ export class ApiServer {
   }
 
   async #sandboxExists(name: string, gateway: string): Promise<boolean> {
-    const gateways = await this.agentWorkspaceManager.listOpenshellSandboxes(gateway);
+    const gateways = await this.agentSandboxManager.listOpenshellSandboxes(gateway);
     return gateways.some(entry => entry.sandboxes.some(sandbox => sandbox.name === name));
   }
 

@@ -57,7 +57,7 @@ import { AcpIPCHandler } from '/@/plugin/acp/acp-ipc-handler.js';
 import { AcpSessionManager } from '/@/plugin/acp/acp-session-manager.js';
 import { AddonRegistry } from '/@/plugin/addon-registry.js';
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
-import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
 import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
 import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
 import { IPCHandle, IPCMainOn, WebContentsType } from '/@/plugin/api.js';
@@ -639,7 +639,7 @@ export class PluginSystem {
     container.bind<OpenshellProfileSynchronizer>(OpenshellProfileSynchronizer).toSelf().inSingletonScope();
     container.bind<OpenshellImageBuilder>(OpenshellImageBuilder).toSelf().inSingletonScope();
     container.bind<AgentSandboxValidator>(AgentSandboxValidator).toSelf().inSingletonScope();
-    container.bind<AgentWorkspaceManager>(AgentWorkspaceManager).toSelf().inSingletonScope();
+    container.bind<AgentSandboxManager>(AgentSandboxManager).toSelf().inSingletonScope();
     container.bind<HostPresetRegistry>(HostPresetRegistry).toSelf().inSingletonScope();
     container.bind<AddonRegistry>(AddonRegistry).toSelf().inSingletonScope();
     container.bind<ApiTerminalHandler>(ApiTerminalHandler).toSelf().inSingletonScope();
@@ -747,8 +747,8 @@ export class PluginSystem {
     const mcpManager = container.get<MCPManager>(MCPManager);
     mcpManager.init();
 
-    const agentWorkspaceManager = container.get<AgentWorkspaceManager>(AgentWorkspaceManager);
-    agentWorkspaceManager.init();
+    const agentSandboxManager = container.get<AgentSandboxManager>(AgentSandboxManager);
+    agentSandboxManager.init();
     const openshellGatewayStateManager = container.get<OpenshellGatewayStateManager>(OpenshellGatewayStateManager);
     openshellGatewayStateManager.init();
     const openshellProfileSynchronizer = container.get<OpenshellProfileSynchronizer>(OpenshellProfileSynchronizer);

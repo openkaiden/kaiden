@@ -61,7 +61,7 @@ import {
 } from '/@api/openshell-gateway-info.js';
 import type { TaskState, TaskStatus } from '/@api/taskInfo.js';
 
-import { AgentWorkspaceManager, encodeWorkspaceLabels } from './agent-workspace-manager.js';
+import { AgentSandboxManager, encodeWorkspaceLabels } from './agent-sandbox-manager.js';
 
 vi.mock(import('node:fs/promises'));
 vi.mock(import('node:os'));
@@ -146,13 +146,13 @@ function mockSdkListSandboxes(
   });
 }
 
-class TestAgentWorkspaceManager extends AgentWorkspaceManager {
+class TestAgentSandboxManager extends AgentSandboxManager {
   override getWorkspaceAddonImages(agent: Agent, selected?: string[]): string[] {
     return super.getWorkspaceAddonImages(agent, selected);
   }
 }
 
-let manager: TestAgentWorkspaceManager;
+let manager: TestAgentSandboxManager;
 
 const apiSender: ApiSenderType = {
   send: vi.fn(),
@@ -329,7 +329,7 @@ beforeEach(() => {
   gatewayStateUpdateCallback = undefined;
   vi.mocked(OpenshellGatewayPoller.prototype.watch).mockReturnValue({ dispose: vi.fn() });
   vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({});
-  manager = new TestAgentWorkspaceManager(
+  manager = new TestAgentSandboxManager(
     apiSender,
     ipcHandle,
     taskManager,

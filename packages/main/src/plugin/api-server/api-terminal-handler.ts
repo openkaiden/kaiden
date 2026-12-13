@@ -20,7 +20,7 @@ import type { OpenShellClient } from '@ai-openshell/sdk';
 import { inject, injectable } from 'inversify';
 import type { WebSocket } from 'ws';
 
-import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { InteractiveShellCommand } from '/@/plugin/util/shell-command.js';
 
@@ -51,7 +51,7 @@ export class ApiTerminalHandler {
 
   constructor(
     @inject(OpenshellSdkClientManager) private sdkClientManager: OpenshellSdkClientManager,
-    @inject(AgentWorkspaceManager) private agentWorkspaceManager: AgentWorkspaceManager,
+    @inject(AgentSandboxManager) private agentSandboxManager: AgentSandboxManager,
     @inject(InteractiveShellCommand) private interactiveShellCommand: readonly string[],
   ) {}
 
@@ -228,9 +228,9 @@ export class ApiTerminalHandler {
       ws.send(Buffer.from(content));
     };
     this.#serveTerminal(ws, 'agent session', `"${sandboxName}" (gateway ${gateway})`, async start => {
-      let terminal: Awaited<ReturnType<AgentWorkspaceManager['attachAgentTerminal']>>;
+      let terminal: Awaited<ReturnType<AgentSandboxManager['attachAgentTerminal']>>;
       try {
-        terminal = await this.agentWorkspaceManager.attachAgentTerminal(sandboxName, gateway, {
+        terminal = await this.agentSandboxManager.attachAgentTerminal(sandboxName, gateway, {
           onData: forward,
           onError: forward,
           onEnd: () => {
