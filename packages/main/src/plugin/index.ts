@@ -92,6 +92,7 @@ import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
 import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
 import { RagEnvironmentRegistry } from '/@/plugin/rag-environment-registry.js';
+import { SandboxTemplateManager } from '/@/plugin/sandbox-template/sandbox-template-manager.js';
 import { SchedulerRegistry } from '/@/plugin/scheduler/scheduler-registry.js';
 import { DefaultProviderFactory } from '/@/plugin/secret-manager/default-provider-factory.js';
 import { GcloudAdcProviderFactory } from '/@/plugin/secret-manager/gcloud-adc-provider-factory.js';
@@ -105,7 +106,6 @@ import { Uri } from '/@/plugin/types/uri.js';
 import { Updater } from '/@/plugin/updater.js';
 import { Properties } from '/@/plugin/util/properties.js';
 import { Welcome } from '/@/plugin/welcome.js';
-import { SandboxTemplateManager } from '/@/plugin/workspace-project/sandbox-template-manager.js';
 import type { AgentInfo } from '/@api/agent-info.js';
 import { AgentSandboxValidator } from '/@api/agent-sandbox-validator.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
