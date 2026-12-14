@@ -32,7 +32,7 @@ import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { SandboxTemplateCreateOptions, SandboxTemplateInfo } from '/@api/sandbox-template-info.js';
 
-import { WorkspaceProjectManager } from './workspace-project-manager.js';
+import { SandboxTemplateManager } from './sandbox-template-manager.js';
 
 vi.mock('node:fs');
 vi.mock('node:fs/promises');
@@ -84,8 +84,8 @@ const taskManager = {
   createTask: vi.fn().mockReturnValue({ state: 'running', status: 'in-progress', progress: undefined, error: '' }),
 } as unknown as TaskManager;
 
-function createManager(): WorkspaceProjectManager {
-  return new WorkspaceProjectManager(
+function createManager(): SandboxTemplateManager {
+  return new SandboxTemplateManager(
     apiSender,
     ipcHandle,
     directories,

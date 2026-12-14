@@ -105,7 +105,7 @@ import { Uri } from '/@/plugin/types/uri.js';
 import { Updater } from '/@/plugin/updater.js';
 import { Properties } from '/@/plugin/util/properties.js';
 import { Welcome } from '/@/plugin/welcome.js';
-import { WorkspaceProjectManager } from '/@/plugin/workspace-project/workspace-project-manager.js';
+import { SandboxTemplateManager } from '/@/plugin/workspace-project/sandbox-template-manager.js';
 import type { AgentInfo } from '/@api/agent-info.js';
 import { AgentSandboxValidator } from '/@api/agent-sandbox-validator.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
@@ -655,7 +655,7 @@ export class PluginSystem {
     container.bind<AcpIPCHandler>(AcpIPCHandler).toSelf().inSingletonScope();
     container.bind<SecretManager>(SecretManager).toSelf().inSingletonScope();
     container.bind<SkillManager>(SkillManager).toSelf().inSingletonScope();
-    container.bind<WorkspaceProjectManager>(WorkspaceProjectManager).toSelf().inSingletonScope();
+    container.bind<SandboxTemplateManager>(SandboxTemplateManager).toSelf().inSingletonScope();
     container.bind<SemanticRouterManager>(SemanticRouterManager).toSelf().inSingletonScope();
     container.bind<TrayMenuRegistry>(TrayMenuRegistry).toSelf().inSingletonScope();
     container.bind<InputQuickPickRegistry>(InputQuickPickRegistry).toSelf().inSingletonScope();
@@ -974,8 +974,8 @@ export class PluginSystem {
     const ragEnvironmentRegistry = container.get<RagEnvironmentRegistry>(RagEnvironmentRegistry);
     await ragEnvironmentRegistry.init();
 
-    const workspaceProjectManager = container.get<WorkspaceProjectManager>(WorkspaceProjectManager);
-    await workspaceProjectManager.init();
+    const sandboxTemplateManager = container.get<SandboxTemplateManager>(SandboxTemplateManager);
+    await sandboxTemplateManager.init();
 
     const semanticRouterManager = container.get<SemanticRouterManager>(SemanticRouterManager);
     await semanticRouterManager.init();

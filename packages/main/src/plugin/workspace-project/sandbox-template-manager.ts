@@ -44,8 +44,8 @@ import type {
 const execFileAsync = promisify(execFile);
 
 @injectable()
-export class WorkspaceProjectManager {
-  private projects: Map<string, SandboxTemplateInfo> = new Map();
+export class SandboxTemplateManager {
+  private templates: Map<string, SandboxTemplateInfo> = new Map();
   private disposables: IDisposable[] = [];
 
   constructor(
@@ -122,11 +122,11 @@ export class WorkspaceProjectManager {
   }
 
   list(): SandboxTemplateInfo[] {
-    return Array.from(this.projects.values());
+    return Array.from(this.templates.values());
   }
 
   get(id: string): SandboxTemplateInfo {
-    const project = this.projects.get(id);
+    const project = this.templates.get(id);
     if (!project) {
       throw new Error(`Workspace project "${id}" not found`);
     }
@@ -138,21 +138,21 @@ export class WorkspaceProjectManager {
 
     const id = this.getSafeId(options.name);
     const project: SandboxTemplateInfo = { ...options, id };
-    if (this.projects.has(project.id)) {
+    if (this.templates.has(project.id)) {
       throw new Error(`Workspace project "${project.id}" already exists`);
     }
     await this.saveToDisk(project);
-    this.projects.set(project.id, project);
+    this.templates.set(project.id, project);
     this.apiSender.send('workspace-project-update');
     return project;
   }
 
   async remove(id: string): Promise<void> {
-    if (!this.projects.has(id)) {
+    if (!this.templates.has(id)) {
       throw new Error(`Workspace project "${id}" not found`);
     }
     await rm(this.getFilePath(id));
-    this.projects.delete(id);
+    this.templates.delete(id);
     this.apiSender.send('workspace-project-update');
   }
 
@@ -161,7 +161,7 @@ export class WorkspaceProjectManager {
     const updated: SandboxTemplateInfo = { ...existing, ...options, id };
     await this.validateReferences(updated);
     await this.saveToDisk(updated);
-    this.projects.set(id, updated);
+    this.templates.set(id, updated);
     this.apiSender.send('workspace-project-update');
     return updated;
   }
@@ -312,7 +312,7 @@ export class WorkspaceProjectManager {
         const raw = await readFile(join(dir, entry), 'utf-8');
         const project = JSON.parse(raw) as SandboxTemplateInfo;
         const sanitized = await this.sanitizeReferences(project);
-        this.projects.set(sanitized.id, sanitized);
+        this.templates.set(sanitized.id, sanitized);
         if (sanitized !== project) {
           await this.saveToDisk(sanitized);
         }
@@ -346,10 +346,10 @@ export class WorkspaceProjectManager {
 
   private async sanitizeAllCached(): Promise<void> {
     let changed = false;
-    for (const [id, project] of this.projects) {
+    for (const [id, project] of this.templates) {
       const sanitized = await this.sanitizeReferences(project);
       if (sanitized !== project) {
-        this.projects.set(id, sanitized);
+        this.templates.set(id, sanitized);
         await this.saveToDisk(sanitized);
         changed = true;
       }
