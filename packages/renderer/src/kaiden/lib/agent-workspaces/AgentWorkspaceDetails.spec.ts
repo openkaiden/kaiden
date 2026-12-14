@@ -62,8 +62,6 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
   vi.mocked(window.getAgentWorkspaceConfiguration).mockResolvedValue(configuration);
-  vi.mocked(window.startAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
-  vi.mocked(window.stopAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
   vi.mocked(window.removeAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
   openshellSandboxes.set([{ ...workspaceSummary }]);
