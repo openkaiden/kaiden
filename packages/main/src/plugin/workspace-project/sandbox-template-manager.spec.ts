@@ -186,11 +186,11 @@ test('init registers all IPC handlers', async () => {
 
   await manager.init();
 
-  expect(ipcHandle).toHaveBeenCalledWith('workspace-project-manager:list', expect.any(Function));
-  expect(ipcHandle).toHaveBeenCalledWith('workspace-project-manager:get', expect.any(Function));
-  expect(ipcHandle).toHaveBeenCalledWith('workspace-project-manager:create', expect.any(Function));
-  expect(ipcHandle).toHaveBeenCalledWith('workspace-project-manager:remove', expect.any(Function));
-  expect(ipcHandle).toHaveBeenCalledWith('workspace-project-manager:update', expect.any(Function));
+  expect(ipcHandle).toHaveBeenCalledWith('sandbox-template-manager:list', expect.any(Function));
+  expect(ipcHandle).toHaveBeenCalledWith('sandbox-template-manager:get', expect.any(Function));
+  expect(ipcHandle).toHaveBeenCalledWith('sandbox-template-manager:create', expect.any(Function));
+  expect(ipcHandle).toHaveBeenCalledWith('sandbox-template-manager:remove', expect.any(Function));
+  expect(ipcHandle).toHaveBeenCalledWith('sandbox-template-manager:update', expect.any(Function));
 });
 
 test('init loads projects from disk into cache', async () => {
