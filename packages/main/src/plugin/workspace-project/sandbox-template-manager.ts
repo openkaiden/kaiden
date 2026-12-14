@@ -67,44 +67,44 @@ export class SandboxTemplateManager {
 
     await this.loadFromDisk();
 
-    this.ipcHandle('workspace-project-manager:list', async (): Promise<SandboxTemplateInfo[]> => {
+    this.ipcHandle('sandbox-template-manager:list', async (): Promise<SandboxTemplateInfo[]> => {
       return this.list();
     });
 
     this.ipcHandle(
-      'workspace-project-manager:get',
+      'sandbox-template-manager:get',
       async (_listener: unknown, id: string): Promise<SandboxTemplateInfo> => {
         return this.get(id);
       },
     );
 
     this.ipcHandle(
-      'workspace-project-manager:create',
+      'sandbox-template-manager:create',
       async (_listener: unknown, options: SandboxTemplateCreateOptions): Promise<SandboxTemplateInfo> => {
         return this.create(options);
       },
     );
 
-    this.ipcHandle('workspace-project-manager:remove', async (_listener: unknown, id: string): Promise<void> => {
+    this.ipcHandle('sandbox-template-manager:remove', async (_listener: unknown, id: string): Promise<void> => {
       return this.remove(id);
     });
 
     this.ipcHandle(
-      'workspace-project-manager:update',
+      'sandbox-template-manager:update',
       async (_listener: unknown, id: string, options: SandboxTemplateUpdateOptions): Promise<SandboxTemplateInfo> => {
         return this.update(id, options);
       },
     );
 
     this.ipcHandle(
-      'workspace-project-manager:analyze',
+      'sandbox-template-manager:analyze',
       async (_listener: unknown, folderPath: string): Promise<SandboxTemplateAnalysis> => {
         return this.analyze(folderPath);
       },
     );
 
     this.ipcHandle(
-      'workspace-project-manager:clone-and-analyze',
+      'sandbox-template-manager:clone-and-analyze',
       async (_listener: unknown, gitUrl: string, targetPath: string): Promise<SandboxTemplateAnalysis> => {
         return this.cloneAndAnalyze(gitUrl, targetPath);
       },

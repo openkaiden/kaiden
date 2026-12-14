@@ -604,28 +604,28 @@ export function initExposure(): void {
 
   // Workspace Projects
   contextBridge.exposeInMainWorld('listWorkspaceProjects', async (): Promise<SandboxTemplateInfo[]> => {
-    return ipcInvoke('workspace-project-manager:list');
+    return ipcInvoke('sandbox-template-manager:list');
   });
 
   contextBridge.exposeInMainWorld('getWorkspaceProject', async (id: string): Promise<SandboxTemplateInfo> => {
-    return ipcInvoke('workspace-project-manager:get', id);
+    return ipcInvoke('sandbox-template-manager:get', id);
   });
 
   contextBridge.exposeInMainWorld(
     'createWorkspaceProject',
     async (options: SandboxTemplateCreateOptions): Promise<SandboxTemplateInfo> => {
-      return ipcInvoke('workspace-project-manager:create', options);
+      return ipcInvoke('sandbox-template-manager:create', options);
     },
   );
 
   contextBridge.exposeInMainWorld('removeWorkspaceProject', async (id: string): Promise<void> => {
-    return ipcInvoke('workspace-project-manager:remove', id);
+    return ipcInvoke('sandbox-template-manager:remove', id);
   });
 
   contextBridge.exposeInMainWorld(
     'updateWorkspaceProject',
     async (id: string, options: SandboxTemplateUpdateOptions): Promise<SandboxTemplateInfo> => {
-      return ipcInvoke('workspace-project-manager:update', id, options);
+      return ipcInvoke('sandbox-template-manager:update', id, options);
     },
   );
 
@@ -655,14 +655,14 @@ export function initExposure(): void {
   contextBridge.exposeInMainWorld(
     'analyzeWorkspaceProject',
     async (folderPath: string): Promise<SandboxTemplateAnalysis> => {
-      return ipcInvoke('workspace-project-manager:analyze', folderPath);
+      return ipcInvoke('sandbox-template-manager:analyze', folderPath);
     },
   );
 
   contextBridge.exposeInMainWorld(
     'cloneAndAnalyzeWorkspaceProject',
     async (gitUrl: string, targetPath: string): Promise<SandboxTemplateAnalysis> => {
-      return ipcInvoke('workspace-project-manager:clone-and-analyze', gitUrl, targetPath);
+      return ipcInvoke('sandbox-template-manager:clone-and-analyze', gitUrl, targetPath);
     },
   );
 
