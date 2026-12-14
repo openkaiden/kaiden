@@ -10,6 +10,8 @@ let { object }: Props = $props();
 const isRegistered = $derived(object.status === 'registered');
 
 const label = $derived.by(() => {
+  if (object.authState === 'required') return 'Sign-in required';
+  if (object.authState === 'in-progress') return 'Signing in';
   if (object.setupType === 'remote') return 'Connected';
   return isRegistered ? 'Registered' : 'Spawned';
 });

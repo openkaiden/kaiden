@@ -64,13 +64,30 @@ async function navigateToMcps(): Promise<void> {
   router.goto('/preferences/mcps?tab=READY');
 }
 
+// the browser cannot tell us it was closed: leaving the form is the only way to abort a pending sign-in
+async function cancelPendingSignIn(): Promise<void> {
+  if (!loading || !mcpTarget || !('url' in mcpTarget)) return;
+  try {
+    await window.cancelMcpServerSignIn(mcpTarget.url);
+  } catch (err: unknown) {
+    console.error(`Error while cancelling the sign-in to ${mcpTarget.url}`, err);
+  }
+}
+
 async function close(): Promise<void> {
+  await cancelPendingSignIn();
   router.goto('/preferences/mcps?tab=INSTALL');
+}
+
+// header close button and Escape
+async function closePage(): Promise<void> {
+  await cancelPendingSignIn();
+  return navigateToMcps();
 }
 </script>
 
 {#if mcpRegistryServerDetail}
-  <FormPage title="Adding {mcpRegistryServerDetail.name}" inProgress={loading} onclose={navigateToMcps}>
+  <FormPage title="Adding {mcpRegistryServerDetail.name}" inProgress={loading} onclose={closePage}>
     {#snippet icon()}<MCPValidServerIndicatorIcon size={24} object={mcpRegistryServerDetail} />{/snippet}
     {#snippet content()}
 
