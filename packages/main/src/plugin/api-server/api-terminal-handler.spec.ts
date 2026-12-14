@@ -29,14 +29,14 @@ import { Container } from 'inversify';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { InteractiveShellCommand } from '/@/plugin/util/shell-command.js';
 
 import { ApiTerminalHandler } from './api-terminal-handler.js';
 
 vi.mock(import('@ai-openshell/sdk'));
-vi.mock(import('/@/plugin/agent-workspace/agent-workspace-manager.js'));
+vi.mock(import('/@/plugin/agent-workspace/agent-sandbox-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-client-manager.js'));
 
 const PTY = '/pty';
@@ -48,7 +48,7 @@ let wss: WebSocketServer | undefined;
 async function startServer(): Promise<number> {
   const container = new Container();
   container.bind(OpenshellSdkClientManager).toConstantValue(Object.create(OpenshellSdkClientManager.prototype));
-  container.bind(AgentWorkspaceManager).toConstantValue(Object.create(AgentWorkspaceManager.prototype));
+  container.bind(AgentSandboxManager).toConstantValue(Object.create(AgentSandboxManager.prototype));
   container.bind(InteractiveShellCommand).toConstantValue(['test-shell', '-i']);
   container.bind(ApiTerminalHandler).toSelf();
   const handler = container.get(ApiTerminalHandler);
@@ -309,7 +309,7 @@ test('agent output for a client that stopped reading drops that client without s
   const port = await startServer();
   const terminal = { write: vi.fn(), resize: vi.fn(), detach: vi.fn() };
   const attached = Promise.withResolvers<(content: string) => void>();
-  vi.mocked(AgentWorkspaceManager.prototype.attachAgentTerminal).mockImplementation(async (_name, _gw, client) => {
+  vi.mocked(AgentSandboxManager.prototype.attachAgentTerminal).mockImplementation(async (_name, _gw, client) => {
     attached.resolve(client.onData);
     return terminal;
   });
@@ -329,7 +329,7 @@ test('agent output for a client that stopped reading drops that client without s
 test('agent session decodes multibyte input split across frames and detaches on close', async () => {
   const port = await startServer();
   const terminal = { write: vi.fn(), resize: vi.fn(), detach: vi.fn() };
-  vi.mocked(AgentWorkspaceManager.prototype.attachAgentTerminal).mockResolvedValue(terminal);
+  vi.mocked(AgentSandboxManager.prototype.attachAgentTerminal).mockResolvedValue(terminal);
 
   const ws = await connect(port, AGENT);
   ws.send(JSON.stringify({ cols: 120, rows: 40 }));
@@ -339,7 +339,7 @@ test('agent session decodes multibyte input split across frames and detaches on 
 
   await vi.waitFor(() => expect(terminal.write.mock.calls.map(c => c[0]).join('')).toBe('é'));
   expect(terminal.resize).toHaveBeenCalledWith(120, 40);
-  expect(AgentWorkspaceManager.prototype.attachAgentTerminal).toHaveBeenCalledWith('ws1', 'gw1', expect.anything());
+  expect(AgentSandboxManager.prototype.attachAgentTerminal).toHaveBeenCalledWith('ws1', 'gw1', expect.anything());
   ws.close();
   await vi.waitFor(() => expect(terminal.detach).toHaveBeenCalled());
 });
@@ -347,7 +347,7 @@ test('agent session decodes multibyte input split across frames and detaches on 
 test('agent session end sends an exit frame and closes the socket', async () => {
   const port = await startServer();
   const attached = Promise.withResolvers<() => void>();
-  vi.mocked(AgentWorkspaceManager.prototype.attachAgentTerminal).mockImplementation(async (_name, _gw, client) => {
+  vi.mocked(AgentSandboxManager.prototype.attachAgentTerminal).mockImplementation(async (_name, _gw, client) => {
     attached.resolve(() => client.onEnd?.());
     return { write: vi.fn(), resize: vi.fn(), detach: vi.fn() };
   });
@@ -364,7 +364,7 @@ test('agent session end sends an exit frame and closes the socket', async () => 
 
 test('agent attach failing while connected sends an error and closes the socket', async () => {
   const port = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.attachAgentTerminal).mockRejectedValue(new Error('attach failed'));
+  vi.mocked(AgentSandboxManager.prototype.attachAgentTerminal).mockRejectedValue(new Error('attach failed'));
 
   const ws = await connect(port, AGENT);
   const message = nextMessage(ws);
@@ -386,11 +386,11 @@ test.each([
   const port = await startServer();
   const terminal = { write: vi.fn(), resize: vi.fn(), detach: vi.fn() };
   const attached = Promise.withResolvers<typeof terminal>();
-  vi.mocked(AgentWorkspaceManager.prototype.attachAgentTerminal).mockReturnValue(attached.promise);
+  vi.mocked(AgentSandboxManager.prototype.attachAgentTerminal).mockReturnValue(attached.promise);
 
   const ws = await connect(port, AGENT);
   ws.send(JSON.stringify({}));
-  await vi.waitFor(() => expect(AgentWorkspaceManager.prototype.attachAgentTerminal).toHaveBeenCalled());
+  await vi.waitFor(() => expect(AgentSandboxManager.prototype.attachAgentTerminal).toHaveBeenCalled());
   ws.close();
   // the server has seen the disconnect once its upgraded socket is gone
   await vi.waitFor(() => expect(wss?.clients.size).toBe(0));
@@ -414,7 +414,7 @@ test.each([
 
 test('agent stderr is forwarded as terminal output and keeps the session open', async () => {
   const port = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.attachAgentTerminal).mockImplementation(async (_name, _gw, client) => {
+  vi.mocked(AgentSandboxManager.prototype.attachAgentTerminal).mockImplementation(async (_name, _gw, client) => {
     client.onError?.('warning on stderr');
     return { write: vi.fn(), resize: vi.fn(), detach: vi.fn() };
   });

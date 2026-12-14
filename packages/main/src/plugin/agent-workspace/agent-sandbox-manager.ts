@@ -106,10 +106,10 @@ interface PendingAgentStart {
   sandboxName: string;
   gateway: string;
   cancelled: boolean;
-  promise: Promise<WorkspaceTerminalSession>;
+  promise: Promise<SandboxTerminalSession>;
 }
 
-interface WorkspaceTerminalSession {
+interface SandboxTerminalSession {
   // attached consumers: renderer terminals and others (e.g. the CLI through the API server)
   clients: Set<AgentTerminalClient>;
   execSession: ExecInteractiveSession;
@@ -143,8 +143,8 @@ export function encodeWorkspaceLabels(value: string, labelKey = WORKSPACE_LABEL)
  * Manages agent workspaces by delegating to the `kdn` CLI.
  */
 @injectable()
-export class AgentWorkspaceManager implements Disposable {
-  private readonly workspaceTerminals = new Map<string, WorkspaceTerminalSession>();
+export class AgentSandboxManager implements Disposable {
+  private readonly sandboxTerminals = new Map<string, SandboxTerminalSession>();
   private readonly startingAgentSessions = new Map<string, PendingAgentStart>();
   // renderer terminals by callback id; ids restart from zero on a renderer reload, so a stale entry is replaced on attach
   private readonly rendererTerminals = new Map<number, AgentTerminalHandle>();
@@ -980,8 +980,8 @@ export class AgentWorkspaceManager implements Disposable {
     sandboxName: string,
     gateway: string,
     resolveAgentCommand: () => Promise<string | undefined>,
-  ): Promise<WorkspaceTerminalSession> {
-    const existing = this.workspaceTerminals.get(workspaceId);
+  ): Promise<SandboxTerminalSession> {
+    const existing = this.sandboxTerminals.get(workspaceId);
     if (existing) {
       return existing;
     }
@@ -1014,7 +1014,7 @@ export class AgentWorkspaceManager implements Disposable {
     workspaceId: string,
     start: PendingAgentStart,
     agentCommand: string | undefined,
-  ): Promise<WorkspaceTerminalSession> {
+  ): Promise<SandboxTerminalSession> {
     const { sandboxName, gateway } = start;
     const screen = new HeadlessTerminal({
       allowProposedApi: true,
@@ -1027,7 +1027,7 @@ export class AgentWorkspaceManager implements Disposable {
     screen.loadAddon(serializer);
     // created before the exec so that early output is not lost
     const clients = new Set<AgentTerminalClient>();
-    const session: Partial<WorkspaceTerminalSession> = {
+    const session: Partial<SandboxTerminalSession> = {
       sandboxName,
       gateway,
       screen,
@@ -1044,7 +1044,7 @@ export class AgentWorkspaceManager implements Disposable {
         session.write(`${agentCommand}\n`);
       }
     };
-    let invocation: Awaited<ReturnType<AgentWorkspaceManager['shellInAgentWorkspace']>>;
+    let invocation: Awaited<ReturnType<AgentSandboxManager['shellInAgentWorkspace']>>;
     try {
       invocation = await this.shellInAgentWorkspace(
         sandboxName,
@@ -1060,8 +1060,8 @@ export class AgentWorkspaceManager implements Disposable {
         },
         () => {
           session.ended = true;
-          if (this.workspaceTerminals.get(workspaceId) === session) {
-            this.workspaceTerminals.delete(workspaceId);
+          if (this.sandboxTerminals.get(workspaceId) === session) {
+            this.sandboxTerminals.delete(workspaceId);
           }
           screen.dispose();
           for (const client of clients) client.onEnd();
@@ -1078,7 +1078,7 @@ export class AgentWorkspaceManager implements Disposable {
         screen.resize(cols, rows);
       },
     });
-    const started = session as WorkspaceTerminalSession;
+    const started = session as SandboxTerminalSession;
     if (start.cancelled) {
       // the workspace was deleted or the manager disposed while the shell was starting
       this.closeSession(started);
@@ -1087,13 +1087,13 @@ export class AgentWorkspaceManager implements Disposable {
     if (started.ended) {
       throw new Error(`agent session in workspace "${sandboxName}" ended before it could be used`);
     }
-    this.workspaceTerminals.set(workspaceId, started);
+    this.sandboxTerminals.set(workspaceId, started);
     sendAgentCommand();
     return started;
   }
 
   // replays the current screen to the client, then forwards live output until detached
-  private attachClient(session: WorkspaceTerminalSession, client: AgentTerminalClient): AgentTerminalHandle {
+  private attachClient(session: SandboxTerminalSession, client: AgentTerminalClient): AgentTerminalHandle {
     if (session.ended) {
       client.onEnd();
       return { write: (): void => {}, resize: (): void => {}, detach: (): void => {} };
@@ -1156,7 +1156,7 @@ export class AgentWorkspaceManager implements Disposable {
   }
 
   // attaches a renderer terminal (identified by its preload callback id) to the agent session of a workspace
-  private attachRendererTerminal(session: WorkspaceTerminalSession, callbackId: number, generation: number): void {
+  private attachRendererTerminal(session: SandboxTerminalSession, callbackId: number, generation: number): void {
     // the request came from a renderer that has since reloaded: its callback id now belongs to another terminal
     if (generation !== this.rendererGeneration) {
       return;
@@ -1212,15 +1212,15 @@ export class AgentWorkspaceManager implements Disposable {
         start.cancelled = true;
       }
     }
-    for (const [workspaceId, session] of this.workspaceTerminals) {
+    for (const [workspaceId, session] of this.sandboxTerminals) {
       if (session.sandboxName === sandboxName && session.gateway === gateway) {
         this.closeSession(session);
-        this.workspaceTerminals.delete(workspaceId);
+        this.sandboxTerminals.delete(workspaceId);
       }
     }
   }
 
-  private closeSession(session: WorkspaceTerminalSession): void {
+  private closeSession(session: SandboxTerminalSession): void {
     session.ended = true;
     try {
       session.execSession.close();
@@ -1463,10 +1463,10 @@ export class AgentWorkspaceManager implements Disposable {
       start.cancelled = true;
     }
     this.detachRendererTerminals();
-    for (const session of this.workspaceTerminals.values()) {
+    for (const session of this.sandboxTerminals.values()) {
       this.closeSession(session);
     }
-    this.workspaceTerminals.clear();
+    this.sandboxTerminals.clear();
     for (const disposable of this.disposables) disposable.dispose();
   }
 }

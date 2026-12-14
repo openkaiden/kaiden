@@ -30,7 +30,7 @@ import { Container, injectable, injectFromBase } from 'inversify';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
-import { AgentWorkspaceManager } from '/@/plugin/agent-workspace/agent-workspace-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
 import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -43,7 +43,7 @@ import type { GatewayInfo, GatewaySandboxes } from '/@api/openshell-gateway-info
 
 import { ApiServer } from './api-server.js';
 
-vi.mock(import('/@/plugin/agent-workspace/agent-workspace-manager.js'));
+vi.mock(import('/@/plugin/agent-workspace/agent-sandbox-manager.js'));
 vi.mock(import('/@/plugin/configuration-registry.js'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-state-manager.js'));
@@ -78,7 +78,7 @@ function newApiServer(directory: string): TestApiServer {
   const container = new Container();
   vi.mocked(LegacyDirectories.prototype.getDataDirectory).mockReturnValue(directory);
   container.bind(Directories).toConstantValue(Object.create(LegacyDirectories.prototype));
-  container.bind(AgentWorkspaceManager).toConstantValue(Object.create(AgentWorkspaceManager.prototype));
+  container.bind(AgentSandboxManager).toConstantValue(Object.create(AgentSandboxManager.prototype));
   container.bind(OpenshellGatewayStateManager).toConstantValue(Object.create(OpenshellGatewayStateManager.prototype));
   container.bind(ApiTerminalHandler).toConstantValue(Object.create(ApiTerminalHandler.prototype));
   container.bind(IConfigurationRegistry).toConstantValue(
@@ -164,7 +164,7 @@ beforeEach(async () => {
   configurationChanged = new Emitter<IConfigurationChangeEvent>();
   vi.mocked(configuration.get).mockReturnValue(true);
   vi.mocked(ConfigurationRegistry.prototype.getConfiguration).mockReturnValue(configuration);
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([sandboxes(gateway1, 'ws1')]);
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockResolvedValue([sandboxes(gateway1, 'ws1')]);
   vi.mocked(OpenshellGatewayStateManager.prototype.listGateways).mockReturnValue([gateway1, gateway2]);
 });
 
@@ -261,7 +261,7 @@ test('answers a malformed percent-encoding with a JSON 400 and logs the error', 
   expect(res.status).toBe(400);
   expect(JSON.parse(res.body)).toEqual({ error: 'Bad request' });
   expect(console.error).toHaveBeenCalledWith('API server: request failed', expect.any(URIError));
-  expect(AgentWorkspaceManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
+  expect(AgentSandboxManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
 });
 
 test('rejects requests without the token, with an Origin or with a foreign Host', async () => {
@@ -310,12 +310,12 @@ test('has no sandbox route without a gateway', async () => {
   const res = await call(port, 'GET', '/api/sandboxes', { authorization: `Bearer ${token}` });
 
   expect(res.status).toBe(404);
-  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).not.toHaveBeenCalled();
+  expect(AgentSandboxManager.prototype.listOpenshellSandboxes).not.toHaveBeenCalled();
 });
 
 test('maps the Kaiden sandboxes of a gateway', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockResolvedValue([
     {
       gateway: gateway1,
       sandboxes: [
@@ -334,7 +334,7 @@ test('maps the Kaiden sandboxes of a gateway', async () => {
   const res = await call(port, 'GET', '/api/gateways/gw1/sandboxes', { authorization: `Bearer ${token}` });
 
   expect(res.status).toBe(200);
-  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw1');
+  expect(AgentSandboxManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw1');
   expect(JSON.parse(res.body)).toEqual([
     {
       id: 'id1',
@@ -350,18 +350,18 @@ test('maps the Kaiden sandboxes of a gateway', async () => {
 
 test('lists the Kaiden sandboxes of one gateway', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([sandboxes(gateway2, 'ws2')]);
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockResolvedValue([sandboxes(gateway2, 'ws2')]);
 
   const res = await call(port, 'GET', '/api/gateways/gw2/sandboxes', { authorization: `Bearer ${token}` });
 
   expect(res.status).toBe(200);
-  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw2');
+  expect(AgentSandboxManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw2');
   expect(JSON.parse(res.body)).toEqual([{ id: 'id-ws2', name: 'ws2', phase: 'Ready', labels: {}, gateway: 'gw2' }]);
 });
 
 test('a failing list returns 500 without leaking internal errors', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockRejectedValue(
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockRejectedValue(
     new Error('secret internal detail'),
   );
 
@@ -374,25 +374,25 @@ test('a failing list returns 500 without leaking internal errors', async () => {
 
 test('deletes a sandbox on the gateway of the path', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([sandboxes(gateway2, 'ws1')]);
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockResolvedValue([sandboxes(gateway2, 'ws1')]);
 
   const res = await call(port, 'DELETE', '/api/gateways/gw2/sandboxes/ws1', { authorization: `Bearer ${token}` });
 
   expect(res.status).toBe(200);
   expect(JSON.parse(res.body)).toEqual({ deleted: true });
-  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw2');
-  expect(AgentWorkspaceManager.prototype.deleteOpenshellSandbox).toHaveBeenCalledWith('ws1', 'gw2');
+  expect(AgentSandboxManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw2');
+  expect(AgentSandboxManager.prototype.deleteOpenshellSandbox).toHaveBeenCalledWith('ws1', 'gw2');
 });
 
 test('does not delete a sandbox unknown to Kaiden on that gateway', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([]);
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockResolvedValue([]);
 
   const res = await call(port, 'DELETE', '/api/gateways/gw2/sandboxes/ws1', { authorization: `Bearer ${token}` });
 
   expect(res.status).toBe(404);
   expect(JSON.parse(res.body)).toEqual({ error: 'Sandbox not found' });
-  expect(AgentWorkspaceManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
+  expect(AgentSandboxManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -406,13 +406,13 @@ test.each([
 
   expect(res.status).toBe(400);
   expect(JSON.parse(res.body)).toEqual({ error: 'Invalid path parameter' });
-  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).not.toHaveBeenCalled();
-  expect(AgentWorkspaceManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
+  expect(AgentSandboxManager.prototype.listOpenshellSandboxes).not.toHaveBeenCalled();
+  expect(AgentSandboxManager.prototype.deleteOpenshellSandbox).not.toHaveBeenCalled();
 });
 
 test('a failing delete returns 500 without leaking internal errors', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.deleteOpenshellSandbox).mockRejectedValue(
+  vi.mocked(AgentSandboxManager.prototype.deleteOpenshellSandbox).mockRejectedValue(
     new Error('secret internal detail'),
   );
 
@@ -453,7 +453,7 @@ test.each([
 test('looks up the sandbox on the gateway of the path before the upgrade', async () => {
   const { port, token } = await startServer();
   await connect(port, token, PTY);
-  expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw1');
+  expect(AgentSandboxManager.prototype.listOpenshellSandboxes).toHaveBeenCalledWith('gw1');
 });
 
 test('logs a path segment that is not valid percent-encoding and rejects the upgrade', async () => {
@@ -467,7 +467,7 @@ test('logs a path segment that is not valid percent-encoding and rejects the upg
 
 test('a failing sandbox lookup rejects the upgrade with 500 and logs the error', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockRejectedValue(new Error('gateway down'));
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockRejectedValue(new Error('gateway down'));
 
   expect(await upgradeStatus(port, PTY, { authorization: `Bearer ${token}` })).toBe(500);
   expect(console.error).toHaveBeenCalledWith(
@@ -479,10 +479,10 @@ test('a failing sandbox lookup rejects the upgrade with 500 and logs the error',
 test('dispose during a sandbox lookup closes the pending upgrade and opens no terminal', async () => {
   const { port, token } = await startServer();
   const lookup = Promise.withResolvers<GatewaySandboxes[]>();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockReturnValue(lookup.promise);
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockReturnValue(lookup.promise);
 
   const status = upgradeStatus(port, AGENT, { authorization: `Bearer ${token}` });
-  await vi.waitFor(() => expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalled());
+  await vi.waitFor(() => expect(AgentSandboxManager.prototype.listOpenshellSandboxes).toHaveBeenCalled());
   await apiServer?.dispose();
   // the client sees its connection dropped, not an upgrade
   expect(await status).toBeUndefined();
@@ -515,10 +515,10 @@ test('a rejected upgrade answers its status, then destroys the socket even if th
 test('a socket error during a sandbox lookup is logged and opens no terminal', async () => {
   const { port, token } = await startServer();
   const lookup = Promise.withResolvers<GatewaySandboxes[]>();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockReturnValue(lookup.promise);
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockReturnValue(lookup.promise);
 
   const socket = emitUpgrade(port, token, PTY);
-  await vi.waitFor(() => expect(AgentWorkspaceManager.prototype.listOpenshellSandboxes).toHaveBeenCalled());
+  await vi.waitFor(() => expect(AgentSandboxManager.prototype.listOpenshellSandboxes).toHaveBeenCalled());
   const reset = new Error('read ECONNRESET');
   socket.destroy(reset);
   await vi.waitFor(() => expect(console.debug).toHaveBeenCalledWith('API server: upgrade socket error', reset));
@@ -676,7 +676,7 @@ test('answers a method the spec does not declare on a known path with a JSON 404
 
 test('the listed gateways and sandboxes match their OpenAPI schemas', async () => {
   const { port, token } = await startServer();
-  vi.mocked(AgentWorkspaceManager.prototype.listOpenshellSandboxes).mockResolvedValue([
+  vi.mocked(AgentSandboxManager.prototype.listOpenshellSandboxes).mockResolvedValue([
     {
       gateway: gateway1,
       sandboxes: [
