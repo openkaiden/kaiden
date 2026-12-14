@@ -21,7 +21,7 @@ import { derived, type Writable, writable } from 'svelte/store';
 import { EventStore } from '/@/stores/event-store';
 import type { GatewaySandboxes, SandboxInfo } from '/@api/openshell-gateway-info';
 
-const windowEvents = ['agent-workspace-update'];
+const windowEvents = ['agent-sandbox-update'];
 const windowListeners = ['extensions-already-started'];
 
 let readyToUpdate = false;

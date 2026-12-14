@@ -467,7 +467,7 @@ describe('init', () => {
   test('refreshes gateway state and sends a workspace update when gateway starts', () => {
     gatewayStartCallback!();
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalled();
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('subscribes to gateway init failed event', () => {
@@ -522,7 +522,7 @@ describe('sandbox polling', () => {
   test('sends a workspace update when the sandboxes changed', () => {
     watchedSandboxes().onChange();
 
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('stops watching sandboxes when disposed', () => {
@@ -1452,7 +1452,7 @@ describe('create – OpenShell mode', () => {
     expect(secretManager.removeProfile).toHaveBeenCalledWith('my-sandbox-profile', 'kaiden');
   });
 
-  test('emits agent-workspace-update even when creation fails', async () => {
+  test('emits agent-sandbox-update even when creation fails', async () => {
     const options = {
       ...defaultOptions,
       network: { mode: 'deny' as const, hosts: ['registry.npmjs.org'] },
@@ -1464,16 +1464,16 @@ describe('create – OpenShell mode', () => {
     await expect(manager.create(options)).rejects.toThrow('policy update failed');
 
     expect(apiSender.send).toHaveBeenCalledTimes(2);
-    expect(apiSender.send).toHaveBeenNthCalledWith(1, 'agent-workspace-update');
-    expect(apiSender.send).toHaveBeenNthCalledWith(2, 'agent-workspace-update');
+    expect(apiSender.send).toHaveBeenNthCalledWith(1, 'agent-sandbox-update');
+    expect(apiSender.send).toHaveBeenNthCalledWith(2, 'agent-sandbox-update');
   });
 
-  test('emits agent-workspace-update on successful creation', async () => {
+  test('emits agent-sandbox-update on successful creation', async () => {
     await manager.create(defaultOptions);
 
     expect(apiSender.send).toHaveBeenCalledTimes(2);
-    expect(apiSender.send).toHaveBeenNthCalledWith(1, 'agent-workspace-update');
-    expect(apiSender.send).toHaveBeenNthCalledWith(2, 'agent-workspace-update');
+    expect(apiSender.send).toHaveBeenNthCalledWith(1, 'agent-sandbox-update');
+    expect(apiSender.send).toHaveBeenNthCalledWith(2, 'agent-sandbox-update');
   });
 
   test('attaches secret to sandbox when ensureSecretForSandbox returns a secret', async () => {
@@ -2026,7 +2026,7 @@ describe('remove', () => {
       await vi.advanceTimersByTimeAsync(500);
 
       expect(sdkSandbox.delete).toHaveBeenCalledWith('test-workspace-1');
-      expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+      expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
       expect(mockTask.state).toBe('running');
       expect(mockTask.status).toBe('in-progress');
       expect(rm).not.toHaveBeenCalled();
@@ -2093,15 +2093,15 @@ describe('remove', () => {
     expect(mockTask.error).toBe('Failed to delete sandbox: failed to remove workspace: permission denied');
   });
 
-  test('emits agent-workspace-update event', async () => {
+  test('emits agent-sandbox-update event', async () => {
     mockSdkListSandboxes();
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
     await manager.remove('ws-1', 'kaiden');
 
     expect(apiSender.send).toHaveBeenCalledTimes(2);
-    expect(apiSender.send).toHaveBeenNthCalledWith(1, 'agent-workspace-update');
-    expect(apiSender.send).toHaveBeenNthCalledWith(2, 'agent-workspace-update');
+    expect(apiSender.send).toHaveBeenNthCalledWith(1, 'agent-sandbox-update');
+    expect(apiSender.send).toHaveBeenNthCalledWith(2, 'agent-sandbox-update');
     expect(vi.mocked(apiSender.send).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(rm).mock.invocationCallOrder[0]!,
     );
@@ -2305,12 +2305,12 @@ describe('updateConfiguration', () => {
     });
   });
 
-  test('emits agent-workspace-update event', async () => {
+  test('emits agent-sandbox-update event', async () => {
     mockSdkListSandboxes();
 
     await manager.updateConfiguration('ws-1', { network: { mode: 'allow' } });
 
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('throws when workspace id is not found', async () => {
@@ -2339,7 +2339,7 @@ describe('updateConfiguration', () => {
         skills: ['/new/skill'],
       },
     );
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 });
 
@@ -3266,10 +3266,10 @@ describe('stopOpenshellGateway', () => {
     vi.mocked(openshellGatewayStateManager.refresh).mockReturnValue(refresh.promise);
     const stopping = manager.stopOpenshellGateway('local-dev');
     await vi.waitFor(() => expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce());
-    expect(apiSender.send).not.toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).not.toHaveBeenCalledWith('agent-sandbox-update');
     refresh.resolve();
     await stopping;
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('stops a gateway and refreshes its state', async () => {
@@ -3290,7 +3290,7 @@ describe('stopOpenshellGateway', () => {
     expect(mockTask.error).toBe('Failed to stop gateway "local-dev": stop failed');
     expect(mockTask.state).toBe('completed');
     expect(openshellGatewayStateManager.refresh).not.toHaveBeenCalled();
-    expect(apiSender.send).not.toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).not.toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('stop IPC handler forwards the gateway name', async () => {
@@ -3324,7 +3324,7 @@ describe('stopOpenshellGateway', () => {
     });
     expect(openshellGateway.stopManagedGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
-    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
     expect(mockTask.status).toBe('failure');
     expect(mockTask.error).toBe('Gateway "local-dev" stopped, but failed to refresh gateway state: refresh failed');
     expect(mockTask.state).toBe('completed');
@@ -3337,10 +3337,10 @@ describe('startOpenshellGateway', () => {
     vi.mocked(openshellGatewayStateManager.refresh).mockReturnValue(refresh.promise);
     const starting = manager.startOpenshellGateway('local-dev');
     await vi.waitFor(() => expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce());
-    expect(apiSender.send).not.toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).not.toHaveBeenCalledWith('agent-sandbox-update');
     refresh.resolve();
     await starting;
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('starts a gateway and refreshes its state', async () => {
@@ -3361,7 +3361,7 @@ describe('startOpenshellGateway', () => {
     expect(mockTask.error).toBe('Failed to start gateway "local-dev": start failed');
     expect(mockTask.state).toBe('completed');
     expect(openshellGatewayStateManager.refresh).not.toHaveBeenCalled();
-    expect(apiSender.send).not.toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).not.toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test('start IPC handler forwards the gateway name', async () => {
@@ -3395,7 +3395,7 @@ describe('startOpenshellGateway', () => {
     });
     expect(openshellGateway.startManagedGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
-    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
     expect(mockTask.status).toBe('failure');
     expect(mockTask.error).toBe('Gateway "local-dev" started, but failed to refresh gateway state: refresh failed');
     expect(mockTask.state).toBe('completed');
@@ -3417,7 +3417,7 @@ describe('deleteOpenshellGateway', () => {
       force: true,
     });
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
     expect(mockTask.status).toBe('success');
     expect(mockTask.state).toBe('completed');
   });
@@ -3447,7 +3447,7 @@ describe('deleteOpenshellGateway', () => {
     expect(rm).not.toHaveBeenCalled();
     expect(openshellSdkClientManager.invalidate).not.toHaveBeenCalled();
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
-    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
     expect(mockTask.status).toBe('failure');
     expect(mockTask.error).toBe('Failed to delete gateway "local-dev": delete failed');
     expect(mockTask.state).toBe('completed');
@@ -3462,7 +3462,7 @@ describe('deleteOpenshellGateway', () => {
 
     expect(warn).toHaveBeenCalledWith('Failed to remove the workspace settings of deleted gateway "local-dev":', cause);
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
-    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
     expect(mockTask.status).toBe('success');
     expect(mockTask.state).toBe('completed');
   });
@@ -3490,7 +3490,7 @@ describe('deleteOpenshellGateway', () => {
       'Failed to refresh gateway state after deleting gateway "local-dev":',
       refreshError,
     );
-    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
     expect(mockTask.status).toBe(deleteError ? 'failure' : 'success');
     expect(mockTask.state).toBe('completed');
   });
