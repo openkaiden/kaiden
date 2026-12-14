@@ -63,8 +63,6 @@ updates:
           dependency-type: "all"
         - dependency-name: "neverflow"
           dependency-type: "all"
-        - dependency-name: "openapi-typescript"
-          dependency-type: "all"
         - dependency-name: "random-words"
           dependency-type: "all"
     groups:

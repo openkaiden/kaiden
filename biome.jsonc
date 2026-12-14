@@ -13,8 +13,7 @@
       "!**/dist/**",
       "!**/output/**",
       "!**/packages/ui/.svelte-kit/**",
-      "!**/exposedIn*.d.ts",
-      "!**/api-server-openapi-spec/src-gen/**"
+      "!**/exposedIn*.d.ts"
     ]
   },
   "javascript": {
