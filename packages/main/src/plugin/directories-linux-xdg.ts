@@ -43,6 +43,7 @@ export class LinuxXDGDirectories implements Directories {
   private readonly semanticRoutersDirectory: string;
   private readonly agentWorkspacesConfigDirectory: string;
   private readonly acpSessionsDirectory: string;
+  private readonly stateDirectory: string;
 
   constructor() {
     // XDG_CONFIG_HOME: user-specific configuration files
@@ -66,6 +67,9 @@ export class LinuxXDGDirectories implements Directories {
     this.semanticRoutersDirectory = path.resolve(this.dataDirectory, 'semantic-routers');
     this.agentWorkspacesConfigDirectory = path.resolve(this.dataDirectory, 'agent-workspaces');
     this.acpSessionsDirectory = path.resolve(this.dataDirectory, 'acp-sessions');
+    // Not XDG_STATE_HOME: under Flatpak it is under the long ~/.var/app/<app id>, and this folder holds
+    // Unix sockets, whose paths are limited (see Directories.getStateDirectory).
+    this.stateDirectory = path.resolve(os.homedir(), '.local', 'state', product.paths.config);
   }
 
   getConfigurationDirectory(): string {
@@ -122,5 +126,9 @@ export class LinuxXDGDirectories implements Directories {
 
   getAcpSessionsDirectory(): string {
     return this.acpSessionsDirectory;
+  }
+
+  getStateDirectory(): string {
+    return this.stateDirectory;
   }
 }

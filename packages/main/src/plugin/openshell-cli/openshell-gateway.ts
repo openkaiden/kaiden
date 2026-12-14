@@ -21,8 +21,20 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type { WriteStream } from 'node:fs';
 import { createWriteStream } from 'node:fs';
-import { access, mkdir, open, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
-import { delimiter, dirname, join } from 'node:path';
+import {
+  access,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  readlink,
+  rename,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { inject, injectable, preDestroy } from 'inversify';
@@ -66,6 +78,7 @@ const GATEWAY_LOG_FILENAME = 'gateway.log';
 const GATEWAY_PID_FILENAME = 'gateway.pid';
 const GATEWAY_CONFIG_FILENAME = 'gateway.toml';
 const VM_DRIVER_STATE_FOLDER = 'state';
+const GATEWAY_STATE_FOLDER = 'state';
 const DEFAULT_GATEWAY_NAME = KAIDEN_LOCAL_GATEWAY_NAME;
 
 const GatewayConfigSchema = z.object({
@@ -635,6 +648,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     signal: AbortSignal,
   ): Promise<{ gatewayProcess: ChildProcess; processState: { spawnError?: Error } }> {
     const args = this.buildArgs(true, configPath, storageDirectory, gateway);
+    const stateHome = await this.prepareGatewayStateHome(storageDirectory);
     const logFile = await open(join(storageDirectory, GATEWAY_LOG_FILENAME), logFlags);
     const processState: { spawnError?: Error } = {};
     let gatewayProcess: ChildProcess;
@@ -643,7 +657,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       gatewayProcess = spawn(binaryPath, args, {
         stdio: ['ignore', logFile.fd, logFile.fd],
         detached: false,
-        env: this.getGatewayEnvironment(binaryPath, storageDirectory),
+        env: this.getGatewayEnvironment(binaryPath, stateHome),
       });
       gatewayProcess.once('error', err => (processState.spawnError = err));
       this.trackGatewayProcess(name, gatewayProcess);
@@ -658,9 +672,9 @@ export class OpenshellGateway implements IAsyncDisposable {
     return isMac() || isLinux() ? 'vm' : 'podman';
   }
 
-  private getGatewayEnvironment(binaryPath: string, storageDirectory: string): NodeJS.ProcessEnv {
+  private getGatewayEnvironment(binaryPath: string, stateHome: string): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: '1' };
-    env['XDG_STATE_HOME'] = join(storageDirectory, 'state');
+    env['XDG_STATE_HOME'] = stateHome;
     if (isMac() || isLinux()) {
       // The VM driver finds the bundled e2fsprogs wrappers through PATH.
       env['PATH'] = [dirname(binaryPath), env['PATH']].filter(Boolean).join(delimiter);
@@ -814,12 +828,13 @@ export class OpenshellGateway implements IAsyncDisposable {
     const args = this.buildArgs(options?.disableTls ?? true, configPath);
     console.log(`[openshell-gateway] starting: ${binaryPath} ${args.join(' ')}`);
     await this.initializeGatewayLog();
+    const stateHome = await this.prepareGatewayStateHome(this.getGatewayStorageDirectory(DEFAULT_GATEWAY_NAME));
     signal.throwIfAborted();
 
     const gatewayProcess = spawn(binaryPath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: false,
-      env: this.getGatewayEnvironment(binaryPath, this.getGatewayStorageDirectory(DEFAULT_GATEWAY_NAME)),
+      env: this.getGatewayEnvironment(binaryPath, stateHome),
     });
     this.trackGatewayProcess(DEFAULT_GATEWAY_NAME, gatewayProcess);
 
@@ -1009,6 +1024,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       if (vmStateDirectory) {
         await rm(vmStateDirectory, { recursive: true, force: true });
       }
+      await this.removeGatewayStateLink(name);
       await this.removeGatewayStorage(name);
       await this.gatewayManager.deleteGateway(name);
       if (name !== DEFAULT_GATEWAY_NAME) {
@@ -1443,6 +1459,77 @@ export class OpenshellGateway implements IAsyncDisposable {
 
   private getGatewayStorageDirectory(name: string): string {
     return join(this.directories.getDataDirectory(), 'openshell-gateways', name);
+  }
+
+  /**
+   * The `XDG_STATE_HOME` of a gateway. OpenShell binds the Podman and Docker driver sockets at
+   * `$XDG_STATE_HOME/openshell/run/<driver>/<6 chars>/driver.sock`, which is over the Unix socket path limit
+   * under `<storage>/state` with Flatpak or a long gateway name. On macOS and Linux the gateway gets a short
+   * symlink to `<storage>/state` instead, and OpenShell binds through it. Nothing moves: the credential store key,
+   * Docker sandbox tokens and audit logs stay where older versions keep them. If the link can't be made, the
+   * gateway uses `<storage>/state` directly, as before. Windows has no driver socket.
+   */
+  private async prepareGatewayStateHome(storageDirectory: string): Promise<string> {
+    // Absolute, as a relative link target would resolve against the link's folder.
+    const stateDirectory = resolve(storageDirectory, GATEWAY_STATE_FOLDER);
+    await mkdir(stateDirectory, { recursive: true });
+    if (isWindows()) {
+      return stateDirectory;
+    }
+    const link = this.getGatewayStateLink(storageDirectory);
+    try {
+      const currentTarget = await this.readLinkIfExists(link);
+      if (currentTarget === undefined) {
+        await mkdir(dirname(link), { recursive: true, mode: 0o700 });
+        await symlink(stateDirectory, link, 'dir');
+      } else if (currentTarget !== stateDirectory) {
+        // Only another gateway whose path hashes the same can own it, so it is left alone.
+        throw new Error(`it points to ${currentTarget}`);
+      }
+      return link;
+    } catch (err: unknown) {
+      console.warn(`[openshell-gateway] cannot link ${link} to ${stateDirectory}, using it directly:`, err);
+      return stateDirectory;
+    }
+  }
+
+  private getGatewayStateLink(storageDirectory: string): string {
+    const hash = createHash('sha256').update(resolve(storageDirectory)).digest('hex').slice(0, 8);
+    return join(this.directories.getStateDirectory(), hash);
+  }
+
+  private async readLinkIfExists(link: string): Promise<string | undefined> {
+    try {
+      return await readlink(link);
+    } catch (err: unknown) {
+      if (this.isFileNotFoundError(err)) {
+        return undefined;
+      }
+      throw err;
+    }
+  }
+
+  // Only the link goes: the state it points to is removed with the gateway storage. A link that points
+  // elsewhere belongs to another gateway whose path hashes the same, and is left alone.
+  private async removeGatewayStateLink(name: string): Promise<void> {
+    const storageDirectory = this.getGatewayStorageDirectory(name);
+    const link = this.getGatewayStateLink(storageDirectory);
+    let target: string;
+    try {
+      target = await readlink(link);
+    } catch (err: unknown) {
+      // Missing (ENOENT, or ENOTDIR when a parent is a file), or not a link (EINVAL): no link to remove.
+      if (
+        this.isFileNotFoundError(err) ||
+        (err instanceof Error && 'code' in err && (err.code === 'ENOTDIR' || err.code === 'EINVAL'))
+      ) {
+        return;
+      }
+      throw err;
+    }
+    if (target === resolve(storageDirectory, GATEWAY_STATE_FOLDER)) {
+      await unlink(link);
+    }
   }
 
   /**

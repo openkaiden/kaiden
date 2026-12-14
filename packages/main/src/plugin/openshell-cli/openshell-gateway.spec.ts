@@ -26,12 +26,14 @@ import {
   open,
   readdir,
   readFile,
+  readlink,
   rename,
   rm,
+  symlink,
   unlink,
   writeFile,
 } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import type * as Timers from 'node:timers/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -70,6 +72,7 @@ const GATEWAY_STORAGE_DIRECTORY = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateway
 const GATEWAY_CONFIG_PATH = join(GATEWAY_STORAGE_DIRECTORY, 'gateway.toml');
 const GATEWAY_DB_URL = `sqlite:${join(GATEWAY_STORAGE_DIRECTORY, 'gateway.db')}?mode=rwc`;
 const GATEWAY_LOG_PATH = join(GATEWAY_STORAGE_DIRECTORY, 'gateway.log');
+const KAIDEN_STATE_DIRECTORY = '/home/user/.local/state/kaiden';
 const BIND_MOUNT_DRIVER_SETTINGS =
   'enable_bind_mounts = true\nallow_driver_config = true\nresource_admission = { enabled = false }\n';
 
@@ -97,6 +100,13 @@ function createMockChildProcess(): ChildProcess & { _stdout: EventEmitter; _stde
 
 function fileNotFound(): Error {
   return Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' });
+}
+
+// A link is named by a hash of the gateway's storage path, which differs between platforms.
+function isStateLink(path: unknown): path is string {
+  return (
+    typeof path === 'string' && dirname(path) === join(KAIDEN_STATE_DIRECTORY) && /^[0-9a-f]{8}$/.test(basename(path))
+  );
 }
 
 function mockExecResult(stdout = ''): RunResult {
@@ -167,6 +177,7 @@ const gatewayManager = {
 
 const directories = {
   getDataDirectory: vi.fn().mockReturnValue(KAIDEN_DATA_DIRECTORY),
+  getStateDirectory: vi.fn(),
 } as unknown as Directories;
 
 const notificationRegistry = {
@@ -200,6 +211,8 @@ beforeEach(() => {
   vi.mocked(getFreePort).mockResolvedValue(29670);
   gatewayLogStream.removeAllListeners();
   vi.mocked(directories.getDataDirectory).mockReturnValue(KAIDEN_DATA_DIRECTORY);
+  vi.mocked(directories.getStateDirectory).mockReturnValue(KAIDEN_STATE_DIRECTORY);
+  vi.mocked(readlink).mockRejectedValue(fileNotFound());
   vi.mocked(cliToolRegistry.getCliToolInfos).mockReturnValue([
     { name: 'openshell-gateway', path: GATEWAY_BINARY },
   ] as unknown as CliToolInfo[]);
@@ -280,27 +293,104 @@ describe.each(['default', 'created'])('%s gateway process environment', launch =
     expect(process.env['NO_COLOR']).toBe('0');
   });
 
-  test('should set XDG_STATE_HOME to gateway storage state directory', async () => {
+  const name = launch === 'default' ? 'kaiden-local' : 'local-dev';
+  const stateDirectory = resolve(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name, 'state');
+
+  async function launchGateway(): Promise<string | undefined> {
     vi.mocked(spawn).mockReturnValue(createMockChildProcess());
     vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
-
     if (launch === 'default') {
       await gateway.start();
-      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(
-        join(GATEWAY_STORAGE_DIRECTORY, 'state'),
-      );
     } else {
-      const name = 'local-dev';
-      await gateway.createLocalGateway({
-        name,
-        bindAddress: '127.0.0.1',
-        port: 17675,
-        driver: 'vm',
-      });
-      const expectedStorageDir = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', name);
-      expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME']).toBe(join(expectedStorageDir, 'state'));
+      await gateway.createLocalGateway({ name, bindAddress: '127.0.0.1', port: 17675, driver: 'vm' });
     }
+    return vi.mocked(spawn).mock.calls[0]?.[2]?.env?.['XDG_STATE_HOME'];
+  }
+
+  test('sets XDG_STATE_HOME to a short link to the gateway state folder', async () => {
+    const stateHome = await launchGateway();
+
+    assert(isStateLink(stateHome));
+    expect(mkdir).toHaveBeenCalledWith(stateDirectory, { recursive: true });
+    expect(mkdir).toHaveBeenCalledWith(join(KAIDEN_STATE_DIRECTORY), { recursive: true, mode: 0o700 });
+    expect(symlink).toHaveBeenCalledExactlyOnceWith(stateDirectory, stateHome, 'dir');
+    expect(vi.mocked(symlink).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(spawn).mock.invocationCallOrder[0] ?? 0,
+    );
   });
+
+  test('keeps a link that already points to the gateway state folder', async () => {
+    vi.mocked(readlink).mockResolvedValue(stateDirectory);
+
+    const stateHome = await launchGateway();
+
+    assert(isStateLink(stateHome));
+    expect(readlink).toHaveBeenCalledWith(stateHome);
+    expect(symlink).not.toHaveBeenCalled();
+  });
+
+  test('leaves a link that points elsewhere alone and uses the gateway state folder directly', async () => {
+    vi.mocked(readlink).mockResolvedValue('/home/user/.local/share/kaiden/openshell-gateways/other/state');
+
+    await expect(launchGateway()).resolves.toBe(stateDirectory);
+
+    expect(symlink).not.toHaveBeenCalled();
+    expect(unlink).not.toHaveBeenCalled();
+  });
+
+  test('uses the gateway state folder directly on Windows', async () => {
+    vi.mocked(isWindows).mockReturnValue(true);
+
+    await expect(launchGateway()).resolves.toBe(stateDirectory);
+
+    expect(readlink).not.toHaveBeenCalled();
+    expect(symlink).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      failure: 'the link cannot be read',
+      arrange: (): void => {
+        vi.mocked(readlink).mockRejectedValue(new Error('EACCES'));
+      },
+    },
+    {
+      failure: 'the state root cannot be created',
+      arrange: (): void => {
+        vi.mocked(mkdir).mockImplementation(async (path): Promise<undefined> => {
+          if (path === join(KAIDEN_STATE_DIRECTORY)) {
+            throw new Error('EACCES');
+          }
+          return undefined;
+        });
+      },
+    },
+    {
+      failure: 'the link cannot be created',
+      arrange: (): void => {
+        vi.mocked(symlink).mockRejectedValue(new Error('EEXIST'));
+      },
+    },
+  ])('uses the gateway state folder directly when $failure', async ({ arrange }) => {
+    arrange();
+
+    await expect(launchGateway()).resolves.toBe(stateDirectory);
+
+    expect(spawn).toHaveBeenCalledOnce();
+  });
+});
+
+test('gives each gateway its own state link', async () => {
+  vi.mocked(spawn).mockReturnValue(createMockChildProcess());
+  vi.mocked(exec.exec).mockResolvedValue(mockExecResult('openshell-gateway 0.0.116'));
+
+  await gateway.start();
+  await gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675, driver: 'vm' });
+
+  const links = vi.mocked(symlink).mock.calls.map(([, link]) => link);
+  expect(links).toHaveLength(2);
+  expect(links.every(isStateLink)).toBe(true);
+  expect(links[0]).not.toBe(links[1]);
 });
 
 describe('init', () => {
@@ -1421,6 +1511,14 @@ describe('stopManagedGateway', () => {
 describe('deleteManagedGateway', () => {
   const LOCAL_DEV_STORAGE = join(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'local-dev');
   const LOCAL_DEV_VM_STATE = join(KAIDEN_DATA_DIRECTORY, 'state', 'local-de-08846e81');
+  const LOCAL_DEV_STATE = resolve(LOCAL_DEV_STORAGE, 'state');
+
+  function stateLinkUnlinks(): unknown[] {
+    return vi
+      .mocked(unlink)
+      .mock.calls.map(([path]) => path)
+      .filter(isStateLink);
+  }
   const LOCAL_DEV_METADATA = {
     name: 'local-dev',
     gateway_endpoint: 'http://127.0.0.1:17675',
@@ -1449,13 +1547,20 @@ describe('deleteManagedGateway', () => {
     vi.mocked(spawn).mockReturnValue(proc);
     exitOnKill(proc);
     await gateway.createLocalGateway({ name: 'local-dev', port: 17675, bindAddress: '127.0.0.1' });
+    const stateLink = vi.mocked(symlink).mock.calls[0]?.[1];
+    assert(isStateLink(stateLink));
     registerCreatedLocalDev();
+    vi.mocked(readlink).mockResolvedValue(LOCAL_DEV_STATE);
 
     await expect(gateway.deleteManagedGateway('local-dev')).resolves.toEqual({ ownedByKaiden: true });
 
     expect(proc.kill).toHaveBeenCalledExactlyOnceWith('SIGTERM');
     expect(rm).toHaveBeenNthCalledWith(1, LOCAL_DEV_VM_STATE, { recursive: true, force: true });
     expect(rm).toHaveBeenNthCalledWith(2, LOCAL_DEV_STORAGE, { recursive: true, force: true });
+    expect(unlink).toHaveBeenCalledWith(stateLink);
+    expect(vi.mocked(unlink).mock.invocationCallOrder.at(-1)).toBeLessThan(
+      vi.mocked(rm).mock.invocationCallOrder[1] ?? 0,
+    );
     expect(vi.mocked(proc.kill).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(rm).mock.invocationCallOrder[0] ?? 0,
     );
@@ -1500,6 +1605,75 @@ describe('deleteManagedGateway', () => {
     });
     expect(rm).toHaveBeenCalledWith(GATEWAY_STORAGE_DIRECTORY, { recursive: true, force: true });
     expect(gatewayManager.deleteGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('removes the state link of kaiden-local', async () => {
+    vi.mocked(gatewayManager.listGateways).mockResolvedValue([listed('kaiden-local', 'http://127.0.0.1:29670')]);
+    vi.mocked(readlink).mockResolvedValue(resolve(GATEWAY_STORAGE_DIRECTORY, 'state'));
+
+    await gateway.deleteManagedGateway('kaiden-local');
+
+    const [stateLink] = stateLinkUnlinks();
+    expect(stateLinkUnlinks()).toHaveLength(1);
+    expect(readlink).toHaveBeenCalledWith(stateLink);
+    expect(gatewayManager.deleteGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test.each([
+    { link: 'is missing', arrange: (): void => {} },
+    {
+      link: 'is under a file, not a folder',
+      arrange: (): void => {
+        vi.mocked(readlink).mockRejectedValue(Object.assign(new Error('ENOTDIR'), { code: 'ENOTDIR' }));
+      },
+    },
+    {
+      link: 'is a folder, not a link',
+      arrange: (): void => {
+        vi.mocked(readlink).mockRejectedValue(Object.assign(new Error('EINVAL'), { code: 'EINVAL' }));
+      },
+    },
+    {
+      link: 'belongs to another gateway whose path hashes the same',
+      arrange: (): void => {
+        vi.mocked(readlink).mockResolvedValue(resolve(KAIDEN_DATA_DIRECTORY, 'openshell-gateways', 'other', 'state'));
+      },
+    },
+  ])('deletes the gateway and leaves its state link path alone when it $link', async ({ arrange }) => {
+    registerCreatedLocalDev();
+    arrange();
+
+    await gateway.deleteManagedGateway('local-dev');
+
+    expect(stateLinkUnlinks()).toEqual([]);
+    expect(rm).toHaveBeenCalledWith(LOCAL_DEV_STORAGE, { recursive: true, force: true });
+    expect(gatewayManager.deleteGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
+  });
+
+  test.each([
+    {
+      failure: 'read',
+      arrange: (): void => {
+        vi.mocked(readlink).mockRejectedValue(new Error('EACCES'));
+      },
+    },
+    {
+      failure: 'removed',
+      arrange: (): void => {
+        vi.mocked(readlink).mockResolvedValue(LOCAL_DEV_STATE);
+        vi.mocked(unlink).mockRejectedValue(new Error('EACCES'));
+      },
+    },
+  ])('keeps the storage and registration when the state link cannot be $failure, so the delete can be retried', async ({
+    arrange,
+  }) => {
+    registerCreatedLocalDev();
+    arrange();
+
+    await expect(gateway.deleteManagedGateway('local-dev')).rejects.toThrow('EACCES');
+
+    expect(rm).not.toHaveBeenCalledWith(LOCAL_DEV_STORAGE, { recursive: true, force: true });
+    expect(gatewayManager.deleteGateway).not.toHaveBeenCalled();
   });
 
   test('removes gateway.toml after the rest of the storage folder', async () => {
