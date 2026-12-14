@@ -382,14 +382,6 @@ export function initExposure(): void {
     },
   );
 
-  contextBridge.exposeInMainWorld('startAgentWorkspace', async (id: string): Promise<AgentSandboxId> => {
-    return ipcInvoke('agent-workspace:start', id);
-  });
-
-  contextBridge.exposeInMainWorld('stopAgentWorkspace', async (id: string): Promise<AgentSandboxId> => {
-    return ipcInvoke('agent-workspace:stop', id);
-  });
-
   contextBridge.exposeInMainWorld('listOpenshellSandboxes', async (): Promise<GatewaySandboxes[]> => {
     return ipcInvoke('agent-workspace:listOpenshellSandboxes');
   });
