@@ -71,9 +71,9 @@ export class OpenshellCliManager implements Disposable {
     this.extensionContext.subscriptions.push(cliTool.registerInstaller(installer));
 
     const ibResult = await this.discoverBinary(
-      'openshell-image-builder',
+      'openshell-build-image',
       'imageBuilder.binary.path',
-      'openshell-image-builder',
+      'openshell-build-image',
       'image-builder',
     );
     const ibRegistration: BinaryDiscoveryResult = ibResult ?? {

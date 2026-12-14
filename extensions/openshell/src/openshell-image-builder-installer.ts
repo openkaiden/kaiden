@@ -45,7 +45,7 @@ export class OpenshellImageBuilderInstaller implements CliToolInstaller {
 
   async doInstall(logger: Logger): Promise<void> {
     if (!extensionApi.env.isMac && !extensionApi.env.isLinux) {
-      throw new Error('openshell-image-builder install is not supported on this platform');
+      throw new Error('openshell-build-image install is not supported on this platform');
     }
 
     const version = this.selectedVersion ?? this.#imageBuilderVersion;
@@ -53,7 +53,7 @@ export class OpenshellImageBuilderInstaller implements CliToolInstaller {
     const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
     const binDir = join(this.#storagePath, 'bin');
 
-    logger.log(`Installing openshell-image-builder ${version} for ${platform}/${arch}...`);
+    logger.log(`Installing openshell-build-image ${version} for ${platform}/${arch}...`);
 
     try {
       const release = await getRelease(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, version);
@@ -65,31 +65,31 @@ export class OpenshellImageBuilderInstaller implements CliToolInstaller {
         binDir,
         release.digests,
       );
-      logger.log('openshell-image-builder installation completed successfully');
+      logger.log('openshell-build-image installation completed successfully');
       this.#cliTool.updateVersion({
         version: release.version,
-        path: join(binDir, extensionApi.env.isWindows ? 'openshell-image-builder.exe' : 'openshell-image-builder'),
+        path: join(binDir, extensionApi.env.isWindows ? 'openshell-build-image.exe' : 'openshell-build-image'),
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error(`openshell-image-builder installation failed: ${message}`);
+      logger.error(`openshell-build-image installation failed: ${message}`);
       throw error;
     }
   }
 
   async doUninstall(logger: Logger): Promise<void> {
-    logger.log('Uninstalling openshell-image-builder...');
+    logger.log('Uninstalling openshell-build-image...');
 
     try {
       if (extensionApi.env.isMac || extensionApi.env.isLinux) {
-        const binaryName = 'openshell-image-builder';
+        const binaryName = 'openshell-build-image';
         const binaryPath = join(this.#storagePath, 'bin', binaryName);
         await rm(binaryPath, { force: true });
       }
-      logger.log('openshell-image-builder uninstalled successfully');
+      logger.log('openshell-build-image uninstalled successfully');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error(`openshell-image-builder uninstall failed: ${message}`);
+      logger.error(`openshell-build-image uninstall failed: ${message}`);
       throw error;
     }
   }

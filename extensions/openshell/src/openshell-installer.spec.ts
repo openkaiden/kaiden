@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  **********************************************************************/
 
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { CliTool, Logger } from '@openkaiden/api';
@@ -31,6 +32,7 @@ import {
 import { OpenshellImageBuilderInstaller } from './openshell-image-builder-installer';
 import { OpenshellInstaller } from './openshell-installer';
 
+vi.mock(import('node:fs/promises'));
 vi.mock(import('./openshell-download'));
 
 const logger: Logger = {
@@ -161,38 +163,48 @@ describe('OpenshellInstaller', () => {
 describe('OpenshellImageBuilderInstaller', () => {
   beforeEach(() => {
     vi.mocked(getRelease).mockResolvedValue({
-      version: '0.9.0',
-      digests: new Map([['openshell-image-builder-x86_64-unknown-linux-gnu', 'abc123']]),
+      version: '0.15.0',
+      digests: new Map([['openshell-build-image-x86_64-unknown-linux-gnu', 'abc123']]),
     });
   });
 
   test('uses the image builder repository when selecting a version', async () => {
-    const installer = new OpenshellImageBuilderInstaller(cliTool, '0.9.0', '/tmp/storage');
+    const installer = new OpenshellImageBuilderInstaller(cliTool, '0.15.0', '/tmp/storage');
 
     const version = await installer.selectVersion();
 
-    expect(version).toBe('0.9.0');
-    expect(getRelease).toHaveBeenCalledWith(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.9.0');
+    expect(version).toBe('0.15.0');
+    expect(getRelease).toHaveBeenCalledWith(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.15.0');
   });
 
   test('uses the shared downloader to install the image builder', async () => {
     vi.mocked(env).isMac = false;
     vi.mocked(env).isLinux = true;
 
-    const installer = new OpenshellImageBuilderInstaller(cliTool, '0.9.0', '/tmp/storage');
+    const installer = new OpenshellImageBuilderInstaller(cliTool, '0.15.0', '/tmp/storage');
     await installer.doInstall(logger);
 
     expect(downloadBinaries).toHaveBeenCalledWith(
       OPENSHELL_IMAGE_BUILDER_DOWNLOAD,
-      '0.9.0',
+      '0.15.0',
       'linux',
       expect.any(String),
       join('/tmp/storage', 'bin'),
       expect.any(Map),
     );
     expect(cliTool.updateVersion).toHaveBeenCalledWith({
-      version: '0.9.0',
-      path: join('/tmp/storage', 'bin', 'openshell-image-builder'),
+      version: '0.15.0',
+      path: join('/tmp/storage', 'bin', 'openshell-build-image'),
     });
+  });
+
+  test('removes the openshell-build-image binary on uninstall', async () => {
+    vi.mocked(env).isMac = false;
+    vi.mocked(env).isLinux = true;
+
+    const installer = new OpenshellImageBuilderInstaller(cliTool, '0.15.0', '/tmp/storage');
+    await installer.doUninstall(logger);
+
+    expect(rm).toHaveBeenCalledExactlyOnceWith(join('/tmp/storage', 'bin', 'openshell-build-image'), { force: true });
   });
 });
