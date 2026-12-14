@@ -294,7 +294,7 @@ export class AgentSandboxManager implements Disposable {
       task.error = `Failed to create sandbox: ${detail}`;
       throw new Error(detail);
     } finally {
-      this.apiSender.send('agent-workspace-update');
+      this.apiSender.send('agent-sandbox-update');
       task.state = 'completed';
     }
   }
@@ -390,7 +390,7 @@ export class AgentSandboxManager implements Disposable {
           : undefined,
     });
     // Show phase for provisioning now then create will refreshes the ready or error phase later
-    this.apiSender.send('agent-workspace-update');
+    this.apiSender.send('agent-sandbox-update');
     const sandboxRef = await sdkClient.sandbox.waitReady(sandboxName, SANDBOX_READY_TIMEOUT_SECONDS);
     const tSandbox = performance.now();
     console.log(`[workspace-timing] createSandbox: ${(tSandbox - t0).toFixed(0)}ms`);
@@ -643,7 +643,7 @@ export class AgentSandboxManager implements Disposable {
     try {
       const sdkClient = await this.openshellSdkClientManager.getClient(gateway);
       // Preserve the cli's early refresh while delete waits for the sandbox to stop.
-      earlyRefresh = setTimeout(() => this.apiSender.send('agent-workspace-update'), 500);
+      earlyRefresh = setTimeout(() => this.apiSender.send('agent-sandbox-update'), 500);
       // delete doesnt log like create does so matched the convention here
       console.log(`[workspace-timing] deleteSandbox: deleting "${name}" on gateway "${gateway}"`);
       await sdkClient.sandbox.delete(name);
@@ -653,7 +653,7 @@ export class AgentSandboxManager implements Disposable {
         const detail = waitErr instanceof Error ? waitErr.message : String(waitErr);
         console.warn(`[workspace-timing] deleteSandbox: waitDeleted failed for "${name}": ${detail}`);
       }
-      this.apiSender.send('agent-workspace-update');
+      this.apiSender.send('agent-sandbox-update');
       this.closeWorkspaceTerminals(name, gateway);
       await rm(this.getGlobalConfigDir(gateway, name), { recursive: true, force: true });
       await this.deleteAssociatedSecretAndProfile(labels?.[SECRET_LABEL], labels?.[PROFILE_LABEL], gateway);
@@ -665,7 +665,7 @@ export class AgentSandboxManager implements Disposable {
       throw new Error(detail);
     } finally {
       clearTimeout(earlyRefresh);
-      this.apiSender.send('agent-workspace-update');
+      this.apiSender.send('agent-sandbox-update');
       task.state = 'completed';
     }
   }
@@ -743,7 +743,7 @@ export class AgentSandboxManager implements Disposable {
       this.resolveConfigDir(match.sandbox, match.gatewayName),
       config,
     );
-    this.apiSender.send('agent-workspace-update');
+    this.apiSender.send('agent-sandbox-update');
   }
 
   async updateSummary(id: string, update: Pick<AgentSandboxSummary, 'name'>): Promise<void> {
@@ -839,7 +839,7 @@ export class AgentSandboxManager implements Disposable {
       try {
         await this.openshellGatewayStateManager.refresh();
       } finally {
-        this.apiSender.send('agent-workspace-update');
+        this.apiSender.send('agent-sandbox-update');
       }
       task.status = 'success';
     } catch (err: unknown) {
@@ -866,7 +866,7 @@ export class AgentSandboxManager implements Disposable {
       try {
         await this.openshellGatewayStateManager.refresh();
       } finally {
-        this.apiSender.send('agent-workspace-update');
+        this.apiSender.send('agent-sandbox-update');
       }
       task.status = 'success';
     } catch (err: unknown) {
@@ -913,7 +913,7 @@ export class AgentSandboxManager implements Disposable {
       } catch (err: unknown) {
         console.error(`Failed to refresh gateway state after deleting gateway "${name}":`, err);
       } finally {
-        this.apiSender.send('agent-workspace-update');
+        this.apiSender.send('agent-sandbox-update');
         task.state = 'completed';
       }
     }
@@ -1424,7 +1424,7 @@ export class AgentSandboxManager implements Disposable {
           .catch((err: unknown) => {
             console.warn('[AgentWorkspaceManager] unable to start agents after gateway startup:', err);
           });
-        this.apiSender.send('agent-workspace-update');
+        this.apiSender.send('agent-sandbox-update');
       }),
     );
 
@@ -1452,7 +1452,7 @@ export class AgentSandboxManager implements Disposable {
         list: gateway => this.listGatewaySandboxes(gateway),
         // only the fields the list displays: resource_version may change without a visible difference
         serialize: sandboxes => JSON.stringify(sandboxes.map(s => [s.id, s.name, s.phase, s.labels])),
-        onChange: () => this.apiSender.send('agent-workspace-update'),
+        onChange: () => this.apiSender.send('agent-sandbox-update'),
       }),
     );
   }
