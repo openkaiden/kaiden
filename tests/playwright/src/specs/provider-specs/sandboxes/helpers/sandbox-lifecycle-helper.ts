@@ -19,7 +19,9 @@
  * See .agents/skills/playwright-testing/sandbox-provider-e2e.md
  ***********************************************************************/
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -106,7 +108,8 @@ export function registerSandboxLifecycleTests(
   config: SandboxLifecycleConfig,
 ): void {
   const podmanAvailable = !!process.env.PODMAN_ENABLED;
-  const hasSandbox = config.sandbox !== undefined;
+  const sandbox = config.sandbox;
+  const hasSandbox = sandbox !== undefined;
 
   test.skip(
     process.platform !== 'linux' && !podmanAvailable,
@@ -146,25 +149,27 @@ export function registerSandboxLifecycleTests(
       workingDir = mkdtempSync(join(homedir(), '.kdn-e2e-'));
     }
 
-    if (
-      hasSandbox &&
-      config.sandbox!.fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS &&
-      config.sandbox!.customMounts?.length
-    ) {
-      mountDirs = config.sandbox!.customMounts.map(mount =>
-        mount.host === '' ? mkdtempSync(join(homedir(), '.kdn-e2e-mount-')) : '',
-      );
+    if (sandbox?.fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS && sandbox.customMounts?.length) {
+      const mounts = sandbox.customMounts;
+      mountDirs = mounts.map(mount => (mount.host === '' ? mkdtempSync(join(homedir(), '.kdn-e2e-mount-')) : ''));
 
-      mountHostPaths = config.sandbox!.customMounts.map((mount, index) => {
-        if (mount.host === '') return mountDirs[index] ?? '';
-        if (mount.host.startsWith(SOURCES_PREFIX) && workingDir) {
+      mountHostPaths = mounts.map((mount, index) => {
+        if (mount.host === '') {
+          const tempDir = mountDirs[index];
+          assert(tempDir, `${config.scenarioId}: no temp dir for custom mount ${index}`);
+          return tempDir;
+        }
+        if (mount.host.startsWith(SOURCES_PREFIX)) {
+          assert(workingDir, `${config.scenarioId}: $SOURCES mount ${index} requires a project folder`);
           return join(workingDir, mount.host.slice(SOURCES_PREFIX.length));
         }
         return mount.host;
       });
-      for (const [index, mount] of config.sandbox!.customMounts.entries()) {
+      for (const [index, mount] of mounts.entries()) {
         if (mount.host.startsWith(SOURCES_PREFIX)) {
-          mkdirSync(mountHostPaths[index] ?? '', { recursive: true });
+          const hostPath = mountHostPaths[index];
+          assert(hostPath, `${config.scenarioId}: no host path for custom mount ${index}`);
+          await mkdir(hostPath, { recursive: true });
         }
       }
     }
@@ -312,7 +317,6 @@ export function registerSandboxLifecycleTests(
     },
   );
 
-  const sandbox = config.sandbox;
   if (sandbox) {
     test(
       lifecycleStepTitle(config, '05', 'Sandbox policy is enforced'),
@@ -322,7 +326,7 @@ export function registerSandboxLifecycleTests(
         await agentSandboxesPage.waitForCreationTask(config.sandboxName);
         const detailsPage = await agentSandboxesPage.openSandboxDetails(config.sandboxName);
         const shell = await detailsPage.openShellTerminalTab();
-        await shell.waitForTerminalContent(/\$\s*$/m, TIMEOUTS.STANDARD);
+        await shell.waitForTerminalContent(/[$#]\s*$/m, TIMEOUTS.STANDARD);
 
         // whether a host answers from inside the sandbox; curl reports HTTP 000 when the connection is refused
         let probe = 0;
@@ -332,7 +336,16 @@ export function registerSandboxLifecycleTests(
             `curl -s -o /dev/null -m 8 -w '${tag}=%{http_code}\\n' https://${host}`,
             new RegExp(`${tag}=(\\d{3})`),
           );
-          return match[1] === '000' ? 'blocked' : 'reachable';
+          const code = Number(match[1]);
+          if (code === 0) {
+            return 'blocked';
+          }
+          if (code >= 500) {
+            // an OpenShell proxy error (e.g. 502): the tunnel was allowed but the upstream did not answer,
+            // which is not proof that the host is reachable
+            throw new Error(`probe of ${host} returned proxy error ${match[1]}`);
+          }
+          return 'reachable';
         };
 
         const registryExpected = sandbox.network === NETWORK_ACCESS_LEVEL.DEVELOPER_PRESET ? 'reachable' : 'blocked';
@@ -350,13 +363,15 @@ export function registerSandboxLifecycleTests(
           return;
         }
         for (const [index, mount] of (sandbox.customMounts ?? []).entries()) {
-          const hostPath = mountHostPaths[index] ?? '';
-          // an empty target defaults the app to the host path's basename, mounted at /sandbox (buildMountsFrom)
+          const hostPath = mountHostPaths[index];
+          assert(hostPath, `${config.scenarioId}: no host path for custom mount ${index}`);
+          // an empty target defaults the app to the host path's basename; a relative target is mounted under
+          // /sandbox (resolveOpenshellMountTarget), e.g. basename 'e2e-default' → /sandbox/e2e-default
           const sandboxPath = mount.target ? resolveSandboxTarget(mount.target) : `/sandbox/${basename(hostPath)}`;
 
           // host → sandbox: a file created on the host after creation is visible through the mount
           const fromHost = `from-host-${index}.txt`;
-          writeFileSync(join(hostPath, fromHost), 'qe');
+          await writeFile(join(hostPath, fromHost), 'qe');
           const visible = await shell.runShellCommand(
             `test -f '${sandboxPath}/${fromHost}' && printf 'R${index}=%s\\n' yes || printf 'R${index}=%s\\n' no`,
             new RegExp(`R${index}=(yes|no)`),
@@ -379,10 +394,17 @@ export function registerSandboxLifecycleTests(
           } else {
             expect(writeOutcome, `${mountLabel}: write from the sandbox to a read-write mount`).toBe('write allowed');
             await expect
-              .poll(() => (existsSync(join(hostPath, fromSandbox)) ? 'on host' : 'missing on host'), {
-                timeout: TIMEOUTS.SHORT,
-                message: `${mountLabel}: file written in the sandbox`,
-              })
+              .poll(
+                async () => {
+                  try {
+                    await stat(join(hostPath, fromSandbox));
+                    return 'on host';
+                  } catch {
+                    return 'missing on host';
+                  }
+                },
+                { timeout: TIMEOUTS.SHORT, message: `${mountLabel}: file written in the sandbox` },
+              )
               .toBe('on host');
           }
         }

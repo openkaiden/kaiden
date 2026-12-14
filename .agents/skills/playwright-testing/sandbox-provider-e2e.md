@@ -48,7 +48,7 @@ pnpm exec playwright test -c tests/playwright/playwright.config.ts \
 
 ### Minimal smoke run (validate setup first)
 
-One scenario, one agent, five steps (~2–3 min). Confirms env, binary, Podman, and API key before a long matrix run.
+One scenario, one agent, six steps (~2–3 min). Confirms env, binary, Podman, and API key before a long matrix run.
 
 ```bash
 pnpm exec playwright test -c tests/playwright/playwright.config.ts \
@@ -166,15 +166,15 @@ tests/playwright/src/specs/provider-specs/sandboxes/
 | 02   | Running status in table                          | Running status              |
 | 03   | Terminal agent loaded                            | Stat cards after create     |
 | 04   | Prompt + response                                | Terminal agent loaded       |
-| 05   | Remove sandbox                                   | Prompt + response           |
-| 06   | —                                                | Remove sandbox              |
+| 05   | Sandbox policy enforced                          | Prompt + response           |
+| 06   | Remove sandbox                                   | Remove sandbox              |
 | 07   | —                                                | Stat cards after remove     |
 
 **Sandbox mode** (`config.sandbox` set): configures filesystem and networking wizard steps, skips stat-card assertions (flaky with OpenShell), uses `expectSandboxCreated()` to catch create error dialogs.
 
 **Test IDs:** Scenario in describe title (`FS-NONE-NET-DEVELOPER`); steps as `[01] creation` … `[06] removal`, with `[05] sandbox policy enforced` checking network access and mounts from the Shell Terminal. Skips: `[SKIP] FS-FULL-NET-DEVELOPER — …`. Filter: `--grep FS-NONE-NET-DEVELOPER` or `--grep "\\[01\\] creation"`.
 
-`sandbox-filesystem-network-smoke.spec.ts` defines scenarios × agents (OpenCode + Claude Code). Skipped scenarios emit 1 skip-marker test instead of 5 steps — use `--list | tail -1` for the current count.
+`sandbox-filesystem-network-smoke.spec.ts` defines scenarios × agents (OpenCode + Claude Code). Skipped scenarios emit 1 skip-marker test instead of 6 steps — use `--list | tail -1` for the current count.
 
 Inference resources (e.g. OpenAI, Claude) are created **once per agent** in `registerSandboxMatrixTests` (`beforeAll` / `afterAll` on the agent describe). Scenario lifecycle hooks pass `manageResource: false` so they do not recreate/delete the connection between scenarios.
 

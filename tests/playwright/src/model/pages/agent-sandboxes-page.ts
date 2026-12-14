@@ -67,7 +67,8 @@ export class AgentSandboxesPage extends BaseTablePage {
   /**
    * Waits for the "Creating sandbox" task in the status bar to end. A sandbox shows Running before Kaiden
    * finishes creating it (uploads, network policy, agent start; see openkaiden/kaiden#3192), so checks of its
-   * final configuration must wait for this first.
+   * final configuration must wait for this first. Also waits out tasks unrelated to this sandbox (e.g. a
+   * model pull in a different worker), since the status indicator shows any running task.
    */
   async waitForCreationTask(sandboxName: string, timeout: number = TIMEOUTS.SANDBOX_READY): Promise<void> {
     const runningTask = this.page.getByRole('button', { name: 'Toggle Task Manager' }).getByRole('status');
