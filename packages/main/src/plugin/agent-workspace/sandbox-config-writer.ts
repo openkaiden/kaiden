@@ -30,7 +30,7 @@ import type { AgentSandboxCreateOptions } from '/@api/agent-sandbox-info.js';
 export type WorkspaceConfiguration = workspaceComponents['schemas']['WorkspaceConfiguration'];
 
 @injectable()
-export class WorkspaceConfigWriter {
+export class SandboxConfigWriter {
   constructor(
     @inject(HostPresetRegistry)
     private readonly hostPresetRegistry: HostPresetRegistry,
