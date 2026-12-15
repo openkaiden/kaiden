@@ -59,7 +59,7 @@ import { AddonRegistry } from '/@/plugin/addon-registry.js';
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
 import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
-import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
+import { SandboxConfigWriter } from '/@/plugin/agent-workspace/sandbox-config-writer.js';
 import { IPCHandle, IPCMainOn, WebContentsType } from '/@/plugin/api.js';
 import { ApiServer } from '/@/plugin/api-server/api-server.js';
 import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
@@ -627,7 +627,7 @@ export class PluginSystem {
     container.bind<OpenShellRegistry>(OpenShellRegistry).toSelf().inSingletonScope();
     container.bind<OpenshellGatewayConfig>(OpenshellGatewayConfig).toSelf();
     container.bind<OpenshellNetworkPolicy>(OpenshellNetworkPolicy).toSelf().inSingletonScope();
-    container.bind<WorkspaceConfigWriter>(WorkspaceConfigWriter).toSelf().inSingletonScope();
+    container.bind<SandboxConfigWriter>(SandboxConfigWriter).toSelf().inSingletonScope();
     container.bind<OpenshellPolicyManager>(OpenshellPolicyManager).toSelf();
     container.bind<OpenshellGatewayManager>(OpenshellGatewayManager).toSelf().inSingletonScope();
     container.bind<OpenshellSdkClientManager>(OpenshellSdkClientManager).toSelf().inSingletonScope();

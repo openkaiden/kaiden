@@ -28,7 +28,7 @@ import type { WebContents } from 'electron';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
-import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
+import { SandboxConfigWriter } from '/@/plugin/agent-workspace/sandbox-config-writer.js';
 import { WritableConfigurationFile } from '/@/plugin/agent-workspace/writable-configuration-file.js';
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -187,8 +187,8 @@ export class AgentSandboxManager implements Disposable {
     private readonly interactiveShellCommand: readonly string[],
     @inject(OpenshellGatewayPoller)
     private readonly openshellGatewayPoller: OpenshellGatewayPoller,
-    @inject(WorkspaceConfigWriter)
-    private readonly workspaceConfigWriter: WorkspaceConfigWriter,
+    @inject(SandboxConfigWriter)
+    private readonly sandboxConfigWriter: SandboxConfigWriter,
     @inject(AgentSandboxValidator)
     private readonly agentWorkspaceValidator: AgentSandboxValidator,
   ) {}
@@ -318,7 +318,7 @@ export class AgentSandboxManager implements Disposable {
     const endpoint = rawEndpoint ? this.openshellNetworkPolicy.rewriteLocalhostUrl(rawEndpoint) : undefined;
 
     const configDir = options.sourcePath ? undefined : this.getGlobalConfigDir(options.gateway, sandboxName);
-    const workspace = await this.workspaceConfigWriter.writeWorkspaceConfig(options, configDir);
+    const workspace = await this.sandboxConfigWriter.writeWorkspaceConfig(options, configDir);
     const effectiveImage = workspace.image ?? agent.baseImage;
     const configurationUploads: OpenshellUpload[] = [];
     const supportsMounts = await this.openshellGateway.supportsMounts(gateway);
@@ -739,7 +739,7 @@ export class AgentSandboxManager implements Disposable {
     if (!match) {
       throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
     }
-    await this.workspaceConfigWriter.updateWorkspaceConfig(
+    await this.sandboxConfigWriter.updateWorkspaceConfig(
       this.resolveConfigDir(match.sandbox, match.gatewayName),
       config,
     );

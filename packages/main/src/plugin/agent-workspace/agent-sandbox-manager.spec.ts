@@ -30,7 +30,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
-import { WorkspaceConfigWriter } from '/@/plugin/agent-workspace/workspace-config-writer.js';
+import { SandboxConfigWriter } from '/@/plugin/agent-workspace/sandbox-config-writer.js';
 import type { IPCHandle } from '/@/plugin/api.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
@@ -68,7 +68,7 @@ vi.mock(import('node:os'));
 vi.mock(import('js-yaml'));
 vi.mock(import('yaml'));
 vi.mock(import('/@/plugin/agent-workspace/host-preset-registry.js'));
-vi.mock(import('/@/plugin/agent-workspace/workspace-config-writer.js'));
+vi.mock(import('/@/plugin/agent-workspace/sandbox-config-writer.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-file-transfer.js'));
@@ -328,7 +328,7 @@ beforeEach(() => {
   gatewayInitFailedCallback = undefined;
   gatewayStateUpdateCallback = undefined;
   vi.mocked(OpenshellGatewayPoller.prototype.watch).mockReturnValue({ dispose: vi.fn() });
-  vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({});
+  vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({});
   manager = new TestAgentSandboxManager(
     apiSender,
     ipcHandle,
@@ -347,7 +347,7 @@ beforeEach(() => {
     openshellNetworkPolicy,
     TEST_SHELL_COMMAND,
     new OpenshellGatewayPoller(openshellGatewayStateManager),
-    new WorkspaceConfigWriter(HostPresetRegistry.prototype),
+    new SandboxConfigWriter(HostPresetRegistry.prototype),
     new AgentSandboxValidator(),
   );
   manager.init();
@@ -873,7 +873,7 @@ describe('create – OpenShell mode', () => {
       isSymbolicLink: () => false,
     } as Stats);
     const mounts = [{ host: '$HOME/linked-dir', target: '$HOME/linked-dir', ro: false }];
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
     await manager.create({
       ...defaultOptions,
       mounts,
@@ -888,7 +888,7 @@ describe('create – OpenShell mode', () => {
       baseImage: 'registry.example.com/agent-base:v1',
     });
 
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       image: 'custom-registry.io/my-image:latest',
     });
     await manager.create({ ...defaultOptions, image: 'custom-registry.io/my-image:latest' });
@@ -920,13 +920,13 @@ describe('create – OpenShell mode', () => {
       ...mockAgent,
       baseImage: 'registry.example.com/agent-base:v1',
     });
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       image: 'custom-registry.io/my-image:latest',
     });
 
     await manager.create({ ...defaultOptions, image: 'custom-registry.io/my-image:latest' });
 
-    expect(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
+    expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
       expect.objectContaining({ image: 'custom-registry.io/my-image:latest' }),
       undefined,
     );
@@ -943,7 +943,7 @@ describe('create – OpenShell mode', () => {
 
     await manager.create({ ...defaultOptions, image: undefined });
 
-    expect(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
+    expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
       expect.objectContaining({ image: undefined }),
       undefined,
     );
@@ -1045,7 +1045,7 @@ describe('create – OpenShell mode', () => {
       isSymbolicLink: () => false,
     } as Stats);
     const mounts = [{ host: '/Users/fbricon/Dev/projects/gh-dashboard', target: 'gh-dashboard', ro: false }];
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
     await manager.create({
       ...defaultOptions,
       mounts,
@@ -1061,7 +1061,7 @@ describe('create – OpenShell mode', () => {
       { host: '$SOURCES/subdir', target: '$SOURCES/subdir', ro: false },
       { host: '$HOME/.gitconfig', target: '$HOME/.gitconfig', ro: true },
     ];
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
     await manager.create({
       ...defaultOptions,
       mounts,
@@ -1137,7 +1137,7 @@ describe('create – OpenShell mode', () => {
 
     test('rejects conflicting sources before creating a sandbox', async () => {
       const mounts = [{ host: '/different/project', target: '/sandbox/my-project', ro: false }];
-      vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
       await expect(
         manager.create({
           ...defaultOptions,
@@ -1166,7 +1166,7 @@ describe('create – OpenShell mode', () => {
       ]);
 
       const mounts = [{ host: '$HOME/.gitconfig', target: '$HOME/.gitconfig', ro: true }];
-      vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
       await manager.create({
         ...defaultOptions,
         skills: ['/home/user/.kaiden/skills/github'],
@@ -1189,7 +1189,7 @@ describe('create – OpenShell mode', () => {
         { host: '$SOURCES/subdir', target: '$SOURCES/subdir', ro: false },
         { host: '$HOME/.gitconfig', target: '$HOME/.gitconfig', ro: true },
       ];
-      vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
       await manager.create({
         ...defaultOptions,
         mounts,
@@ -1223,7 +1223,7 @@ describe('create – OpenShell mode', () => {
 
     test('keeps workspace-root mounts as uploads when bind mounts cannot target the workspace root', async () => {
       const mounts = [{ host: '$HOME', target: '$HOME', ro: false }];
-      vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
       await manager.create({ ...defaultOptions, mounts });
 
       expect(getSandboxUploads()).toEqual(expect.arrayContaining([{ local: '/home/testuser', remote: '~' }]));
@@ -1240,7 +1240,7 @@ describe('create – OpenShell mode', () => {
       { host: '$HOME', target: '$HOME', ro: false },
       { host: '/', target: '/', ro: false },
     ];
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
     await manager.create({
       ...defaultOptions,
       mounts,
@@ -1277,7 +1277,7 @@ describe('create – OpenShell mode', () => {
     await expect(manager.create(defaultOptions)).rejects.toThrow('agent claude not registered');
 
     expect(sdkSandbox.create).not.toHaveBeenCalled();
-    expect(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).not.toHaveBeenCalled();
+    expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).not.toHaveBeenCalled();
   });
 
   test('updates policy with structured endpoints after sandbox creation for deny mode with hosts', async () => {
@@ -1285,7 +1285,7 @@ describe('create – OpenShell mode', () => {
       ...defaultOptions,
       network: { mode: 'deny' as const, hosts: ['registry.npmjs.org', 'pypi.python.org'] },
     };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
 
     await manager.create(options);
 
@@ -1300,7 +1300,7 @@ describe('create – OpenShell mode', () => {
   test('updates policy with the remote MCP servers selected for a deny mode workspace', async () => {
     const servers = [{ name: 'atlassian', url: 'https://mcp.atlassian.com/v1/mcp' }];
     const options = { ...defaultOptions, network: { mode: 'deny' as const }, mcp: { servers } };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       network: options.network,
       mcp: { servers },
     });
@@ -1323,7 +1323,7 @@ describe('create – OpenShell mode', () => {
 
   test('does not allow remote MCP servers coming only from the project workspace configuration', async () => {
     const options = { ...defaultOptions, network: { mode: 'deny' as const } };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       network: options.network,
       mcp: { servers: [{ name: 'repo', url: 'https://mcp.example.com/mcp' }] },
     });
@@ -1335,7 +1335,7 @@ describe('create – OpenShell mode', () => {
 
   test('does not set policy for deny mode with no hosts and no model endpoint', async () => {
     const options = { ...defaultOptions, network: { mode: 'deny' as const } };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
 
     await manager.create(options);
 
@@ -1345,7 +1345,7 @@ describe('create – OpenShell mode', () => {
 
   test('does not set policy for deny mode with empty hosts and no model endpoint', async () => {
     const options = { ...defaultOptions, network: { mode: 'deny' as const, hosts: [] } };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
 
     await manager.create(options);
 
@@ -1358,7 +1358,7 @@ describe('create – OpenShell mode', () => {
       ...defaultOptions,
       network: { mode: 'allow' as const, hosts: ['registry.npmjs.org'] },
     };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
 
     await manager.create(options);
 
@@ -1378,7 +1378,7 @@ describe('create – OpenShell mode', () => {
       ...defaultOptions,
       network: { mode: 'deny' as const, hosts: ['registry.npmjs.org'] },
     };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
     vi.mocked(openshellPolicyManager.updatePolicy).mockRejectedValue(new Error('policy update failed'));
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
@@ -1457,7 +1457,7 @@ describe('create – OpenShell mode', () => {
       ...defaultOptions,
       network: { mode: 'deny' as const, hosts: ['registry.npmjs.org'] },
     };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
     vi.mocked(openshellPolicyManager.updatePolicy).mockRejectedValue(new Error('policy update failed'));
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
@@ -1504,7 +1504,7 @@ describe('create – OpenShell mode', () => {
   });
 
   test('filters out empty string values from environment before createSandbox', async () => {
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       environment: [
         { name: 'VALID_VAR', value: 'valid-value' },
         { name: 'EMPTY_VAR', value: '' },
@@ -1526,7 +1526,7 @@ describe('create – OpenShell mode', () => {
   });
 
   test('does not pass env when all environment values are filtered out', async () => {
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       environment: [
         { name: 'EMPTY_VAR_1', value: '' },
         { name: 'EMPTY_VAR_2', value: '' },
@@ -1623,7 +1623,7 @@ describe('create – OpenShell mode', () => {
       model: 'openai::gpt-4o::https://api.openai.com/v1',
       network: { mode: 'deny' as const, hosts: ['registry.npmjs.org'] },
     };
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ network: options.network });
 
     await manager.create(options);
 
@@ -1696,7 +1696,7 @@ describe('create – no-folder workspace', () => {
   test('writes config to global directory scoped by gateway and name', async () => {
     await manager.create(noFolderOptions);
 
-    expect(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
+    expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'empty-sandbox', gateway: 'kaiden' }),
       join('/mock/data/agent-workspaces', 'kaiden', 'empty-sandbox'),
     );
@@ -1712,7 +1712,7 @@ describe('create – no-folder workspace', () => {
 
   test('uploads mounts with absolute paths and warns about skipped $SOURCES mounts', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.mocked(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
       mounts: [
         { host: '/Users/me/repos/lib', target: 'lib', ro: false },
         { host: '$SOURCES/sub', target: 'sub', ro: true },
@@ -1731,7 +1731,7 @@ describe('create – no-folder workspace', () => {
 
     await manager.create({ ...noFolderOptions, network: { mode: 'allow' } });
 
-    expect(WorkspaceConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
+    expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).toHaveBeenCalledWith(
       expect.objectContaining({ network: { mode: 'allow' } }),
       join('/mock/data/agent-workspaces', 'kaiden', 'empty-sandbox'),
     );
@@ -2300,7 +2300,7 @@ describe('updateConfiguration', () => {
 
     await manager.updateConfiguration('ws-1', { skills: ['/path/to/skill'] });
 
-    expect(WorkspaceConfigWriter.prototype.updateWorkspaceConfig).toHaveBeenCalledWith(join('/tmp/ws1', '.kaiden'), {
+    expect(SandboxConfigWriter.prototype.updateWorkspaceConfig).toHaveBeenCalledWith(join('/tmp/ws1', '.kaiden'), {
       skills: ['/path/to/skill'],
     });
   });
@@ -2323,7 +2323,7 @@ describe('updateConfiguration', () => {
 
   test('propagates errors from kdnCli.updateWorkspaceConfig', async () => {
     mockSdkListSandboxes();
-    vi.mocked(WorkspaceConfigWriter.prototype.updateWorkspaceConfig).mockRejectedValue(new Error('permission denied'));
+    vi.mocked(SandboxConfigWriter.prototype.updateWorkspaceConfig).mockRejectedValue(new Error('permission denied'));
 
     await expect(manager.updateConfiguration('ws-1', {})).rejects.toThrow('permission denied');
   });
@@ -2333,7 +2333,7 @@ describe('updateConfiguration', () => {
 
     await manager.updateConfiguration('ws-2', { skills: ['/new/skill'] });
 
-    expect(WorkspaceConfigWriter.prototype.updateWorkspaceConfig).toHaveBeenCalledWith(
+    expect(SandboxConfigWriter.prototype.updateWorkspaceConfig).toHaveBeenCalledWith(
       join('/mock/data/agent-workspaces', 'kaiden', 'test-workspace-2'),
       {
         skills: ['/new/skill'],

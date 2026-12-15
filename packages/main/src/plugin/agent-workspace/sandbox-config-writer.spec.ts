@@ -25,7 +25,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentSandboxCreateOptions, NetworkConfiguration } from '/@api/agent-sandbox-info.js';
 
 import { HostPresetRegistry } from './host-preset-registry.js';
-import { WorkspaceConfigWriter } from './workspace-config-writer.js';
+import { SandboxConfigWriter } from './sandbox-config-writer.js';
 
 vi.mock(import('node:fs/promises'));
 vi.mock(import('./host-preset-registry.js'));
@@ -43,14 +43,14 @@ const defaultOptions: AgentSandboxCreateOptions = {
   gateway: 'kaiden',
 };
 
-let writer: WorkspaceConfigWriter;
+let writer: SandboxConfigWriter;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  writer = new WorkspaceConfigWriter(HostPresetRegistry.prototype);
+  writer = new SandboxConfigWriter(HostPresetRegistry.prototype);
 });
 
-describe('writeWorkspaceConfig', () => {
+describe('writeSandboxConfig', () => {
   test('writes workspace.json with skills', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
@@ -496,7 +496,7 @@ describe('writeWorkspaceConfig', () => {
     ]);
   });
 
-  test('merges workspaceConfiguration secrets with explicit secrets deduplicating', async () => {
+  test('merges sandboxConfiguration secrets with explicit secrets deduplicating', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -515,7 +515,7 @@ describe('writeWorkspaceConfig', () => {
     expect(parsed.secrets).toEqual(['github-token', 'shared-secret', 'vertex-creds']);
   });
 
-  test('writes workspace.json with workspaceConfiguration alone when no other options set', async () => {
+  test('writes workspace.json with sandboxConfiguration alone when no other options set', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -534,7 +534,7 @@ describe('writeWorkspaceConfig', () => {
     expect(parsed.environment).toEqual([{ name: 'FOO', value: 'bar' }]);
   });
 
-  test('writes workspace.json combining workspaceConfiguration with explicit skills and network', async () => {
+  test('writes workspace.json combining sandboxConfiguration with explicit skills and network', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -700,7 +700,7 @@ describe('writeWorkspaceConfig', () => {
   });
 });
 
-describe('updateWorkspaceConfig', () => {
+describe('updateSandboxConfig', () => {
   const CONFIG_DIR = '/tmp/ws1/.kaiden';
 
   test('merges update into existing workspace.json', async () => {
