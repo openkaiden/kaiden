@@ -20,7 +20,7 @@ import type { OpenShellClient } from '@ai-openshell/sdk';
 import { inject, injectable } from 'inversify';
 import type { WebSocket } from 'ws';
 
-import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-sandbox/agent-sandbox-manager.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { InteractiveShellCommand } from '/@/plugin/util/shell-command.js';
 

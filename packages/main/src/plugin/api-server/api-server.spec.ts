@@ -30,7 +30,7 @@ import { Container, injectable, injectFromBase } from 'inversify';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
-import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-sandbox/agent-sandbox-manager.js';
 import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -43,7 +43,7 @@ import type { GatewayInfo, GatewaySandboxes } from '/@api/openshell-gateway-info
 
 import { ApiServer } from './api-server.js';
 
-vi.mock(import('/@/plugin/agent-workspace/agent-sandbox-manager.js'));
+vi.mock(import('/@/plugin/agent-sandbox/agent-sandbox-manager.js'));
 vi.mock(import('/@/plugin/configuration-registry.js'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-state-manager.js'));

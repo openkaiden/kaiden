@@ -28,8 +28,8 @@ import type { WebContents } from 'electron';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
-import { SandboxConfigWriter } from '/@/plugin/agent-workspace/sandbox-config-writer.js';
-import { WritableConfigurationFile } from '/@/plugin/agent-workspace/writable-configuration-file.js';
+import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { WritableConfigurationFile } from '/@/plugin/agent-sandbox/writable-configuration-file.js';
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';

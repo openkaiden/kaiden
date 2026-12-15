@@ -29,14 +29,14 @@ import { Container } from 'inversify';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-sandbox/agent-sandbox-manager.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { InteractiveShellCommand } from '/@/plugin/util/shell-command.js';
 
 import { ApiTerminalHandler } from './api-terminal-handler.js';
 
 vi.mock(import('@ai-openshell/sdk'));
-vi.mock(import('/@/plugin/agent-workspace/agent-sandbox-manager.js'));
+vi.mock(import('/@/plugin/agent-sandbox/agent-sandbox-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-client-manager.js'));
 
 const PTY = '/pty';

@@ -26,6 +26,7 @@ import { app } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { AddonRegistry } from '/@/plugin/addon-registry.js';
+import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import type { Certificates } from '/@/plugin/certificates.js';
 import type { ContributionManager } from '/@/plugin/contribution-manager.js';
 import type { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
@@ -47,7 +48,6 @@ import product from '/@product.json' with { type: 'json' };
 
 import { getBase64Image } from '../../util.js';
 import type { AgentRegistry } from '../agent-registry.js';
-import { HostPresetRegistry } from '../agent-workspace/host-preset-registry.js';
 import type { AuthenticationImpl } from '../authentication.js';
 import type { CliToolRegistry } from '../cli-tool-registry.js';
 import type { ColorRegistry } from '../color-registry.js';
@@ -237,7 +237,7 @@ const agentRegistry: AgentRegistry = {
   registerAgent: vi.fn(),
 } as unknown as AgentRegistry;
 
-vi.mock(import('../agent-workspace/host-preset-registry.js'));
+vi.mock(import('/@/plugin/agent-sandbox/host-preset-registry.js'));
 const hostPresetRegistry = new HostPresetRegistry(apiSender, vi.fn());
 
 vi.mock(import('/@/plugin/addon-registry.js'));

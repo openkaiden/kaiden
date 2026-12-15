@@ -20,7 +20,7 @@ import { app } from 'electron';
 import { Container, injectable, injectFromBase } from 'inversify';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-sandbox/agent-sandbox-manager.js';
 import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { DevApiServer } from '/@/plugin/api-server/dev-api-server.js';
 import { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
@@ -30,7 +30,7 @@ import { Emitter } from '/@/plugin/events/emitter.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
 import { type IConfigurationChangeEvent, IConfigurationRegistry } from '/@api/configuration/models.js';
 
-vi.mock(import('/@/plugin/agent-workspace/agent-sandbox-manager.js'));
+vi.mock(import('/@/plugin/agent-sandbox/agent-sandbox-manager.js'));
 vi.mock(import('/@/plugin/configuration-registry.js'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-state-manager.js'));

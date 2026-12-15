@@ -33,7 +33,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { inject, injectable, postConstruct, preDestroy } from 'inversify';
 import { WebSocketServer } from 'ws';
 
-import { AgentSandboxManager } from '/@/plugin/agent-workspace/agent-sandbox-manager.js';
+import { AgentSandboxManager } from '/@/plugin/agent-sandbox/agent-sandbox-manager.js';
 import { ApiTerminalHandler } from '/@/plugin/api-server/api-terminal-handler.js';
 import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
