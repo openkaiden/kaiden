@@ -27,6 +27,7 @@ import { app, clipboard as electronClipboard } from 'electron';
 import { inject, injectable, preDestroy } from 'inversify';
 
 import { AddonRegistry } from '/@/plugin/addon-registry.js';
+import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import { ColorRegistry } from '/@/plugin/color-registry.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
 import { FeatureRegistry } from '/@/plugin/feature-registry.js';
@@ -52,7 +53,6 @@ import product from '/@product.json' with { type: 'json' };
 import { securityRestrictionCurrentHandler } from '../../security-restrictions-handler.js';
 import { getBase64Image, isLinux, isMac, isWindows } from '../../util.js';
 import { AgentRegistry } from '../agent-registry.js';
-import { HostPresetRegistry } from '../agent-workspace/host-preset-registry.js';
 import { AuthenticationImpl } from '../authentication.js';
 import { CancellationTokenSource } from '../cancellation-token.js';
 import { Certificates } from '../certificates.js';

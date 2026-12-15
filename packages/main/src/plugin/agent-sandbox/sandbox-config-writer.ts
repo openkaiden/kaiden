@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import type { components as workspaceComponents } from '@openkaiden/workspace-configuration';
 import { inject, injectable } from 'inversify';
 
-import { HostPresetRegistry } from '/@/plugin/agent-workspace/host-preset-registry.js';
+import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import type { WorkspaceRequirements } from '/@/plugin/mcp/package/mcp-spawner.js';
 import { mcpSpawnerFactoryRegistry } from '/@/plugin/mcp/package/mcp-spawner-factory-registry.js';
 import type { AgentSandboxCreateOptions } from '/@api/agent-sandbox-info.js';
