@@ -28,7 +28,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { openshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import type { GatewaySandboxes } from '/@api/openshell-gateway-info';
 
-import AgentWorkspaceTerminal from './AgentWorkspaceTerminal.svelte';
+import AgentSandboxTerminal from './AgentSandboxTerminal.svelte';
 
 const workspace: GatewaySandboxes = {
   gateway: { canStop: false, canStart: false, name: 'kaiden', endpoint: 'http://localhost:18080' },
@@ -82,7 +82,7 @@ test('focuses the terminal after the initial attachment completes', async () => 
   openshellSandboxes.set([getWorkspace('Ready')]);
   shellInAgentWorkspaceMock.mockResolvedValue(42);
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
   const textarea = document.querySelector<HTMLTextAreaElement>('.xterm textarea');
@@ -97,7 +97,7 @@ test('does not steal focus when the user clicked elsewhere during the initial at
   let resolveShell: (id: number) => void = () => {};
   shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(r => (resolveShell = r)));
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
 
   button.focus();
@@ -116,7 +116,7 @@ test('opens shell and refits terminal when workspace transitions from starting t
   const sendCallbackId = 42;
   shellInAgentWorkspaceMock.mockResolvedValue(sendCallbackId);
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   expect(shellInAgentWorkspaceMock).not.toHaveBeenCalled();
 
@@ -127,7 +127,7 @@ test('opens shell and refits terminal when workspace transitions from starting t
 });
 
 test('shows empty screen when workspace is not running', async () => {
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => {
     expect(screen.getByText('Sandbox is not running')).toBeInTheDocument();
@@ -140,7 +140,7 @@ test('calls shellInAgentWorkspace when workspace is running', async () => {
   const sendCallbackId = 42;
   shellInAgentWorkspaceMock.mockResolvedValue(sendCallbackId);
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
   expect(shellInAgentWorkspaceMock).toHaveBeenCalledWith(
@@ -157,7 +157,7 @@ test('requests a plain shell when kind is shell and resizes it on its own route'
   openshellSandboxes.set([getWorkspace('Ready')]);
   shellInAgentWorkspaceMock.mockResolvedValue(42);
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', kind: 'shell', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', kind: 'shell', screenReaderMode: true });
 
   await waitFor(() =>
     expect(shellInAgentWorkspaceMock).toHaveBeenCalledWith(
@@ -182,7 +182,7 @@ test('does not resize a shell terminal while the agent terminal route is shown',
   openshellSandboxes.set([getWorkspace('Ready')]);
   shellInAgentWorkspaceMock.mockResolvedValue(42);
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', kind: 'shell', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', kind: 'shell', screenReaderMode: true });
 
   await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
   vi.mocked(window.shellInAgentWorkspaceResize).mockClear();
@@ -204,7 +204,7 @@ test('writes received data to xterm terminal', async () => {
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
 
@@ -220,7 +220,7 @@ test('detaches from the agent session on unmount without closing it', async () =
   openshellSandboxes.set([getWorkspace('Ready')]);
   shellInAgentWorkspaceMock.mockResolvedValue(42);
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
   await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
 
@@ -233,11 +233,11 @@ test('attaches again through shellInAgentWorkspace when remounted', async () => 
   openshellSandboxes.set([getWorkspace('Ready')]);
   shellInAgentWorkspaceMock.mockResolvedValue(42);
 
-  const first = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const first = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
   first.unmount();
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
 });
 
@@ -252,7 +252,7 @@ test('closes the previous attachment before reconnecting on a status transition'
     return calls.filter(c => c === 'attach').length === 1 ? 42 : 43;
   });
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() =>
     expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
   );
@@ -271,7 +271,7 @@ test('closes an attachment that completes after unmount', async () => {
   let resolveAttach: (id: number) => void = () => {};
   shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(r => (resolveAttach = r)));
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
 
   renderObject.unmount();
@@ -287,7 +287,7 @@ test('a status transition during the initial attach does not start a second atta
   let resolveAttach: (id: number) => void = () => {};
   shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(r => (resolveAttach = r)));
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   openshellSandboxes.set([getWorkspace('Provisioning')]);
@@ -307,7 +307,7 @@ test('unmounting while the terminal settings load creates no terminal and no att
   let resolveConfig: (value: number) => void = () => {};
   vi.mocked(window.getConfigurationValue).mockImplementation(() => new Promise<number>(r => (resolveConfig = r)));
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(window.getConfigurationValue).toHaveBeenCalled());
   renderObject.unmount();
   const settle = (): Promise<void> => new Promise(r => setTimeout(r, 0));
@@ -325,7 +325,7 @@ test('detaches the new callback when the initial resize fails', async () => {
   shellInAgentWorkspaceMock.mockResolvedValue(42);
   vi.mocked(window.shellInAgentWorkspaceResize).mockRejectedValueOnce(new Error('resize failed'));
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => expect(window.shellInAgentWorkspaceClose).toHaveBeenCalledWith(42));
 });
@@ -342,7 +342,7 @@ test('a retry that fires while an attach is in flight stays pending until the at
       return 42;
     },
   );
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   // wait for the initial attachment to be fully established, not only requested
   await vi.waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledTimes(1));
   await vi.advanceTimersByTimeAsync(0);
@@ -380,7 +380,7 @@ test('reattaches into a fresh xterm so the replayed screen is not duplicated', a
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
   onDataCallback('old output');
   await waitFor(() =>
@@ -416,7 +416,7 @@ test('receiveEndCallback reconnects when shell ends while workspace is running',
     },
   );
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   onEndCallback();
@@ -437,7 +437,7 @@ test('receiveEndCallback schedules reconnect when workspace is not running', asy
     },
   );
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   openshellSandboxes.set([getWorkspace('Unknown')]);
@@ -463,7 +463,7 @@ test('terminal reconnects via scheduleReconnect when immediate reconnect fails',
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('workspace is restarting'));
@@ -498,7 +498,7 @@ test('scheduleReconnect retries when restartTerminal fails inside the timer call
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('first failure'));
@@ -539,7 +539,7 @@ test('concurrent receiveEndCallback calls do not create duplicate connections', 
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockImplementation(
@@ -586,7 +586,7 @@ test('receiveEndCallback during reconnect schedules safety-net retry to prevent 
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockImplementation(
@@ -626,7 +626,7 @@ test('$effect schedules reconnect when restartTerminal fails', async () => {
     },
   );
 
-  render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   openshellSandboxes.set([getWorkspace('Unknown')]);
@@ -667,7 +667,7 @@ test('restartTerminal stops reconnecting after MAX_RECONNECT_ATTEMPTS failures',
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockRejectedValue(new Error('connection refused'));
@@ -698,7 +698,7 @@ test('$effect resets reconnect counter when workspace transitions to running aft
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockRejectedValue(new Error('connection refused'));
@@ -742,7 +742,7 @@ test('reconnect timer is cleared on unmount during retry loop', async () => {
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('connection refused'));
@@ -772,7 +772,7 @@ test('reconnectExhausted remains false while reconnect count is below MAX_RECONN
     },
   );
 
-  const renderObject = render(AgentWorkspaceTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
+  const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
 
   shellInAgentWorkspaceMock.mockRejectedValue(new Error('connection refused'));

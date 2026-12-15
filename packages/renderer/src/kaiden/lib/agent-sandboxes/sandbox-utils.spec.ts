@@ -34,7 +34,7 @@ import {
   runSandboxAction,
   startOrStopSandbox,
   waitForSandboxPhaseChange,
-} from './workspace-utils';
+} from './sandbox-utils';
 
 const sandbox: SandboxInfoWithGateway = {
   id: 'sandbox-1',

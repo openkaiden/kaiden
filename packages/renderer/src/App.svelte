@@ -8,9 +8,9 @@ import { router } from 'tinro';
 import AcpSessionDetail from '/@/kaiden/lib/acp-sessions/AcpSessionDetail.svelte';
 import AcpSessionLayout from '/@/kaiden/lib/acp-sessions/AcpSessionLayout.svelte';
 import AcpSessionList from '/@/kaiden/lib/acp-sessions/AcpSessionList.svelte';
-import AgentWorkspaceCreate from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceCreate.svelte';
-import AgentWorkspaceDetails from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceDetails.svelte';
-import AgentWorkspaceList from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceList.svelte';
+import AgentSandboxCreate from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreate.svelte';
+import AgentSandboxDetails from '/@/kaiden/lib/agent-sandboxes/AgentSandboxDetails.svelte';
+import AgentSandboxList from '/@/kaiden/lib/agent-sandboxes/AgentSandboxList.svelte';
 import ProjectCreate from '/@/kaiden/lib/projects/ProjectCreate.svelte';
 import ProjectDetails from '/@/kaiden/lib/projects/ProjectDetails.svelte';
 import ProjectList from '/@/kaiden/lib/projects/ProjectList.svelte';
@@ -237,13 +237,13 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
 
         <Route path="/agent-workspaces/*" breadcrumb="Agentic Sandboxes" navigationHint="root" firstmatch>
           <Route path="/" breadcrumb="Agentic Sandboxes" navigationHint="root">
-            <AgentWorkspaceList />
+            <AgentSandboxList />
           </Route>
           <Route path="/create" breadcrumb="Create">
-            <AgentWorkspaceCreate />
+            <AgentSandboxCreate />
           </Route>
           <Route path="/:id/*" breadcrumb="Sandbox Details" let:meta navigationHint="details">
-            <AgentWorkspaceDetails workspaceId={decodeURIComponent(meta.params.id)} />
+            <AgentSandboxDetails workspaceId={decodeURIComponent(meta.params.id)} />
           </Route>
         </Route>
 

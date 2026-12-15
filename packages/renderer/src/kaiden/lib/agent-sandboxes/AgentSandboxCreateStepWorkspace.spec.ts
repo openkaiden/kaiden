@@ -21,7 +21,7 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import AgentWorkspaceCreateStepWorkspace from './AgentWorkspaceCreateStepWorkspace.svelte';
+import AgentSandboxCreateStepWorkspace from './AgentSandboxCreateStepWorkspace.svelte';
 
 const defaultProps = {
   sourcePath: '',
@@ -39,32 +39,32 @@ beforeEach(() => {
 });
 
 test('Expect step heading is displayed', () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(screen.getByText('Sandbox')).toBeInTheDocument();
 });
 
 test('Expect step description is displayed', () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(screen.getByText(/Point to a local project folder/)).toBeInTheDocument();
 });
 
 test('Expect project folder label and input are rendered', () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(screen.getByText(/Project folder/)).toBeInTheDocument();
   expect(screen.getByPlaceholderText('/path/to/project')).toBeInTheDocument();
 });
 
 test('Expect workspace name input is rendered', () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(screen.getByPlaceholderText('e.g., front-refactor')).toBeInTheDocument();
 });
 
 test('Expect description section is collapsed by default', () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(
     screen.queryByPlaceholderText(
@@ -74,7 +74,7 @@ test('Expect description section is collapsed by default', () => {
 });
 
 test('Expect description section expands when toggle is clicked', async () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   await fireEvent.click(screen.getByRole('button', { name: /Description/ }));
 
@@ -86,7 +86,7 @@ test('Expect description section expands when toggle is clicked', async () => {
 });
 
 test('Expect description textarea is shown when descriptionOpen is true', () => {
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, descriptionOpen: true });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, descriptionOpen: true });
 
   expect(
     screen.getByPlaceholderText(
@@ -96,7 +96,7 @@ test('Expect description textarea is shown when descriptionOpen is true', () => 
 });
 
 test('Expect description field has maxlength and shows character counter', async () => {
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, descriptionOpen: true, description: 'Hello world' });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, descriptionOpen: true, description: 'Hello world' });
 
   const textarea = screen.getByRole('textbox', { name: 'Description' });
   expect(textarea).toHaveAttribute('maxlength', '500');
@@ -105,14 +105,14 @@ test('Expect description field has maxlength and shows character counter', async
 });
 
 test('Expect description hides character counter when empty', () => {
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, descriptionOpen: true, description: '' });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, descriptionOpen: true, description: '' });
 
   expect(screen.queryByText(/\/500/)).not.toBeInTheDocument();
 });
 
 test('Expect browse button calls onBrowseSource', async () => {
   const onBrowseSource = vi.fn();
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, onBrowseSource });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, onBrowseSource });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Browse for folder' }));
 
@@ -120,19 +120,19 @@ test('Expect browse button calls onBrowseSource', async () => {
 });
 
 test('Expect source input renders initial value', () => {
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, sourcePath: '/home/user/project' });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, sourcePath: '/home/user/project' });
 
   expect((screen.getByPlaceholderText('/path/to/project') as HTMLInputElement).value).toBe('/home/user/project');
 });
 
 test('Expect workspace name input renders initial value', () => {
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, sessionName: 'my-workspace' });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, sessionName: 'my-workspace' });
 
   expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-workspace');
 });
 
 test('shows validation error when workspace name exceeds hostname limit', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'a'.repeat(20),
   });
@@ -142,7 +142,7 @@ test('shows validation error when workspace name exceeds hostname limit', () => 
 });
 
 test('shows validation error when basename-derived name exceeds hostname limit', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sourcePath: `/home/user/${'a'.repeat(20)}`,
     sessionName: '',
@@ -152,7 +152,7 @@ test('shows validation error when basename-derived name exceeds hostname limit',
 });
 
 test('accepts workspace name at exactly the hostname limit', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'a'.repeat(19),
   });
@@ -162,7 +162,7 @@ test('accepts workspace name at exactly the hostname limit', () => {
 });
 
 test('shows validation error when workspace name contains uppercase letters', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'MyWorkspace',
   });
@@ -172,7 +172,7 @@ test('shows validation error when workspace name contains uppercase letters', ()
 });
 
 test('shows validation error when workspace name contains spaces', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'my workspace',
   });
@@ -181,7 +181,7 @@ test('shows validation error when workspace name contains spaces', () => {
 });
 
 test('shows validation error when workspace name has leading hyphen', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: '-workspace',
   });
@@ -190,7 +190,7 @@ test('shows validation error when workspace name has leading hyphen', () => {
 });
 
 test('shows validation error when workspace name has trailing hyphen', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'workspace-',
   });
@@ -199,7 +199,7 @@ test('shows validation error when workspace name has trailing hyphen', () => {
 });
 
 test('shows validation error when workspace name has consecutive hyphens', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'my--workspace',
   });
@@ -208,7 +208,7 @@ test('shows validation error when workspace name has consecutive hyphens', () =>
 });
 
 test('shows config-exists notification when configExists is true', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     configExists: true,
     onStartAsIs: vi.fn(),
@@ -219,14 +219,14 @@ test('shows config-exists notification when configExists is true', () => {
 });
 
 test('hides config-exists notification when configExists is false', () => {
-  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(screen.queryByText(/existing sandbox configuration was found/)).not.toBeInTheDocument();
 });
 
 test('calls onStartAsIs when Start workspace as-is button is clicked', async () => {
   const onStartAsIs = vi.fn();
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     configExists: true,
     onStartAsIs,
@@ -238,7 +238,7 @@ test('calls onStartAsIs when Start workspace as-is button is clicked', async () 
 });
 
 test('shows merge/replace radio buttons when configExists is true', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     configExists: true,
     configAction: 'merge',
@@ -249,7 +249,7 @@ test('shows merge/replace radio buttons when configExists is true', () => {
 });
 
 test('selects replace radio when clicked', async () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     configExists: true,
     configAction: 'merge',
@@ -261,7 +261,7 @@ test('selects replace radio when clicked', async () => {
 });
 
 test('shows name error when errors.name is set', () => {
-  render(AgentWorkspaceCreateStepWorkspace, {
+  render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     errors: { name: 'A workspace with this name already exists. Please choose a different name.' },
   });
@@ -270,7 +270,7 @@ test('shows name error when errors.name is set', () => {
 });
 
 test('hides name error when errors is empty', () => {
-  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, errors: {} });
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, errors: {} });
 
   expect(screen.queryByText(/workspace with this name already exists/)).not.toBeInTheDocument();
 });

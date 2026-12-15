@@ -19,4 +19,4 @@
 import { AgentSandboxValidator } from '/@api/agent-sandbox-validator';
 
 /** Shared validator instance for the renderer, which has no dependency injection container. */
-export const agentWorkspaceValidator = new AgentSandboxValidator();
+export const agentSandboxValidator = new AgentSandboxValidator();

@@ -33,7 +33,7 @@ export function isSandboxReady(phase: SandboxPhase): boolean {
   return phase === 'Ready';
 }
 
-export function isActiveWorkspace(sandbox: SandboxInfoWithGateway): boolean {
+export function isActiveSandbox(sandbox: SandboxInfoWithGateway): boolean {
   return sandbox.phase === 'Ready';
 }
 

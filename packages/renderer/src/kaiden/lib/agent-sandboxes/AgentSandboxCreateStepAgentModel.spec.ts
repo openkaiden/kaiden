@@ -32,7 +32,7 @@ import type { AgentInfo } from '/@api/agent-info';
 import type { CatalogModelInfo, InferenceConnectionSummary } from '/@api/model-registry-info';
 import type { ProviderInfo } from '/@api/provider-info';
 
-import AgentWorkspaceCreateStepAgentModel from './AgentWorkspaceCreateStepAgentModel.svelte';
+import AgentSandboxCreateStepAgentModel from './AgentSandboxCreateStepAgentModel.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/agents'));
@@ -236,7 +236,7 @@ afterEach(() => {
 });
 
 test('renders all agent tiles from registry', () => {
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   expect(screen.getByText('OpenCode')).toBeInTheDocument();
   expect(screen.getByText('Claude Code')).toBeInTheDocument();
@@ -246,19 +246,19 @@ test('renders all agent tiles from registry', () => {
 });
 
 test('OpenCode tile has Recommended badge', () => {
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   expect(screen.getByText('Recommended')).toBeInTheDocument();
 });
 
 test('model catalog hidden when no agent selected', () => {
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   expect(screen.queryByText('Model for sandbox')).not.toBeInTheDocument();
 });
 
 test('model catalog shown after agent selection', async () => {
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -266,7 +266,7 @@ test('model catalog shown after agent selection', async () => {
 });
 
 test('shows empty state when no providers configured', async () => {
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -276,7 +276,7 @@ test('shows empty state when no providers configured', async () => {
 test('shows cloud models under Cloud category', async () => {
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -288,7 +288,7 @@ test('shows cloud models under Cloud category', async () => {
 test('shows local models under Local category', async () => {
   setProviders([mockOllamaProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -299,7 +299,7 @@ test('shows local models under Local category', async () => {
 test('Claude agent filters to Anthropic models only', async () => {
   setProviders([mockAnthropicProvider, mockOllamaProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('Claude Code'));
 
@@ -310,7 +310,7 @@ test('Claude agent filters to Anthropic models only', async () => {
 test('search filters model list', async () => {
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -324,7 +324,7 @@ test('search filters model list', async () => {
 test('search matches models using individual keywords', async () => {
   setProviders([mockOpenAIProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -341,7 +341,7 @@ test.each([
 ])('search matches a keyword from the $field', async ({ keyword }) => {
   setProviders([mockOpenAIProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -355,7 +355,7 @@ test.each([
 test('switching agent keeps model if still compatible', async () => {
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel, {
+  render(AgentSandboxCreateStepAgentModel, {
     selectedAgent: 'opencode',
     selectedModel: {
       providerId: 'claude',
@@ -379,7 +379,7 @@ test('switching agent keeps model if still compatible', async () => {
 test('auto-selects first model when no model pre-selected', async () => {
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel, {
+  render(AgentSandboxCreateStepAgentModel, {
     selectedAgent: 'opencode',
     selectedModel: undefined,
   });
@@ -391,7 +391,7 @@ test('auto-selects first model when no model pre-selected', async () => {
 test('auto-selects first model when agent filters remove current selection', async () => {
   setProviders([mockAnthropicProvider, mockOllamaProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel, {
+  render(AgentSandboxCreateStepAgentModel, {
     selectedAgent: 'opencode',
     selectedModel: {
       providerId: 'ollama',
@@ -413,7 +413,7 @@ test('disabled models are hidden from selection list', async () => {
   setProviders([mockAnthropicProvider]);
   vi.mocked(modelCatalogStore).disabledModels = writable<Set<string>>(new Set(['claude::claude-opus-4']));
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -424,7 +424,7 @@ test('disabled models are hidden from selection list', async () => {
 test('Open Models catalog link visible when agent selected', async () => {
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -434,7 +434,7 @@ test('Open Models catalog link visible when agent selected', async () => {
 test('OpenCode excludes Vertex AI models', async () => {
   setProviders([mockAnthropicProvider, mockVertexProvider, mockOllamaProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('OpenCode'));
 
@@ -451,7 +451,7 @@ test('OpenCode excludes Vertex AI models', async () => {
 test('Claude on Vertex AI shows only Vertex AI models', async () => {
   setProviders([mockAnthropicProvider, mockVertexProvider, mockOllamaProvider]);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   await fireEvent.click(screen.getByText('Claude on Vertex AI'));
 
@@ -488,7 +488,7 @@ test('recommended agent is sorted first regardless of other tags', () => {
   ];
   vi.mocked(agentsStore).agentInfos = writable<AgentInfo[]>(agents);
 
-  render(AgentWorkspaceCreateStepAgentModel);
+  render(AgentSandboxCreateStepAgentModel);
 
   const options = screen.getAllByRole('option');
   expect(options[0]).toHaveTextContent('Recommended Agent');

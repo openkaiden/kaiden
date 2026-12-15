@@ -28,7 +28,7 @@ import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxe
 import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 import type { CatalogModelInfo } from '/@api/model-registry-info';
 
-import AgentWorkspaceDetailsOverview from './AgentWorkspaceDetailsOverview.svelte';
+import AgentSandboxDetailsOverview from './AgentSandboxDetailsOverview.svelte';
 
 vi.mock(import('/@/kaiden/stores/agents'));
 vi.mock(import('/@/kaiden/stores/models'));
@@ -74,26 +74,26 @@ beforeEach(() => {
 });
 
 test('Expect agent name is displayed', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   expect(screen.getByText('Coder V1')).toBeInTheDocument();
 });
 
 test('Expect raw model string is displayed when no catalog match', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   expect(screen.getByText('Not available')).toBeInTheDocument();
 });
 
 test('Expect project path is displayed in agent profile card', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   const profileCard = screen.getByLabelText('Agent profile');
   expect(profileCard).toHaveTextContent('/home/user/projects/backend');
 });
 
 test('Expect state is displayed', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   expect(screen.getByText('Unknown')).toBeInTheDocument();
 });
@@ -105,7 +105,7 @@ test('Expect running workspace shows Started label with relative time', () => {
     created_at: new Date(Date.now() - 25 * 60 * 1000).toString(),
   };
 
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary: runningWorkspace, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary: runningWorkspace, configuration });
 
   expect(screen.getByText('Started')).toBeInTheDocument();
   expect(screen.getByText('25 min ago')).toBeInTheDocument();
@@ -116,7 +116,7 @@ test('Expect stopped workspace shows Created label with relative time', () => {
     ...workspaceSummary,
     created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toString(),
   };
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary: stoppedWorkspace, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary: stoppedWorkspace, configuration });
 
   expect(screen.getByText('Created')).toBeInTheDocument();
   expect(screen.getByText('3 hr ago')).toBeInTheDocument();
@@ -127,60 +127,60 @@ test('Expect stopping workspace shows Sandbox Stopping label', () => {
     ...workspaceSummary,
     phase: 'Deleting',
   };
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary: stoppingWorkspace, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary: stoppingWorkspace, configuration });
 
   expect(screen.getByText('Sandbox Stopping')).toBeInTheDocument();
 });
 
 test('Expect skills are displayed', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   expect(screen.getByText('code-review')).toBeInTheDocument();
   expect(screen.getByText('testing')).toBeInTheDocument();
 });
 
 test('Expect skills count badge shows correct count', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   const matches = screen.getAllByText('2');
   expect(matches.length).toBeGreaterThanOrEqual(1);
 });
 
 test('Expect MCP servers are displayed', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   expect(screen.getByText('RHEL MCP')).toBeInTheDocument();
   expect(screen.getByText('local-tools')).toBeInTheDocument();
 });
 
 test('Expect filesystem shows workspace source path', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   const filesystemCard = screen.getByLabelText('Filesystem card');
   expect(filesystemCard).toHaveTextContent('/home/user/projects/backend');
 });
 
 test('Expect mounts are displayed with access type', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   expect(screen.getByText('$SOURCES/../shared-lib')).toBeInTheDocument();
   expect(screen.getByText('$HOME/.gitconfig')).toBeInTheDocument();
 });
 
 test('Expect no skills message when configuration has no skills', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration: {} });
 
   expect(screen.getByText('No skills configured')).toBeInTheDocument();
 });
 
 test('Expect no MCP servers message when configuration has no MCP', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsOverview, { workspaceSummary, configuration: {} });
 
   expect(screen.getByText('No MCP servers configured')).toBeInTheDocument();
 });
 
 test('Expect component renders without error when workspace is undefined', () => {
-  render(AgentWorkspaceDetailsOverview, { workspaceSummary: undefined, configuration: {} });
+  render(AgentSandboxDetailsOverview, { workspaceSummary: undefined, configuration: {} });
 
   expect(screen.queryByText('coder-v1')).not.toBeInTheDocument();
 });

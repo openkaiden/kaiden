@@ -35,13 +35,13 @@ import type { DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import { agentWorkspaceValidator } from './agent-workspace-validator';
-import AgentWorkspaceCreateStepAgentModel from './AgentWorkspaceCreateStepAgentModel.svelte';
-import type { CustomMount } from './AgentWorkspaceCreateStepFileSystem.svelte';
-import AgentWorkspaceCreateStepFileSystem from './AgentWorkspaceCreateStepFileSystem.svelte';
-import AgentWorkspaceCreateStepNetworking from './AgentWorkspaceCreateStepNetworking.svelte';
-import AgentWorkspaceCreateStepToolsSecrets from './AgentWorkspaceCreateStepToolsSecrets.svelte';
-import AgentWorkspaceCreateStepWorkspace from './AgentWorkspaceCreateStepWorkspace.svelte';
+import { agentSandboxValidator } from './agent-sandbox-validator';
+import AgentSandboxCreateStepAgentModel from './AgentSandboxCreateStepAgentModel.svelte';
+import type { CustomMount } from './AgentSandboxCreateStepFileSystem.svelte';
+import AgentSandboxCreateStepFileSystem from './AgentSandboxCreateStepFileSystem.svelte';
+import AgentSandboxCreateStepNetworking from './AgentSandboxCreateStepNetworking.svelte';
+import AgentSandboxCreateStepToolsSecrets from './AgentSandboxCreateStepToolsSecrets.svelte';
+import AgentSandboxCreateStepWorkspace from './AgentSandboxCreateStepWorkspace.svelte';
 
 function mapNetworkSelection(value: string, hosts: string[]): NetworkConfiguration | undefined {
   const filtered = hosts.filter(h => h.trim() !== '');
@@ -197,7 +197,7 @@ function getEffectiveWorkspaceNameFromSnapshot(draft: { sessionName: string; sou
 }
 
 function isWorkspaceNameValid(): boolean {
-  return agentWorkspaceValidator.getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
+  return agentSandboxValidator.getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
 }
 
 let previousSourcePath = '';
@@ -209,7 +209,7 @@ $effect(() => {
   const last = getDefaultSessionName(currentPath);
   if (!last) return;
   wizard.draft.nameManuallyEdited = false;
-  wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(last);
+  wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(last);
 });
 
 let configCheckToken = 0;
@@ -233,7 +233,7 @@ $effect(() => {
   } else {
     const name = getEffectiveWorkspaceName();
     const gateway = wizard.draft.selectedGateway;
-    if (name && gateway && !agentWorkspaceValidator.getSandboxNameValidationError(name)) {
+    if (name && gateway && !agentSandboxValidator.getSandboxNameValidationError(name)) {
       window
         .checkAgentWorkspaceGlobalConfigExists(gateway, name)
         .then(exists => {
@@ -265,7 +265,7 @@ let validationErrors = $derived.by(() => {
   const name = wizard.draft.sessionName.trim();
   if (
     name &&
-    agentWorkspaceValidator.isSandboxNameTaken(
+    agentSandboxValidator.isSandboxNameTaken(
       name,
       $allOpenshellSandboxes.filter(sandbox => sandbox.gatewayName === wizard.draft.selectedGateway),
     )
@@ -359,7 +359,7 @@ async function handleBrowseSource(): Promise<void> {
       wizard.draft.sourcePath = selected;
       if (!wizard.draft.nameManuallyEdited) {
         const lastSegment = getDefaultSessionName(selected);
-        if (lastSegment) wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(lastSegment);
+        if (lastSegment) wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(lastSegment);
       }
     }
   } catch (err: unknown) {
@@ -560,7 +560,7 @@ function startWorkspace(): void {
           <!-- Step content -->
           <div class="rounded-xl border border-[var(--pd-content-card-border)] bg-[var(--pd-content-card-inset-bg)] p-6">
             {#if currentStepId === 'workspace'}
-              <AgentWorkspaceCreateStepWorkspace
+              <AgentSandboxCreateStepWorkspace
                 bind:sourcePath={wizard.draft.sourcePath}
                 bind:sessionName={wizard.draft.sessionName}
                 gateways={[...reachableGateways]}
@@ -579,9 +579,9 @@ function startWorkspace(): void {
                 onProjectSelect={handleProjectSelect}
                 errors={validationErrors} />
             {:else if currentStepId === 'agent-model'}
-              <AgentWorkspaceCreateStepAgentModel bind:selectedAgent={wizard.draft.selectedAgent} bind:selectedModel={wizard.draft.selectedModel} bind:customImage={wizard.draft.customImage} bind:customImageFieldOpen={wizard.draft.customImageFieldOpen} />
+              <AgentSandboxCreateStepAgentModel bind:selectedAgent={wizard.draft.selectedAgent} bind:selectedModel={wizard.draft.selectedModel} bind:customImage={wizard.draft.customImage} bind:customImageFieldOpen={wizard.draft.customImageFieldOpen} />
             {:else if currentStepId === 'tools-secrets'}
-              <AgentWorkspaceCreateStepToolsSecrets
+              <AgentSandboxCreateStepToolsSecrets
                 {skillItems}
                 gateway={wizard.draft.selectedGateway}
                 bind:selectedSkillIds={wizard.draft.selectedSkillIds}
@@ -592,7 +592,7 @@ function startWorkspace(): void {
                 {knowledgeItems}
                 bind:selectedKnowledgeIds={wizard.draft.selectedKnowledgeIds} />
             {:else if currentStepId === 'filesystem'}
-              <AgentWorkspaceCreateStepFileSystem
+              <AgentSandboxCreateStepFileSystem
                 bind:selectedFileAccess={wizard.draft.selectedFileAccess}
                 customMounts={wizard.draft.customMounts}
                 onBrowseCustomPath={handleBrowseCustomPath}
@@ -600,7 +600,7 @@ function startWorkspace(): void {
                 onRemoveCustomMount={removeCustomMount}
                 onUpdateCustomMount={updateCustomMount} />
             {:else if currentStepId === 'networking'}
-              <AgentWorkspaceCreateStepNetworking
+              <AgentSandboxCreateStepNetworking
                 bind:selectedNetwork={wizard.draft.selectedNetwork}
                 customHosts={customHosts}
                 onAddCustomHost={addCustomHost}

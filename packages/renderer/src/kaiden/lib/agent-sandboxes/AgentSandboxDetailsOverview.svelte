@@ -9,7 +9,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
-import { getAgentIcon } from '/@/kaiden/lib/agent-workspaces/agent-utis';
+import { getAgentIcon } from '/@/kaiden/lib/agent-sandboxes/agent-utis';
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
 import { agentInfos } from '/@/kaiden/stores/agents';
 import { catalogModels } from '/@/kaiden/stores/models';
@@ -18,7 +18,7 @@ import { skillInfos } from '/@/kaiden/stores/skills';
 import IconImage from '/@/lib/appearance/IconImage.svelte';
 import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 
-import { getAgentId, getReferenceTime, isActiveWorkspace } from './workspace-utils';
+import { getAgentId, getReferenceTime, isActiveSandbox } from './sandbox-utils';
 
 interface Props {
   workspaceSummary: SandboxInfoWithGateway | undefined;
@@ -73,7 +73,7 @@ const statusStyle = $derived.by(() => {
 });
 
 const referenceTime = $derived(workspaceSummary ? getReferenceTime(workspaceSummary) : undefined);
-const timeLabel = $derived(workspaceSummary && isActiveWorkspace(workspaceSummary) ? 'Started' : 'Created');
+const timeLabel = $derived(workspaceSummary && isActiveSandbox(workspaceSummary) ? 'Started' : 'Created');
 
 const networkMode = $derived(configuration?.network?.mode ?? 'deny');
 const networkHosts = $derived(configuration?.network?.hosts ?? []);

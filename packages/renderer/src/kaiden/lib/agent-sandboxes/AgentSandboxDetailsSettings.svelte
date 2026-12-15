@@ -3,11 +3,11 @@ import { faBook, faServer, faWrench } from '@fortawesome/free-solid-svg-icons';
 import { Button, Input, SettingsNavItem } from '@podman-desktop/ui-svelte';
 import { router } from 'tinro';
 
-import AgentWorkspaceCreateStepFileSystem, {
+import AgentSandboxCreateStepFileSystem, {
   type CustomMount,
-} from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceCreateStepFileSystem.svelte';
-import AgentWorkspaceCreateStepNetworking from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceCreateStepNetworking.svelte';
-import WorkspaceDescriptionField from '/@/kaiden/lib/agent-workspaces/WorkspaceDescriptionField.svelte';
+} from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreateStepFileSystem.svelte';
+import AgentSandboxCreateStepNetworking from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreateStepNetworking.svelte';
+import SandboxDescriptionField from '/@/kaiden/lib/agent-sandboxes/SandboxDescriptionField.svelte';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
@@ -519,7 +519,7 @@ function handleDeleteWorkspace(): void {
                 </div>
                 <div class="flex flex-col gap-2">
                   <label for="input-workspace-description" class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">Description</label>
-                  <WorkspaceDescriptionField id="input-workspace-description" bind:value={pendingDescription} />
+                  <SandboxDescriptionField id="input-workspace-description" bind:value={pendingDescription} />
                 </div>
                 <div class="flex flex-col gap-2">
                   <label for="input-working-directory" class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">Working Directory</label>
@@ -535,7 +535,7 @@ function handleDeleteWorkspace(): void {
           </div>
 
         {:else if activeSection === 'file-access'}
-          <AgentWorkspaceCreateStepFileSystem
+          <AgentSandboxCreateStepFileSystem
             bind:selectedFileAccess={pendingFileAccess}
             customMounts={pendingCustomMounts}
             onBrowseCustomPath={handleBrowseCustomPath}
@@ -593,7 +593,7 @@ function handleDeleteWorkspace(): void {
             {/snippet}
           </ChecklistPanel>
         {:else if activeSection === 'network'}
-          <AgentWorkspaceCreateStepNetworking
+          <AgentSandboxCreateStepNetworking
             bind:selectedNetwork={pendingNetworkSelection}
             customHosts={pendingNetworkHosts}
             onchange={onNetworkModeChange}

@@ -34,7 +34,7 @@ import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { SkillInfo } from '/@api/skill/skill-info';
 
-import AgentWorkspaceDetailsSettings from './AgentWorkspaceDetailsSettings.svelte';
+import AgentSandboxDetailsSettings from './AgentSandboxDetailsSettings.svelte';
 
 vi.mock(import('tinro'));
 vi.mock(import('/@/kaiden/stores/skills'));
@@ -76,13 +76,13 @@ beforeEach(() => {
 });
 
 test('Expect General section is active by default with workspace info', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   expect(screen.getByText('Sandbox Information')).toBeInTheDocument();
 });
 
 test('Expect workspace name is displayed in input', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
   expect(nameInput).toHaveValue('api-refactor');
@@ -93,7 +93,7 @@ test('Expect description is displayed in input when present in configuration', (
     ...configuration,
     description: 'My workspace description',
   } as AgentSandboxConfiguration;
-  render(AgentWorkspaceDetailsSettings, {
+  render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
     configuration: configWithDescription,
@@ -105,14 +105,14 @@ test('Expect description is displayed in input when present in configuration', (
 });
 
 test('Expect description input is empty when not present in configuration', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const descInput = screen.getByRole('textbox', { name: 'Description' });
   expect(descInput).toHaveValue('');
 });
 
 test('Expect editing description shows unsaved changes', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const descInput = screen.getByRole('textbox', { name: 'Description' });
   await fireEvent.input(descInput, { target: { value: 'Updated description' } });
@@ -122,7 +122,7 @@ test('Expect editing description shows unsaved changes', async () => {
 });
 
 test('Expect Save changes persists description', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const descInput = screen.getByRole('textbox', { name: 'Description' });
   await fireEvent.input(descInput, { target: { value: 'New description' } });
@@ -136,7 +136,7 @@ test('Expect Discard changes resets description', async () => {
     ...configuration,
     description: 'Original description',
   } as AgentSandboxConfiguration;
-  render(AgentWorkspaceDetailsSettings, {
+  render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
     configuration: configWithDescription,
@@ -155,7 +155,7 @@ test('Expect description shows character counter when non-empty', () => {
     ...configuration,
     description: 'Hello',
   } as AgentSandboxConfiguration;
-  render(AgentWorkspaceDetailsSettings, {
+  render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
     configuration: configWithDescription,
@@ -165,20 +165,20 @@ test('Expect description shows character counter when non-empty', () => {
 });
 
 test('Expect description hides character counter when empty', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   expect(screen.queryByText(/\/500/)).not.toBeInTheDocument();
 });
 
 test('Expect working directory is displayed in input', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const dirInput = screen.getByRole('textbox', { name: 'Working Directory' });
   expect(dirInput).toHaveValue('/home/user/projects/backend');
 });
 
 test('Expect all settings nav sections are rendered', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   for (const label of ['General', 'Agent Skills', 'MCP Servers', 'Knowledge', 'File Access', 'Network', 'Advanced']) {
     expect(screen.getByRole('link', { name: label })).toBeInTheDocument();
@@ -186,21 +186,21 @@ test('Expect all settings nav sections are rendered', () => {
 });
 
 test('Expect workspace name input is readonly', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
   expect(nameInput).toHaveAttribute('readonly');
 });
 
 test('Expect working directory input is readonly', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const dirInput = screen.getByRole('textbox', { name: 'Working Directory' });
   expect(dirInput).toHaveAttribute('readonly');
 });
 
 test('Expect empty inputs when workspace summary is undefined', () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
 
   const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
   expect(nameInput).toHaveValue('');
@@ -214,7 +214,7 @@ test('Expect skills checklist shown when switching to Agent Skills section', asy
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
 
@@ -224,7 +224,7 @@ test('Expect skills checklist shown when switching to Agent Skills section', asy
 });
 
 test('Expect empty state when no skills available', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
 
@@ -242,7 +242,7 @@ test('Expect configured skills are pre-selected', async () => {
     skills: ['/skills/kubernetes'],
   };
 
-  render(AgentWorkspaceDetailsSettings, {
+  render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
     configuration: configWithSkills,
@@ -258,7 +258,7 @@ test('Expect toggling a skill shows save bar without immediate save', async () =
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
@@ -272,7 +272,7 @@ test('Expect Save changes persists skill selection', async () => {
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
@@ -288,7 +288,7 @@ test('Expect Discard changes resets skill selection', async () => {
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
@@ -308,7 +308,7 @@ test('Expect removing all skills saves undefined when Save changes clicked', asy
     skills: ['/skills/kubernetes'],
   };
 
-  render(AgentWorkspaceDetailsSettings, {
+  render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
     configuration: configWithSkills,
@@ -329,7 +329,7 @@ test('Expect all skills shown including disabled ones', async () => {
     { name: 'disabled-skill', description: 'Not active', path: '/skills/disabled', enabled: false, managed: false },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
 
@@ -338,7 +338,7 @@ test('Expect all skills shown including disabled ones', async () => {
 });
 
 test('Expect Manage Skills button navigates to skills page', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Manage Skills' }));
@@ -353,7 +353,7 @@ test('Expect skills save failure rolls back skill selection', async () => {
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Agent Skills' }));
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
@@ -366,7 +366,7 @@ test('Expect skills save failure rolls back skill selection', async () => {
 // --- File Access section tests ---
 
 test('Expect File Access section shows Custom Paths selected for existing custom mounts', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -380,7 +380,7 @@ test('Expect File Access section shows Custom Paths selected for existing custom
 });
 
 test('Expect File Access section defaults to No host filesystem access when no mounts', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -391,7 +391,7 @@ test('Expect File Access section defaults to No host filesystem access when no m
 });
 
 test('Expect selecting Custom Paths shows mount editor with empty mount', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -403,7 +403,7 @@ test('Expect selecting Custom Paths shows mount editor with empty mount', async 
 });
 
 test('Expect switching file access mode shows unsaved changes', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -414,7 +414,7 @@ test('Expect switching file access mode shows unsaved changes', async () => {
 });
 
 test('Expect toggling read-only updates the button text', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -428,7 +428,7 @@ test('Expect toggling read-only updates the button text', async () => {
 });
 
 test('Expect saving custom mount calls updateAgentWorkspaceConfiguration with mount data', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -445,7 +445,7 @@ test('Expect saving custom mount calls updateAgentWorkspaceConfiguration with mo
 });
 
 test('Expect saving custom mounts calls updateAgentWorkspaceConfiguration', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -464,7 +464,7 @@ test('Expect saving custom mounts calls updateAgentWorkspaceConfiguration', asyn
 });
 
 test('Expect saving custom mount with empty target defaults to basename of host', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -481,7 +481,7 @@ test('Expect saving custom mount with empty target defaults to basename of host'
 });
 
 test('Expect saving custom mount with trailing separator derives correct basename', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -498,7 +498,7 @@ test('Expect saving custom mount with trailing separator derives correct basenam
 });
 
 test('Expect saving custom mount derives correct basename from Windows backslash host path', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -515,7 +515,7 @@ test('Expect saving custom mount derives correct basename from Windows backslash
 });
 
 test('Expect discarding file access changes resets to original mode', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -532,7 +532,7 @@ test('Expect discarding file access changes resets to original mode', async () =
 test('Expect browse button calls openDialog and fills host path', async () => {
   vi.mocked(window.openDialog).mockResolvedValue(['/selected/path']);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
   await fireEvent.click(fileAccessNav);
@@ -564,7 +564,7 @@ test('Expect Knowledge section shows checklist with available knowledge bases', 
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -576,7 +576,7 @@ test('Expect Knowledge section shows checklist with available knowledge bases', 
 test('Expect Knowledge section shows empty message when no knowledge bases available', async () => {
   vi.mocked(ragStore).ragEnvironments = writable<RagEnvironment[]>([]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -621,7 +621,7 @@ test('Expect Knowledge section pre-selects knowledge matching workspace mcp conf
     mcp: { servers: [{ name: 'Project Docs MCP', url: 'http://localhost:3100/sse' }] },
   };
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: configWithKnowledge });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: configWithKnowledge });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -647,7 +647,7 @@ test('Expect toggling knowledge base shows unsaved changes', async () => {
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -676,7 +676,7 @@ test('Expect saving knowledge changes calls updateAgentWorkspaceConfiguration', 
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -716,7 +716,7 @@ test('Expect saving knowledge preserves non-knowledge MCP servers', async () => 
     },
   };
 
-  render(AgentWorkspaceDetailsSettings, {
+  render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
     workspaceSummary,
     configuration: configWithExistingMcp,
@@ -758,7 +758,7 @@ test('Expect discarding knowledge changes resets selection', async () => {
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -774,7 +774,7 @@ test('Expect discarding knowledge changes resets selection', async () => {
 test('Expect Knowledge section has Manage Knowledges button', async () => {
   vi.mocked(ragStore).ragEnvironments = writable<RagEnvironment[]>([]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const knowledgeNav = screen.getByRole('link', { name: 'Knowledge' });
   await fireEvent.click(knowledgeNav);
@@ -802,7 +802,7 @@ test('Expect MCP section shows checklist with available servers', async () => {
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -815,7 +815,7 @@ test('Expect MCP section shows checklist with available servers', async () => {
 test('Expect MCP section shows empty message when no servers available', async () => {
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<readonly MCPRemoteServerInfo[]>([]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -848,7 +848,7 @@ test('Expect MCP section pre-selects servers matching workspace configuration', 
     mcp: { servers: [{ name: 'GitHub MCP', url: 'https://mcp.github.com/sse' }] },
   };
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: configWithMcp });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: configWithMcp });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -868,7 +868,7 @@ test('Expect toggling MCP server shows unsaved changes', async () => {
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -891,7 +891,7 @@ test('Expect saving MCP changes calls updateAgentWorkspaceConfiguration', async 
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -917,7 +917,7 @@ test('Expect discarding MCP changes resets selection', async () => {
     },
   ]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -933,7 +933,7 @@ test('Expect discarding MCP changes resets selection', async () => {
 test('Expect MCP section has Manage Servers button', async () => {
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<readonly MCPRemoteServerInfo[]>([]);
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const mcpNav = screen.getByRole('link', { name: 'MCP Servers' });
   await fireEvent.click(mcpNav);
@@ -944,7 +944,7 @@ test('Expect MCP section has Manage Servers button', async () => {
 // --- Network section tests ---
 
 test('Expect Network section defaults to Developer Preset when no network config', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -955,7 +955,7 @@ test('Expect Network section defaults to Developer Preset when no network config
 
 test('Expect Network section shows disabled Allow all outbound for allow mode config', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'allow' } };
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -968,7 +968,7 @@ test('Expect Network section shows disabled Allow all outbound for allow mode co
 
 test('Expect Network section shows Deny All selected for deny mode without hosts', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny' } };
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -979,7 +979,7 @@ test('Expect Network section shows Deny All selected for deny mode without hosts
 
 test('Expect Network section shows Developer Preset selected for deny mode with hosts', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -990,7 +990,7 @@ test('Expect Network section shows Developer Preset selected for deny mode with 
 });
 
 test('Expect switching network mode shows unsaved changes', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1001,7 +1001,7 @@ test('Expect switching network mode shows unsaved changes', async () => {
 });
 
 test('Expect Agent mode radio is disabled', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1010,7 +1010,7 @@ test('Expect Agent mode radio is disabled', async () => {
 });
 
 test('Expect saving Deny All mode calls updateAgentWorkspaceConfiguration', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1025,7 +1025,7 @@ test('Expect saving Deny All mode calls updateAgentWorkspaceConfiguration', asyn
 
 test('Expect saving Developer Preset with custom hosts calls updateAgentWorkspaceConfiguration', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1042,7 +1042,7 @@ test('Expect saving Developer Preset with custom hosts calls updateAgentWorkspac
 
 test('Expect discarding network changes resets to original mode', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'allow' } };
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1058,7 +1058,7 @@ test('Expect discarding network changes resets to original mode', async () => {
 
 test('Expect switching to Developer Preset auto-fills default registry hosts', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny' } };
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1073,7 +1073,7 @@ test('Expect error dialog shown when network save fails', async () => {
   vi.mocked(window.updateAgentWorkspaceConfiguration).mockRejectedValue(new Error('server error'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
   await fireEvent.click(networkNav);
@@ -1093,7 +1093,7 @@ test('Expect error dialog shown when network save fails', async () => {
 // --- Advanced / Danger Zone section tests ---
 
 test('Expect Advanced section shows danger zone with delete button', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
 
@@ -1105,7 +1105,7 @@ test('Expect Advanced section shows danger zone with delete button', async () =>
 });
 
 test('Expect clicking Delete calls withConfirmation', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
@@ -1117,7 +1117,7 @@ test('Expect delete confirmation calls removeAgentWorkspace and navigates', asyn
   vi.mocked(withConfirmation).mockImplementation(fn => fn());
   vi.mocked(window.removeAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
@@ -1129,7 +1129,7 @@ test('Expect delete confirmation calls removeAgentWorkspace and navigates', asyn
 });
 
 test('Expect delete confirmation uses workspace ID when name is unavailable', async () => {
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
@@ -1140,7 +1140,7 @@ test('Expect delete confirmation uses workspace ID when name is unavailable', as
 test('Expect delete does not proceed when confirmation dialog fails', async () => {
   vi.mocked(withConfirmation).mockImplementation(fn => fn(new Error('dialog error')));
 
-  render(AgentWorkspaceDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
+  render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));

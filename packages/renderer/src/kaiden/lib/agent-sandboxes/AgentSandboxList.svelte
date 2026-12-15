@@ -29,8 +29,8 @@ import NoLogIcon from '/@/lib/ui/NoLogIcon.svelte';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 
-import AgentWorkspaceEmptyScreen from './AgentWorkspaceEmptyScreen.svelte';
-import AgentWorkspaceStatCards from './AgentWorkspaceStatCards.svelte';
+import AgentSandboxEmptyScreen from './AgentSandboxEmptyScreen.svelte';
+import AgentSandboxStatCards from './AgentSandboxStatCards.svelte';
 import SandboxActions from './columns/SandboxActions.svelte';
 import SandboxGateway from './columns/SandboxGateway.svelte';
 import SandboxName from './columns/SandboxName.svelte';
@@ -163,7 +163,7 @@ const sandboxColumns = [
     <div class="flex flex-col min-w-full h-full">
       <NotificationsBox />
       <div class="px-5 pt-4 pb-4">
-        <AgentWorkspaceStatCards sandboxes={$allOpenshellSandboxes} />
+        <AgentSandboxStatCards sandboxes={$allOpenshellSandboxes} />
         <div class="flex flex-row items-center gap-3 min-h-9">
           <div class="w-72">
             <SearchInput bind:searchTerm={searchTerm} title="Agentic Sandboxes" />
@@ -196,7 +196,7 @@ const sandboxColumns = [
               <Button type="link" onclick={clearGatewayFilter}>Show all gateways</Button>
             </EmptyScreen>
           {:else}
-            <AgentWorkspaceEmptyScreen />
+            <AgentSandboxEmptyScreen />
           {/if}
         {:else}
           <div class="flex flex-col w-full mt-8">

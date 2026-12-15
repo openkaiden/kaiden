@@ -7,7 +7,7 @@ import {
   isSandboxRunActionEnabled,
   isSandboxTransitioning,
   startOrStopSandbox,
-} from '/@/kaiden/lib/agent-workspaces/workspace-utils';
+} from '/@/kaiden/lib/agent-sandboxes/sandbox-utils';
 import {
   clearSandboxActionError,
   type SandboxInfoWithGateway,
