@@ -33,9 +33,9 @@ import * as modelsStore from '/@/kaiden/stores/models';
 import * as openshellGatewaysStore from '/@/kaiden/stores/openshell-gateways';
 import * as openshellSandboxesStore from '/@/kaiden/stores/openshell-sandboxes';
 import * as ragStore from '/@/kaiden/stores/rag-environments';
+import * as sandboxTemplatesStore from '/@/kaiden/stores/sandbox-templates';
 import * as secretVaultStore from '/@/kaiden/stores/secret-vault';
 import * as skillsStore from '/@/kaiden/stores/skills';
-import * as workspaceProjectsStore from '/@/kaiden/stores/workspace-projects';
 import { handleNavigation } from '/@/navigation';
 import * as providerStore from '/@/stores/providers';
 import type { AgentInfo } from '/@api/agent-info';
@@ -62,7 +62,7 @@ vi.mock(import('/@/kaiden/stores/model-catalog'));
 vi.mock(import('/@/kaiden/stores/models'));
 vi.mock(import('/@/kaiden/stores/openshell-gateways'));
 vi.mock(import('/@/kaiden/stores/openshell-sandboxes'));
-vi.mock(import('/@/kaiden/stores/workspace-projects'));
+vi.mock(import('/@/kaiden/stores/sandbox-templates'));
 
 function buildCatalogModels(providers: ProviderInfo[]): CatalogModelInfo[] {
   const result: CatalogModelInfo[] = [];
@@ -180,7 +180,7 @@ beforeEach(() => {
   vi.mocked(modelCatalogStore.modelSelectionKey).mockImplementation(
     (providerId: string, connectionId: string, label: string): string => `${providerId}::${connectionId}::${label}`,
   );
-  vi.mocked(workspaceProjectsStore).workspaceProjectInfos = writable<readonly SandboxTemplateInfo[]>([]);
+  vi.mocked(sandboxTemplatesStore).sandboxTemplateInfos = writable<readonly SandboxTemplateInfo[]>([]);
   vi.mocked(openshellGatewaysStore).openshellGateways = writable([
     {
       canStop: false,
@@ -2168,7 +2168,7 @@ const sampleProject: SandboxTemplateInfo = {
 };
 
 function setProjects(projects: SandboxTemplateInfo[]): void {
-  vi.mocked(workspaceProjectsStore).workspaceProjectInfos = writable<readonly SandboxTemplateInfo[]>(projects);
+  vi.mocked(sandboxTemplatesStore).sandboxTemplateInfos = writable<readonly SandboxTemplateInfo[]>(projects);
 }
 
 describe('when projects exist', () => {
@@ -2189,9 +2189,7 @@ describe('when projects exist', () => {
     expect(screen.getByRole('option', { name: /My App/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByPlaceholderText('/path/to/project')).toHaveValue(sampleProject.folder);
     await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), { target: { value: 'edited-name' } });
-    workspaceProjectsStore.workspaceProjectInfos.set([
-      { ...sampleProject, name: 'Updated project', folder: '/updated' },
-    ]);
+    sandboxTemplatesStore.sandboxTemplateInfos.set([{ ...sampleProject, name: 'Updated project', folder: '/updated' }]);
 
     await waitFor(() => expect(screen.getByRole('option', { name: /Updated project/ })).toBeVisible());
     expect(screen.getByPlaceholderText('e.g., front-refactor')).toHaveValue('edited-name');

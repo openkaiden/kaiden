@@ -2,7 +2,7 @@
 import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { Button, FilteredEmptyScreen, NavPage, Table, TableColumn, TableRow } from '@podman-desktop/ui-svelte';
 
-import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
+import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import NoLogIcon from '/@/lib/ui/NoLogIcon.svelte';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
@@ -24,7 +24,7 @@ let searchTerm = $state('');
 
 const filteredProjects: ProjectSelectable[] = $derived.by(() => {
   const term = searchTerm.trim().toLowerCase();
-  return $workspaceProjectInfos
+  return $sandboxTemplateInfos
     .filter(p => !term || p.name.toLowerCase().includes(term) || p.folder.toLowerCase().includes(term))
     .map(p => ({ ...p, selected: false }));
 });

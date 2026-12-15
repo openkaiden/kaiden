@@ -20,9 +20,9 @@ import { catalogModels } from '/@/kaiden/stores/models';
 import { openshellGateways } from '/@/kaiden/stores/openshell-gateways';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
+import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
-import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
 import type { ChecklistItem } from '/@/lib/ui/ChecklistPanel.svelte';
 import FormPage from '/@/lib/ui/FormPage.svelte';
 import WizardStepper from '/@/lib/ui/WizardStepper.svelte';
@@ -574,7 +574,7 @@ function startWorkspace(): void {
                 bind:configAction={wizard.draft.configAction}
                 onStartAsIs={startAsIs}
                 startAsIsDisabled={!hasModel || wizard.draft.selectedGateway === ''}
-                projects={[...$workspaceProjectInfos]}
+                projects={[...$sandboxTemplateInfos]}
                 selectedProjectId={wizard.draft.selectedProjectId}
                 onProjectSelect={handleProjectSelect}
                 errors={validationErrors} />
