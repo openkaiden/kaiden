@@ -237,7 +237,7 @@ const config = {
         }
       }
 
-      // include pre-downloaded openshell-image-builder binary (not available on Windows)
+      // include pre-downloaded openshell-build-image binary (not available on Windows)
       if (context.electronPlatformName !== 'win32') {
         const ibAssetsDir = path.join(
           'extensions',
@@ -249,8 +249,8 @@ const config = {
         if (fs.existsSync(ibAssetsDir)) {
           context.packager.config.extraResources.push({
             from: ibAssetsDir,
-            to: 'openshell-image-builder',
-            filter: ['!.openshell-image-builder-version'],
+            to: 'openshell-build-image',
+            filter: ['!.openshell-build-image-version'],
           });
         }
       }

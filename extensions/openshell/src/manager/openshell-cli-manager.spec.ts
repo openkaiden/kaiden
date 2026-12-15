@@ -306,7 +306,7 @@ describe('OpenshellCliManager', () => {
 
     test('uses assets/image-builder subdir for image builder in development mode', async () => {
       const platformArch = `${process.platform}-${process.arch}`;
-      const ibBundledPath = join(EXTENSION_URI, 'assets', 'image-builder', platformArch, 'openshell-image-builder');
+      const ibBundledPath = join(EXTENSION_URI, 'assets', 'image-builder', platformArch, 'openshell-build-image');
 
       vi.mocked(existsSync).mockImplementation((p: PathLike) => {
         return String(p) === ibBundledPath;
@@ -314,7 +314,7 @@ describe('OpenshellCliManager', () => {
 
       vi.mocked(extensionProcess.exec).mockImplementation(async (cmd: string) => {
         if (cmd === ibBundledPath) {
-          return { stdout: 'openshell-image-builder 0.9.0', stderr: '', command: cmd };
+          return { stdout: 'openshell-build-image 0.15.0', stderr: '', command: cmd };
         }
         throw new Error(`unexpected exec: ${cmd}`);
       });
@@ -328,7 +328,34 @@ describe('OpenshellCliManager', () => {
       const ibCall = createCalls.find(call => call[0].name === 'openshell-image-builder');
       assert(ibCall);
       expect(ibCall[0].path).toBe(ibBundledPath);
-      expect(ibCall[0].version).toBe('0.9.0');
+      expect(ibCall[0].version).toBe('0.15.0');
+    });
+
+    test('uses process.resourcesPath with openshell-build-image subdir for image builder in production mode', async () => {
+      vi.stubEnv('PROD', true);
+      const ibBundledPath = join('/resources', 'openshell-build-image', 'openshell-build-image');
+      const originalResourcesPath = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+      Object.defineProperty(process, 'resourcesPath', { value: '/resources', configurable: true });
+
+      vi.mocked(existsSync).mockImplementation((p: PathLike) => String(p) === ibBundledPath);
+      vi.mocked(extensionProcess.exec).mockImplementation(async (cmd: string) => {
+        if (cmd === ibBundledPath) {
+          return { stdout: 'openshell-build-image 0.15.0', stderr: '', command: cmd };
+        }
+        throw new Error(`unexpected exec: ${cmd}`);
+      });
+
+      try {
+        await createManager().init();
+
+        const ibCall = vi.mocked(cli.createCliTool).mock.calls.find(call => call[0].name === 'openshell-image-builder');
+        assert(ibCall);
+        expect(ibCall[0].path).toBe(ibBundledPath);
+        expect(ibCall[0].version).toBe('0.15.0');
+      } finally {
+        if (originalResourcesPath) Object.defineProperty(process, 'resourcesPath', originalResourcesPath);
+        else Reflect.deleteProperty(process, 'resourcesPath');
+      }
     });
 
     test('prefers custom config path over all others', async () => {

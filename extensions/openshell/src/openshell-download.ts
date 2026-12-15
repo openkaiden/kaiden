@@ -115,31 +115,31 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
 };
 
 export const OPENSHELL_IMAGE_BUILDER_DOWNLOAD: GitHubArtifactDownload = {
-  name: 'openshell-image-builder',
-  repository: 'openkaiden/openshell-image-builder',
+  name: 'openshell-build-image',
+  repository: 'openkaiden/openshell-build-image',
   assets: {
     'darwin-arm64': [
       {
-        assetName: 'openshell-image-builder-aarch64-apple-darwin',
-        binaryName: 'openshell-image-builder',
+        assetName: 'openshell-build-image-aarch64-apple-darwin',
+        binaryName: 'openshell-build-image',
       },
     ],
     'linux-x64': [
       {
-        assetName: 'openshell-image-builder-x86_64-unknown-linux-gnu',
-        binaryName: 'openshell-image-builder',
+        assetName: 'openshell-build-image-x86_64-unknown-linux-gnu',
+        binaryName: 'openshell-build-image',
       },
     ],
     'linux-arm64': [
       {
-        assetName: 'openshell-image-builder-aarch64-unknown-linux-gnu',
-        binaryName: 'openshell-image-builder',
+        assetName: 'openshell-build-image-aarch64-unknown-linux-gnu',
+        binaryName: 'openshell-build-image',
       },
     ],
     'win32-x64': [
       {
-        assetName: 'openshell-image-builder-x86_64-pc-windows-msvc.exe',
-        binaryName: 'openshell-image-builder.exe',
+        assetName: 'openshell-build-image-x86_64-pc-windows-msvc.exe',
+        binaryName: 'openshell-build-image.exe',
       },
     ],
   },

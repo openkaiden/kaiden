@@ -130,11 +130,11 @@ describe('downloadBinaries', () => {
   });
 
   test('skips image builder download when cached', async () => {
-    fileMap.set('/output/.openshell-image-builder-version', true);
-    fileMap.set('/output/openshell-image-builder', true);
-    vi.mocked(readFile).mockResolvedValue('0.9.0-linux-x64');
+    fileMap.set('/output/.openshell-build-image-version', true);
+    fileMap.set('/output/openshell-build-image', true);
+    vi.mocked(readFile).mockResolvedValue('0.15.0-linux-x64');
 
-    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.9.0', 'linux', 'x64', '/output', new Map());
+    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.15.0', 'linux', 'x64', '/output', new Map());
 
     expect(rename).not.toHaveBeenCalled();
   });
@@ -187,21 +187,21 @@ describe('downloadBinaries', () => {
 
   test('renames a direct image builder artifact and writes its version marker', async () => {
     stubDownloadFetch();
-    const digests = new Map([['openshell-image-builder-x86_64-unknown-linux-gnu', 'abc123']]);
+    const digests = new Map([['openshell-build-image-x86_64-unknown-linux-gnu', 'abc123']]);
 
-    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.9.0', 'linux', 'x64', '/output', digests);
+    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.15.0', 'linux', 'x64', '/output', digests);
 
     expect(tar.extract).not.toHaveBeenCalled();
     expect(rename).toHaveBeenCalledWith(
-      path.join('/output', 'openshell-image-builder-x86_64-unknown-linux-gnu'),
-      path.join('/output', 'openshell-image-builder'),
+      path.join('/output', 'openshell-build-image-x86_64-unknown-linux-gnu'),
+      path.join('/output', 'openshell-build-image'),
     );
     expect(writeFile).toHaveBeenCalledWith(
-      expect.stringContaining('.openshell-image-builder-version'),
-      '0.9.0-linux-x64',
+      expect.stringContaining('.openshell-build-image-version'),
+      '0.15.0-linux-x64',
       expect.any(Object),
     );
-    expect(chmod).toHaveBeenCalledWith(path.join('/output', 'openshell-image-builder'), 0o755);
+    expect(chmod).toHaveBeenCalledWith(path.join('/output', 'openshell-build-image'), 0o755);
   });
 
   test('throws on checksum mismatch', async () => {
@@ -391,9 +391,9 @@ describe('downloadBinaries', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, body: new PassThrough() });
     vi.stubGlobal('fetch', fetchMock);
     stubOpenShellExtraction();
-    const digests = new Map([['openshell-image-builder-x86_64-unknown-linux-gnu', 'abc123']]);
+    const digests = new Map([['openshell-build-image-x86_64-unknown-linux-gnu', 'abc123']]);
 
-    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.9.0', 'linux', 'x64', '/output', digests);
+    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.15.0', 'linux', 'x64', '/output', digests);
 
     expect(fetchMock).toHaveBeenCalledWith(
       expect.any(String),
@@ -406,9 +406,9 @@ describe('downloadBinaries', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, body: new PassThrough() });
     vi.stubGlobal('fetch', fetchMock);
     stubOpenShellExtraction();
-    const digests = new Map([['openshell-image-builder-x86_64-unknown-linux-gnu', 'abc123']]);
+    const digests = new Map([['openshell-build-image-x86_64-unknown-linux-gnu', 'abc123']]);
 
-    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.9.0', 'linux', 'x64', '/output', digests);
+    await downloadBinaries(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.15.0', 'linux', 'x64', '/output', digests);
 
     expect(fetchMock).toHaveBeenCalledWith(
       expect.any(String),
@@ -445,14 +445,14 @@ describe('getRelease', () => {
   test('uses the configured GitHub repository', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => ({ tag_name: 'v0.9.0', assets: [] }),
+      json: () => ({ tag_name: 'v0.15.0', assets: [] }),
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    await getRelease(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.9.0');
+    await getRelease(OPENSHELL_IMAGE_BUILDER_DOWNLOAD, '0.15.0');
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.github.com/repos/openkaiden/openshell-image-builder/releases/tags/v0.9.0',
+      'https://api.github.com/repos/openkaiden/openshell-build-image/releases/tags/v0.15.0',
       expect.any(Object),
     );
   });
