@@ -24,7 +24,7 @@ import { router } from 'tinro';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { initializeDraftFromProject } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
-import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
+import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
@@ -60,7 +60,7 @@ beforeEach(() => {
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
   vi.mocked(window.removeWorkspaceProject).mockResolvedValue(undefined);
-  workspaceProjectInfos.set([sampleProject]);
+  sandboxTemplateInfos.set([sampleProject]);
 });
 
 test('Expect page title to use project name', () => {
@@ -88,7 +88,7 @@ test('create workspace initializes the displayed project before navigating', asy
 });
 
 test('create workspace action is hidden when the project is missing', () => {
-  workspaceProjectInfos.set([]);
+  sandboxTemplateInfos.set([]);
   render(ProjectDetails, { projectId: 'missing-project' });
 
   expect(screen.queryByRole('button', { name: 'Create sandbox' })).not.toBeInTheDocument();
@@ -131,7 +131,7 @@ test('Expect project not removed when user cancels', async () => {
 });
 
 test('Expect empty title when project not found', () => {
-  workspaceProjectInfos.set([]);
+  sandboxTemplateInfos.set([]);
 
   render(ProjectDetails, { projectId: 'missing-project' });
 
@@ -139,7 +139,7 @@ test('Expect empty title when project not found', () => {
 });
 
 test('Expect empty state when project not found', () => {
-  workspaceProjectInfos.set([]);
+  sandboxTemplateInfos.set([]);
 
   render(ProjectDetails, { projectId: 'missing-project' });
 

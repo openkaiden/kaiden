@@ -18,13 +18,13 @@
 
 import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen';
 
-import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
+import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-registry';
 
 let count = $state(0);
 
 export function createNavigationProjectsEntry(): NavigationRegistryEntry {
-  workspaceProjectInfos.subscribe(projects => {
+  sandboxTemplateInfos.subscribe(projects => {
     count = projects.length;
   });
 

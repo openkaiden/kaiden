@@ -4,7 +4,7 @@ import { EmptyScreen } from '@podman-desktop/ui-svelte';
 import { router } from 'tinro';
 
 import { initializeDraftFromProject } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
-import { workspaceProjectInfos } from '/@/kaiden/stores/workspace-projects';
+import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import DetailsPage from '/@/lib/ui/DetailsPage.svelte';
 import ListItemButtonIcon from '/@/lib/ui/ListItemButtonIcon.svelte';
@@ -22,7 +22,7 @@ interface Props {
 
 let { projectId }: Props = $props();
 
-const project = $derived($workspaceProjectInfos.find(p => p.id === projectId));
+const project = $derived($sandboxTemplateInfos.find(p => p.id === projectId));
 
 let detailsPage = $state<DetailsPage | undefined>();
 
