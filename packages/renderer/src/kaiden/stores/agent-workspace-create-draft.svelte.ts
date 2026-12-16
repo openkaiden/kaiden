@@ -158,7 +158,7 @@ export function applyProjectToDraft(project: SandboxTemplateInfo): void {
   applyNetworkFromProject(project.network);
 }
 
-/** Opens the project in the wizard with fresh workspace details while preserving runtime choices. */
+/** Opens the project in the wizard with fresh sandbox details while preserving runtime choices. */
 export function initializeDraftFromProject(project: SandboxTemplateInfo): void {
   applyProjectToDraft(project);
   wizard.draft.description = '';

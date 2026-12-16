@@ -354,7 +354,7 @@ export class OpenshellGateway implements IAsyncDisposable {
 
   /**
    * Removes local gateway registrations (other than kaiden-local) that share
-   * the given port. This prevents duplicate workspace listings when a stale
+   * the given port. This prevents duplicate sandbox listings when a stale
    * gateway registration points to the same port that kaiden-local now owns.
    */
   private async removeSamePortGateways(port: number): Promise<void> {

@@ -34,8 +34,8 @@ const gatewaySandboxes: GatewaySandboxes[] = [
   {
     gateway: { name: 'local', endpoint: 'http://localhost:18080', canStart: false, canStop: false },
     sandboxes: [
-      { id: 'ws-1', name: 'workspace-1', phase: 'Ready' },
-      { id: 'ws-2', name: 'workspace-2', phase: 'Ready' },
+      { id: 'ws-1', name: 'sandbox-1', phase: 'Ready' },
+      { id: 'ws-2', name: 'sandbox-2', phase: 'Ready' },
     ],
   },
 ];
@@ -62,13 +62,13 @@ test('actionError is preserved when sandboxes are refreshed from the backend', (
   openshellSandboxes.set([
     {
       ...gatewaySandboxes[0],
-      sandboxes: [{ id: 'ws-1', name: 'workspace-1', phase: 'Error' }],
+      sandboxes: [{ id: 'ws-1', name: 'sandbox-1', phase: 'Error' }],
     },
   ]);
 
   const sandboxes = get(allOpenshellSandboxes);
   expect(sandboxes).toEqual([
-    { id: 'ws-1', name: 'workspace-1', phase: 'Error', gatewayName: 'local', actionError: 'Error: delete failed' },
+    { id: 'ws-1', name: 'sandbox-1', phase: 'Error', gatewayName: 'local', actionError: 'Error: delete failed' },
   ]);
 });
 
@@ -94,7 +94,7 @@ test('pendingAction is preserved when sandboxes are refreshed from the backend',
   openshellSandboxes.set([
     {
       ...gatewaySandboxes[0],
-      sandboxes: [{ id: 'ws-1', name: 'workspace-1', phase: 'Stopped' }],
+      sandboxes: [{ id: 'ws-1', name: 'sandbox-1', phase: 'Stopped' }],
     },
   ]);
 

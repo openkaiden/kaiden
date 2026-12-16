@@ -45,7 +45,7 @@ beforeEach(() => {
   notificationQueue.set([]);
 });
 
-test('Expect empty screen when no workspaces', () => {
+test('Expect empty screen when no sandboxes', () => {
   render(AgentSandboxList);
 
   expect(screen.getByText('No agent sandboxes')).toBeInTheDocument();
@@ -63,7 +63,7 @@ test('Expect stat cards show zero counts when empty', () => {
   expect(within(agentsCard).getByText('0')).toBeInTheDocument();
 });
 
-test('Expect stat cards show correct counts with workspaces', () => {
+test('Expect stat cards show correct counts with sandboxes', () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'kaiden', endpoint: 'http://localhost:18080' },
@@ -175,15 +175,15 @@ test('Expect gateway filter dropdown is shown when there are multiple connected 
   expect(dropdown).toBeInTheDocument();
 });
 
-test('Expect selecting a gateway filters the workspace list', async () => {
+test('Expect selecting a gateway filters the sandbox list', async () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'local', endpoint: 'http://localhost:18080' },
-      sandboxes: [{ id: 'ws-1', name: 'local-workspace', phase: 'Ready', created_at: Date.now().toString() }],
+      sandboxes: [{ id: 'ws-1', name: 'local-sandbox', phase: 'Ready', created_at: Date.now().toString() }],
     },
     {
       gateway: { canStop: false, canStart: false, name: 'remote', endpoint: 'https://remote.example.com:18080' },
-      sandboxes: [{ id: 'ws-2', name: 'remote-workspace', phase: 'Ready', created_at: Date.now().toString() }],
+      sandboxes: [{ id: 'ws-2', name: 'remote-sandbox', phase: 'Ready', created_at: Date.now().toString() }],
     },
   ];
 
@@ -206,26 +206,26 @@ test('Expect selecting a gateway filters the workspace list', async () => {
   ]);
   openshellSandboxes.set(workspaces);
 
-  expect(await screen.findByText('local-workspace')).toBeInTheDocument();
-  expect(await screen.findByText('remote-workspace')).toBeInTheDocument();
+  expect(await screen.findByText('local-sandbox')).toBeInTheDocument();
+  expect(await screen.findByText('remote-sandbox')).toBeInTheDocument();
 
   const dropdownTrigger = within(screen.getByLabelText('Filter by gateway')).getByRole('button');
   await fireEvent.click(dropdownTrigger);
   await fireEvent.click(screen.getByRole('button', { name: 'local' }));
 
-  expect(screen.getByText('local-workspace')).toBeInTheDocument();
-  expect(screen.queryByText('remote-workspace')).not.toBeInTheDocument();
+  expect(screen.getByText('local-sandbox')).toBeInTheDocument();
+  expect(screen.queryByText('remote-sandbox')).not.toBeInTheDocument();
 });
 
-test('Expect "All" option shows all workspaces', async () => {
+test('Expect "All" option shows all sandboxes', async () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'local', endpoint: 'http://localhost:18080' },
-      sandboxes: [{ id: 'ws-1', name: 'local-workspace', phase: 'Ready', created_at: Date.now().toString() }],
+      sandboxes: [{ id: 'ws-1', name: 'local-sandbox', phase: 'Ready', created_at: Date.now().toString() }],
     },
     {
       gateway: { canStop: false, canStart: false, name: 'remote', endpoint: 'https://remote.example.com:18080' },
-      sandboxes: [{ id: 'ws-2', name: 'remote-workspace', phase: 'Ready', created_at: Date.now().toString() }],
+      sandboxes: [{ id: 'ws-2', name: 'remote-sandbox', phase: 'Ready', created_at: Date.now().toString() }],
     },
   ];
 
@@ -252,22 +252,22 @@ test('Expect "All" option shows all workspaces', async () => {
   await fireEvent.click(dropdownTrigger);
   await fireEvent.click(screen.getByRole('button', { name: 'local' }));
 
-  expect(screen.queryByText('remote-workspace')).not.toBeInTheDocument();
+  expect(screen.queryByText('remote-sandbox')).not.toBeInTheDocument();
 
   await fireEvent.click(dropdownTrigger);
   await fireEvent.click(screen.getByRole('button', { name: 'All' }));
 
-  expect(screen.getByText('local-workspace')).toBeInTheDocument();
-  expect(screen.getByText('remote-workspace')).toBeInTheDocument();
+  expect(screen.getByText('local-sandbox')).toBeInTheDocument();
+  expect(screen.getByText('remote-sandbox')).toBeInTheDocument();
 });
 
-test('Expect checkboxes rendered for each workspace', async () => {
+test('Expect checkboxes rendered for each sandbox', async () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'local', endpoint: 'http://localhost:18080' },
       sandboxes: [
-        { id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() },
-        { id: 'ws-2', name: 'workspace-2', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-2', name: 'sandbox-2', phase: 'Ready', created_at: Date.now().toString() },
       ],
     },
   ];
@@ -281,13 +281,13 @@ test('Expect checkboxes rendered for each workspace', async () => {
   expect(checkboxes[1]).not.toBeDisabled();
 });
 
-test('Expect checkbox disabled for workspace in Deleting phase', async () => {
+test('Expect checkbox disabled for sandbox in Deleting phase', async () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'local', endpoint: 'http://localhost:18080' },
       sandboxes: [
-        { id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() },
-        { id: 'ws-2', name: 'workspace-2', phase: 'Deleting', created_at: Date.now().toString() },
+        { id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-2', name: 'sandbox-2', phase: 'Deleting', created_at: Date.now().toString() },
       ],
     },
   ];
@@ -301,11 +301,11 @@ test('Expect checkbox disabled for workspace in Deleting phase', async () => {
   expect(checkboxes[1]).toBeDisabled();
 });
 
-test('Expect bulk delete button appears after selecting a workspace', async () => {
+test('Expect bulk delete button appears after selecting a sandbox', async () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'local', endpoint: 'http://localhost:18080' },
-      sandboxes: [{ id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() }],
+      sandboxes: [{ id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() }],
     },
   ];
 
@@ -325,7 +325,7 @@ test('Expect user confirmation for bulk delete when required', async () => {
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStop: false, canStart: false, name: 'local', endpoint: 'http://localhost:18080' },
-      sandboxes: [{ id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() }],
+      sandboxes: [{ id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() }],
     },
   ];
 
@@ -346,18 +346,18 @@ test('Expect user confirmation for bulk delete when required', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
   await fireEvent.click(deleteButton);
   expect(window.showMessageBox).toHaveBeenCalledTimes(2);
-  await waitFor(() => expect(window.deleteOpenshellSandbox).toHaveBeenCalledWith('workspace-1', 'local'));
+  await waitFor(() => expect(window.deleteOpenshellSandbox).toHaveBeenCalledWith('sandbox-1', 'local'));
 });
 
-test('Expect bulk delete sets actionError on failed workspaces only', async () => {
+test('Expect bulk delete sets actionError on failed sandboxes only', async () => {
   clearSandboxActionError('ws-1');
   clearSandboxActionError('ws-2');
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStart: false, canStop: false, name: 'local', endpoint: 'http://localhost:18080' },
       sandboxes: [
-        { id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() },
-        { id: 'ws-2', name: 'workspace-2', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-2', name: 'sandbox-2', phase: 'Ready', created_at: Date.now().toString() },
       ],
     },
   ];
@@ -371,7 +371,7 @@ test('Expect bulk delete sets actionError on failed workspaces only', async () =
 
   vi.mocked(window.getConfigurationValue).mockResolvedValue(false);
   vi.mocked(window.deleteOpenshellSandbox).mockImplementation(async name => {
-    if (name === 'workspace-2') {
+    if (name === 'sandbox-2') {
       throw new Error('network error');
     }
   });
@@ -384,28 +384,28 @@ test('Expect bulk delete sets actionError on failed workspaces only', async () =
   expect(get(allOpenshellSandboxes).find(s => s.id === 'ws-1')?.actionError).toBeUndefined();
 
   // rows hold several tooltips (other columns), hover them all to reveal the error one
-  const failedRow = screen.getByRole('row', { name: 'workspace-2' });
+  const failedRow = screen.getByRole('row', { name: 'sandbox-2' });
   for (const trigger of within(failedRow).getAllByTestId('tooltip-trigger')) {
     await fireEvent.mouseEnter(trigger);
   }
   expect(await within(failedRow).findByText('Error: network error')).toBeInTheDocument();
 
-  const successRow = screen.getByRole('row', { name: 'workspace-1' });
+  const successRow = screen.getByRole('row', { name: 'sandbox-1' });
   for (const trigger of within(successRow).queryAllByTestId('tooltip-trigger')) {
     await fireEvent.mouseEnter(trigger);
   }
   expect(within(successRow).queryByText('Error: network error')).not.toBeInTheDocument();
 });
 
-test('Expect failed workspaces to stay selected after bulk delete', async () => {
+test('Expect failed sandboxes to stay selected after bulk delete', async () => {
   clearSandboxActionError('ws-1');
   clearSandboxActionError('ws-2');
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStart: false, canStop: false, name: 'local', endpoint: 'http://localhost:18080' },
       sandboxes: [
-        { id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() },
-        { id: 'ws-2', name: 'workspace-2', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-2', name: 'sandbox-2', phase: 'Ready', created_at: Date.now().toString() },
       ],
     },
   ];
@@ -419,7 +419,7 @@ test('Expect failed workspaces to stay selected after bulk delete', async () => 
 
   vi.mocked(window.getConfigurationValue).mockResolvedValue(false);
   vi.mocked(window.deleteOpenshellSandbox).mockImplementation(async name => {
-    if (name === 'workspace-2') {
+    if (name === 'sandbox-2') {
       throw new Error('network error');
     }
   });
@@ -433,14 +433,14 @@ test('Expect failed workspaces to stay selected after bulk delete', async () => 
   expect(screen.getAllByRole('checkbox', { name: 'Toggle openshell-workspaces' })[0]).not.toBeChecked();
 });
 
-test('Expect selection to be kept when an action error is set on another workspace', async () => {
+test('Expect selection to be kept when an action error is set on another sandbox', async () => {
   clearSandboxActionError('ws-1');
   clearSandboxActionError('ws-2');
   const workspaces: GatewaySandboxes[] = [
     {
       gateway: { canStart: false, canStop: false, name: 'local', endpoint: 'http://localhost:18080' },
       sandboxes: [
-        { id: 'ws-1', name: 'workspace-1', phase: 'Ready', created_at: Date.now().toString() },
+        { id: 'ws-1', name: 'sandbox-1', phase: 'Ready', created_at: Date.now().toString() },
         { id: 'ws-2', name: 'workspace-2', phase: 'Ready', created_at: Date.now().toString() },
       ],
     },

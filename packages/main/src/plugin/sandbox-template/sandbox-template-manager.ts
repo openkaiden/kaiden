@@ -128,7 +128,7 @@ export class SandboxTemplateManager {
   get(id: string): SandboxTemplateInfo {
     const project = this.templates.get(id);
     if (!project) {
-      throw new Error(`Workspace project "${id}" not found`);
+      throw new Error(`Sandbox template "${id}" not found`);
     }
     return project;
   }
@@ -139,7 +139,7 @@ export class SandboxTemplateManager {
     const id = this.getSafeId(options.name);
     const project: SandboxTemplateInfo = { ...options, id };
     if (this.templates.has(project.id)) {
-      throw new Error(`Workspace project "${project.id}" already exists`);
+      throw new Error(`Sandbox template "${project.id}" already exists`);
     }
     await this.saveToDisk(project);
     this.templates.set(project.id, project);
@@ -149,7 +149,7 @@ export class SandboxTemplateManager {
 
   async remove(id: string): Promise<void> {
     if (!this.templates.has(id)) {
-      throw new Error(`Workspace project "${id}" not found`);
+      throw new Error(`Sandbox template "${id}" not found`);
     }
     await rm(this.getFilePath(id));
     this.templates.delete(id);
@@ -178,7 +178,7 @@ export class SandboxTemplateManager {
 
     return {
       name: name.charAt(0).toUpperCase() + name.slice(1),
-      description: 'Auto-detected project from local working directory.',
+      description: 'Auto-detected template from local working directory.',
       folder: resolvedPath,
       gitRepository: gitInfo?.remote,
       gitBranch: gitInfo?.branch,
@@ -317,7 +317,7 @@ export class SandboxTemplateManager {
           await this.saveToDisk(sanitized);
         }
       } catch (e: unknown) {
-        console.error(`Failed to load workspace project file "${entry}"`, e);
+        console.error(`Failed to load sandbox template file "${entry}"`, e);
       }
     }
   }
@@ -366,7 +366,7 @@ export class SandboxTemplateManager {
   private getSafeId(input: string): string {
     const normalized = input.trim().replace(/[\\/]/g, '-');
     if (!normalized || normalized === '.' || normalized === '..' || basename(normalized) !== normalized) {
-      throw new Error('Invalid workspace project id');
+      throw new Error('Invalid sandbox template id');
     }
     return normalized;
   }

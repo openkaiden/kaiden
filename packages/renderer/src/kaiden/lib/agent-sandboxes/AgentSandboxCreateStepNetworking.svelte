@@ -44,7 +44,7 @@ const networkOptions: NetworkAccessOption[] = [
   },
 ];
 
-/** Shown only for existing workspaces with mode: allow — not selectable for new configs. */
+/** Shown only for existing sandboxes with mode: allow — not selectable for new configs. */
 const legacyAllowAllOutboundOption: NetworkAccessOption = {
   value: 'open',
   name: 'Allow all outbound',

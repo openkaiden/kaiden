@@ -35,7 +35,7 @@ const workspace: GatewaySandboxes = {
   sandboxes: [
     {
       id: 'ws-1',
-      name: 'test-workspace',
+      name: 'test-sandbox',
       phase: 'Ready',
       created_at: Date.now().toString(),
     },
@@ -110,7 +110,7 @@ test('does not steal focus when the user clicked elsewhere during the initial at
   button.remove();
 });
 
-test('opens shell and refits terminal when workspace transitions from starting to running', async () => {
+test('opens shell and refits terminal when sandbox transitions from starting to running', async () => {
   openshellSandboxes.set([getWorkspace('Provisioning')]);
 
   const sendCallbackId = 42;
@@ -126,7 +126,7 @@ test('opens shell and refits terminal when workspace transitions from starting t
   await waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalled());
 });
 
-test('shows empty screen when workspace is not running', async () => {
+test('shows empty screen when sandbox is not running', async () => {
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
   await waitFor(() => {
@@ -134,7 +134,7 @@ test('shows empty screen when workspace is not running', async () => {
   });
 });
 
-test('calls shellInAgentSandbox when workspace is running', async () => {
+test('calls shellInAgentSandbox when sandbox is running', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
 
   const sendCallbackId = 42;
@@ -257,7 +257,7 @@ test('closes the previous attachment before reconnecting on a status transition'
     expect(window.shellInAgentSandboxResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
   );
 
-  // the workspace flickers through a non-ready phase and back while the callback is still attached
+  // the sandbox flickers through a non-ready phase and back while the callback is still attached
   openshellSandboxes.set([getWorkspace('Provisioning')]);
   await tick();
   openshellSandboxes.set([getWorkspace('Ready')]);
@@ -404,7 +404,7 @@ test('reattaches into a fresh xterm so the replayed screen is not duplicated', a
   disposeSpy.mockRestore();
 });
 
-test('receiveEndCallback reconnects when shell ends while workspace is running', async () => {
+test('receiveEndCallback reconnects when shell ends while sandbox is running', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
 
   let onEndCallback: () => void = () => {};
@@ -425,7 +425,7 @@ test('receiveEndCallback reconnects when shell ends while workspace is running',
   expect(window.shellInAgentSandboxResize).toHaveBeenCalledTimes(3);
 });
 
-test('receiveEndCallback schedules reconnect when workspace is not running', async () => {
+test('receiveEndCallback schedules reconnect when sandbox is not running', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
 
   let onEndCallback: () => void = () => {};
@@ -684,7 +684,7 @@ test('restartTerminal stops reconnecting after MAX_RECONNECT_ATTEMPTS failures',
   vi.useRealTimers();
 });
 
-test('$effect resets reconnect counter when workspace transitions to running after exhaustion', async () => {
+test('$effect resets reconnect counter when sandbox transitions to running after exhaustion', async () => {
   vi.useFakeTimers();
   openshellSandboxes.set([getWorkspace('Ready')]);
 

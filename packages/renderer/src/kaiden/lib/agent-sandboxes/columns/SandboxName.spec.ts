@@ -30,7 +30,7 @@ vi.mock(import('tinro'));
 
 const mockSandbox: SandboxInfo = {
   id: 'sandbox-123',
-  name: 'my-workspace',
+  name: 'my-sandbox',
   phase: 'Ready',
   created_at: '2026-06-25T10:00:00Z',
   sourcePath: '/home/user/projects/backend',
@@ -48,7 +48,7 @@ afterEach(() => {
 test('Expect sandbox name is displayed', () => {
   render(SandboxName, { object: mockSandbox });
 
-  expect(screen.getByText('my-workspace')).toBeInTheDocument();
+  expect(screen.getByText('my-sandbox')).toBeInTheDocument();
 });
 
 test('Expect sandbox ID is displayed', () => {
@@ -78,7 +78,7 @@ test('Expect tooltip wrapper is present when sourcePath is undefined', () => {
   expect(tooltipTrigger).toBeInTheDocument();
 });
 
-test('Expect clicking navigates to workspace overview page', async () => {
+test('Expect clicking navigates to sandbox overview page', async () => {
   render(SandboxName, { object: mockSandbox });
 
   const button = screen.getByRole('button');
@@ -104,7 +104,7 @@ test('Expect navigation URL encodes sandbox ID', async () => {
 test('Expect name is displayed with proper styling', () => {
   render(SandboxName, { object: mockSandbox });
 
-  const nameElement = screen.getByText('my-workspace');
+  const nameElement = screen.getByText('my-sandbox');
   expect(nameElement).toHaveClass('text-sm');
   expect(nameElement).toHaveClass('text-[var(--pd-table-body-text)]');
 });
@@ -120,12 +120,12 @@ test('Expect ID is displayed with proper styling', () => {
 test('Expect component renders with long sandbox name', () => {
   const sandboxWithLongName: SandboxInfo = {
     ...mockSandbox,
-    name: 'very-long-workspace-name-that-might-overflow-the-container-area',
+    name: 'very-long-sandbox-name-that-might-overflow-the-container-area',
   };
 
   render(SandboxName, { object: sandboxWithLongName });
 
-  expect(screen.getByText('very-long-workspace-name-that-might-overflow-the-container-area')).toBeInTheDocument();
+  expect(screen.getByText('very-long-sandbox-name-that-might-overflow-the-container-area')).toBeInTheDocument();
 });
 
 test('Expect component renders with long ID', () => {
@@ -148,7 +148,7 @@ test('Expect component renders with long sourcePath', () => {
   render(SandboxName, { object: sandboxWithLongPath });
 
   // Verify the component renders without error with long path
-  expect(screen.getByText('my-workspace')).toBeInTheDocument();
+  expect(screen.getByText('my-sandbox')).toBeInTheDocument();
   expect(screen.getByTestId('tooltip-trigger')).toBeInTheDocument();
 });
 
@@ -157,7 +157,7 @@ test('Expect component handles different sandbox phases', () => {
 
   for (const phase of phases) {
     const { unmount } = render(SandboxName, { object: { ...mockSandbox, phase } });
-    expect(screen.getByText('my-workspace')).toBeInTheDocument();
+    expect(screen.getByText('my-sandbox')).toBeInTheDocument();
     unmount();
   }
 });

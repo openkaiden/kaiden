@@ -122,7 +122,7 @@ export function waitForSandboxPhaseChange(
 
     const timeout = setTimeout(() => {
       console.debug(
-        `[agent-workspaces] sandbox "${sandboxId}" is still in phase "${previousPhase}" after ${timeoutMs}ms, re-enabling its actions`,
+        `[agent-sandboxes] sandbox "${sandboxId}" is still in phase "${previousPhase}" after ${timeoutMs}ms, re-enabling its actions`,
       );
       finish();
     }, timeoutMs);

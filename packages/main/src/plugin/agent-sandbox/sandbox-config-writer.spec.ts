@@ -423,7 +423,7 @@ describe('writeSandboxConfig', () => {
     ]);
   });
 
-  test('merges workspaceConfiguration environment into existing workspace.json', async () => {
+  test('merges sandboxConfiguration environment into existing workspace.json', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ environment: [{ name: 'EXISTING_VAR', value: 'keep' }] }));
 
@@ -639,14 +639,14 @@ describe('writeSandboxConfig', () => {
 
     await writer.writeWorkspaceConfig({
       ...defaultOptions,
-      description: 'My workspace description',
+      description: 'My sandbox description',
     });
 
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
     assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
     const parsed = JSON.parse(call[1]);
-    expect(parsed.description).toBe('My workspace description');
+    expect(parsed.description).toBe('My sandbox description');
   });
 
   test('omits description from workspace.json when not provided', async () => {

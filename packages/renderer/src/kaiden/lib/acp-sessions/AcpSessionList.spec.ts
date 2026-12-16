@@ -133,7 +133,7 @@ test('cancelled sessions remain in the Completed group', () => {
   expect(screen.queryByText('Failed')).not.toBeInTheDocument();
 });
 
-test('sessions without a sandbox are greyed out as workspace unavailable', () => {
+test('sessions without a sandbox are greyed out as sandbox unavailable', () => {
   const sessions = [makeSession({ createdAt: 1000, prompt: 'orphaned session', sandboxId: undefined })];
 
   vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>(sessions);

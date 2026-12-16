@@ -119,7 +119,7 @@ export class OpenshellNetworkPolicy {
 
   /**
    * Parses a network destination stored as either `host` or `host:port`.
-   * IPv6 destinations are not supported by this workspace configuration.
+   * IPv6 destinations are not supported by this sandbox configuration.
    */
   parseNetworkDestination(destination: string): NetworkDestination | undefined {
     const value = destination.trim();

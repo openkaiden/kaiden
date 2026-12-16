@@ -449,7 +449,7 @@ function startAsIs(): void {
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
-      console.error('Failed to create agent workspace (as-is)', err);
+      console.error('Failed to create agent sandbox (as-is)', err);
       window
         .showMessageBox({
           title: 'Agent Sandbox',
@@ -523,7 +523,7 @@ function startWorkspace(): void {
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
-      console.error('Failed to create agent workspace', err);
+      console.error('Failed to create agent sandbox', err);
       window
         .showMessageBox({
           title: 'Agent Sandbox',

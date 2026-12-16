@@ -109,7 +109,7 @@ function handleRemove(): void {
     () => {
       if (workspaceSummary) {
         window.removeAgentSandbox(workspaceId, workspaceSummary.gatewayName).catch((error: unknown) => {
-          console.error('Failed to remove agent workspace', error);
+          console.error('Failed to remove agent sandbox', error);
         });
       }
       router.goto('/agent-workspaces');

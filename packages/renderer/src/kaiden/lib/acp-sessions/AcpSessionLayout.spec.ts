@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.mocked(window.deleteAcpSession).mockResolvedValue(undefined);
 });
 
-test('sidebar dims session row when workspace is unavailable', () => {
+test('sidebar dims session row when sandbox is unavailable', () => {
   const session = makeSession({ createdAt: 1000, prompt: 'orphan', sandboxId: undefined });
   vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([session]);
 
@@ -74,7 +74,7 @@ test('sidebar dims session row when workspace is unavailable', () => {
   expect(row).toHaveClass('opacity-50');
 });
 
-test('sidebar tooltip includes workspace unavailable when sandboxId is missing', () => {
+test('sidebar tooltip includes sandbox unavailable when sandboxId is missing', () => {
   const session = makeSession({ createdAt: 1000, prompt: 'orphan', sandboxId: undefined });
   vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([session]);
 
@@ -86,7 +86,7 @@ test('sidebar tooltip includes workspace unavailable when sandboxId is missing',
   expect(nameSpan).toHaveAttribute('title', expect.stringContaining('sandbox unavailable'));
 });
 
-test('sidebar uses idle dot class for non-terminal session without workspace', () => {
+test('sidebar uses idle dot class for non-terminal session without sandbox', () => {
   const session = makeSession({ createdAt: 1000, prompt: 'running orphan', sandboxId: undefined, status: 'running' });
   vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([session]);
 
@@ -98,7 +98,7 @@ test('sidebar uses idle dot class for non-terminal session without workspace', (
   expect(dot).toHaveClass(...ACP_SESSION_STATUS_COLORS.idle.split(' '));
 });
 
-test('sidebar does not dim session when workspace is available', () => {
+test('sidebar does not dim session when sandbox is available', () => {
   const session = makeSession({ createdAt: 1000, prompt: 'healthy' });
   vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([session]);
 
