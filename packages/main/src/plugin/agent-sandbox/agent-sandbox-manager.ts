@@ -104,7 +104,7 @@ export interface AgentTerminalHandle {
   detach: () => void;
 }
 
-// an agent session being started; cancelled when its workspace is deleted or the manager is disposed meanwhile
+// an agent session being started; cancelled when its sandbox is deleted or the manager is disposed meanwhile
 interface PendingAgentStart {
   sandboxName: string;
   gateway: string;
@@ -143,7 +143,7 @@ export function encodeWorkspaceLabels(value: string, labelKey = WORKSPACE_LABEL)
 }
 
 /**
- * Manages agent workspaces by delegating to the `kdn` CLI.
+ * Manages agent sandboxes by delegating to the `kdn` CLI.
  */
 @injectable()
 export class AgentSandboxManager implements Disposable {
@@ -440,7 +440,7 @@ export class AgentSandboxManager implements Disposable {
     this.apiSender.send('agent-sandbox-update');
     const sandboxRef = await sdkClient.sandbox.waitReady(sandboxName, SANDBOX_READY_TIMEOUT_SECONDS);
     const tSandbox = performance.now();
-    console.log(`[workspace-timing] createSandbox: ${(tSandbox - t0).toFixed(0)}ms`);
+    console.log(`[sandbox-timing] createSandbox: ${(tSandbox - t0).toFixed(0)}ms`);
 
     try {
       await this.sandboxMcpCredentials.resolve(
@@ -465,15 +465,15 @@ export class AgentSandboxManager implements Disposable {
       }
 
       const tPolicy = performance.now();
-      console.log(`[workspace-timing] updatePolicy: ${(tPolicy - tSandbox).toFixed(0)}ms`);
+      console.log(`[sandbox-timing] updatePolicy: ${(tPolicy - tSandbox).toFixed(0)}ms`);
 
-      // the agent lifecycle belongs to the workspace: start it now so the terminal only has to attach
+      // the agent lifecycle belongs to the sandbox: start it now so the terminal only has to attach
       try {
         await this.ensureAgentSession(sandboxRef.id, sandboxName, options.gateway, async () => agent.command);
       } catch (err: unknown) {
-        console.warn(`[AgentWorkspace] unable to start agent in workspace "${sandboxName}":`, err);
+        console.warn(`Unable to start agent in sandbox "${sandboxName}":`, err);
       }
-      console.log(`[workspace-timing] total createOpenshell: ${(tPolicy - t0).toFixed(0)}ms`);
+      console.log(`[sandbox-timing] total createOpenshell: ${(tPolicy - t0).toFixed(0)}ms`);
     } catch (err) {
       try {
         await sdkClient.sandbox.delete(sandboxName);
@@ -534,7 +534,7 @@ export class AgentSandboxManager implements Disposable {
       const remote = this.resolveOpenshellSandboxPath(mount.target);
       if (!raw || !remote) {
         console.warn(
-          `[AgentWorkspaceManager] skipping mount "${mount.host}" → "${mount.target}": cannot resolve without a project folder`,
+          `[AgentSandboxManager] skipping mount "${mount.host}" → "${mount.target}": cannot resolve without a project folder`,
         );
         continue;
       }
@@ -695,13 +695,13 @@ export class AgentSandboxManager implements Disposable {
       // Preserve the cli's early refresh while delete waits for the sandbox to stop.
       earlyRefresh = setTimeout(() => this.apiSender.send('agent-sandbox-update'), 500);
       // delete doesnt log like create does so matched the convention here
-      console.log(`[workspace-timing] deleteSandbox: deleting "${name}" on gateway "${gateway}"`);
+      console.log(`[sandbox-timing] deleteSandbox: deleting "${name}" on gateway "${gateway}"`);
       await sdkClient.sandbox.delete(name);
       try {
         await sdkClient.sandbox.waitDeleted(name, SANDBOX_DELETE_TIMEOUT_SECONDS);
       } catch (waitErr: unknown) {
         const detail = waitErr instanceof Error ? waitErr.message : String(waitErr);
-        console.warn(`[workspace-timing] deleteSandbox: waitDeleted failed for "${name}": ${detail}`);
+        console.warn(`[sandbox-timing] deleteSandbox: waitDeleted failed for "${name}": ${detail}`);
       }
       this.apiSender.send('agent-sandbox-update');
       this.closeWorkspaceTerminals(name, gateway);
@@ -738,7 +738,7 @@ export class AgentSandboxManager implements Disposable {
       try {
         await this.secretManager.remove(secretName, gateway);
       } catch (err: unknown) {
-        console.error(`[AgentWorkspaceManager] failed to delete secret "${secretName}"`, err);
+        console.error(`[AgentSandboxManager] failed to delete secret "${secretName}"`, err);
       }
     }
 
@@ -746,7 +746,7 @@ export class AgentSandboxManager implements Disposable {
       try {
         await this.secretManager.removeProfile(profileName, gateway);
       } catch (err: unknown) {
-        console.error(`[AgentWorkspaceManager] failed to delete profile "${profileName}"`, err);
+        console.error(`[AgentSandboxManager] failed to delete profile "${profileName}"`, err);
       }
     }
   }
@@ -935,14 +935,14 @@ export class AgentSandboxManager implements Disposable {
     try {
       const { ownedByKaiden } = await this.openshellGateway.deleteManagedGateway(name);
       this.openshellSdkClientManager.invalidate(name);
-      // A referenced gateway keeps its sandboxes, so their workspace settings are kept for when it is added again.
+      // A referenced gateway keeps its sandboxes, so their sandbox settings are kept for when it is added again.
       if (ownedByKaiden) {
         try {
           // Only registered names reach this point, and the registry accepts single path components only.
           await rm(join(this.directories.getAgentWorkspacesConfigDirectory(), name), { recursive: true, force: true });
         } catch (err: unknown) {
-          // The gateway is already gone, so leftover workspace settings do not fail the delete.
-          console.warn(`Failed to remove the workspace settings of deleted gateway "${name}":`, err);
+          // The gateway is already gone, so leftover sandbox settings do not fail the delete.
+          console.warn(`Failed to remove the sandbox settings of deleted gateway "${name}":`, err);
         }
       }
       task.status = 'success';
@@ -1049,7 +1049,7 @@ export class AgentSandboxManager implements Disposable {
       }
       onEnd();
     })().catch((err: unknown) => {
-      console.error(`[AgentWorkspace] terminal stream error for "${name}":`, err);
+      console.error(`[AgentSandboxManager] terminal stream error for "${name}":`, err);
       onEnd();
     });
 
@@ -1096,7 +1096,7 @@ export class AgentSandboxManager implements Disposable {
     try {
       return (await this.agentRegistry.getAgent(agentId))?.command;
     } catch (err: unknown) {
-      console.error(`Failed to resolve agent command for workspace "${sandbox.id}":`, err);
+      console.error(`Failed to resolve agent command for sandbox "${sandbox.id}":`, err);
       return undefined;
     }
   }
@@ -1171,12 +1171,12 @@ export class AgentSandboxManager implements Disposable {
     });
     const started = session as SandboxTerminalSession;
     if (start.cancelled) {
-      // the workspace was deleted or the manager disposed while the shell was starting
+      // the sandbox was deleted or the manager disposed while the shell was starting
       this.closeSession(started);
-      throw new Error(`agent session in workspace "${sandboxName}" was cancelled`);
+      throw new Error(`agent session in sandbox "${sandboxName}" was cancelled`);
     }
     if (started.ended) {
-      throw new Error(`agent session in workspace "${sandboxName}" ended before it could be used`);
+      throw new Error(`agent session in sandbox "${sandboxName}" ended before it could be used`);
     }
     this.sandboxTerminals.set(workspaceId, started);
     sendAgentCommand();
@@ -1221,7 +1221,7 @@ export class AgentSandboxManager implements Disposable {
     };
   }
 
-  // attaches a non-renderer client to the agent session of a workspace: replays the screen then forwards live output
+  // attaches a non-renderer client to the agent session of a sandbox: replays the screen then forwards live output
   async attachAgentTerminal(
     sandboxName: string,
     gateway: string | undefined,
@@ -1246,7 +1246,7 @@ export class AgentSandboxManager implements Disposable {
     }
   }
 
-  // attaches a renderer terminal (identified by its preload callback id) to the agent session of a workspace
+  // attaches a renderer terminal (identified by its preload callback id) to the agent session of a sandbox
   private attachRendererTerminal(session: SandboxTerminalSession, callbackId: number, generation: number): void {
     // the request came from a renderer that has since reloaded: its callback id now belongs to another terminal
     if (generation !== this.rendererGeneration) {
@@ -1279,7 +1279,7 @@ export class AgentSandboxManager implements Disposable {
     this.rendererTerminals.clear();
   }
 
-  // start agents of existing workspaces (e.g. after an application restart) without waiting for a terminal
+  // start agents of existing sandboxes (e.g. after an application restart) without waiting for a terminal
   private async startAgentSessions(): Promise<void> {
     const targets = (await this.listOpenshellSandboxes()).flatMap(({ gateway, sandboxes }) =>
       sandboxes
@@ -1290,7 +1290,7 @@ export class AgentSandboxManager implements Disposable {
       targets.map(({ gateway, sandbox }) =>
         this.ensureAgentSession(sandbox.id, sandbox.name, gateway.name, () => this.resolveAgentCommand(sandbox)).catch(
           (err: unknown) => {
-            console.warn(`[AgentWorkspace] unable to start agent in workspace "${sandbox.name}":`, err);
+            console.warn(`[AgentSandboxManager] unable to start agent in sandbox "${sandbox.name}":`, err);
           },
         ),
       ),
@@ -1520,14 +1520,14 @@ export class AgentSandboxManager implements Disposable {
           .refresh()
           .catch((err: unknown) => {
             console.warn(
-              `[AgentWorkspaceManager] unable to refresh gateways after startup: ${
+              `[AgentSandboxManager] unable to refresh gateways after startup: ${
                 err instanceof Error ? err.message : String(err)
               }`,
             );
           })
           .then(() => this.startAgentSessions())
           .catch((err: unknown) => {
-            console.warn('[AgentWorkspaceManager] unable to start agents after gateway startup:', err);
+            console.warn('[AgentSandboxManager] unable to start agents after gateway startup:', err);
           });
         this.apiSender.send('agent-sandbox-update');
       }),
@@ -1537,7 +1537,7 @@ export class AgentSandboxManager implements Disposable {
       this.openshellGateway.onDidGatewayInitFailed(() => {
         this.openshellGatewayStateManager.refresh().catch((err: unknown) => {
           console.warn(
-            `[AgentWorkspaceManager] unable to refresh gateways after startup failure: ${
+            `[AgentSandboxManager] unable to refresh gateways after startup failure: ${
               err instanceof Error ? err.message : String(err)
             }`,
           );

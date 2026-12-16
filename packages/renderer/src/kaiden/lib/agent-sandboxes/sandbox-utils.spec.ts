@@ -195,7 +195,7 @@ test('waitForSandboxPhaseChange gives up after the timeout', async () => {
 
     await expect(pending).resolves.toBeUndefined();
     expect(console.debug).toHaveBeenCalledWith(
-      '[agent-workspaces] sandbox "sandbox-1" is still in phase "Ready" after 1000ms, re-enabling its actions',
+      '[agent-sandboxes] sandbox "sandbox-1" is still in phase "Ready" after 1000ms, re-enabling its actions',
     );
   } finally {
     console.debug = originalDebug;
