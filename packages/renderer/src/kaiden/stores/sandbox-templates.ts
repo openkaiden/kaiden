@@ -34,14 +34,14 @@ async function checkForUpdate(eventName: string): Promise<boolean> {
 }
 
 const listSandboxTemplates = (): Promise<readonly SandboxTemplateInfo[]> => {
-  return window.listWorkspaceProjects();
+  return window.listSandboxTemplates();
 };
 
 export const sandboxTemplatesEventStore = new EventStore<readonly SandboxTemplateInfo[]>(
   'workspace-projects',
   sandboxTemplateInfos,
   checkForUpdate,
-  ['workspace-project-update'],
+  ['sandbox-template-update'],
   ['system-ready'],
   listSandboxTemplates,
 );

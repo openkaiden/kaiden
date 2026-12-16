@@ -268,7 +268,7 @@ test('create generates id, writes file, updates cache, and sends event', async (
   expect(result.id).toBe('My Project');
   expect(result.name).toBe('My Project');
   expect(writeFile).toHaveBeenCalledWith(join(PROJECTS_DIR, 'My Project.json'), expect.any(String), 'utf-8');
-  expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+  expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   expect(manager.get('My Project')).toEqual(result);
 });
 
@@ -338,7 +338,7 @@ test('remove deletes file, removes from cache, and sends event', async () => {
   await manager.remove('existing-id');
 
   expect(rm).toHaveBeenCalledWith(join(PROJECTS_DIR, 'existing-id.json'));
-  expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+  expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   expect(manager.list()).toEqual([]);
 });
 
@@ -361,7 +361,7 @@ test('update merges options, writes file, updates cache, and sends event', async
   expect(result.name).toBe('Updated Name');
   expect(result.folder).toBe(sampleProject.folder);
   expect(writeFile).toHaveBeenCalled();
-  expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+  expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   expect(manager.get('existing-id').name).toBe('Updated Name');
 });
 
@@ -508,7 +508,7 @@ test('skill-manager-update event sanitizes cached projects', async () => {
 
   receiveCallbacks.get('skill-manager-update')!();
   await vi.waitFor(() => {
-    expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+    expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   });
 
   expect(manager.get('existing-id').skills).toEqual([]);
@@ -526,7 +526,7 @@ test('mcp-manager-update event sanitizes cached projects', async () => {
 
   receiveCallbacks.get('mcp-manager-update')!();
   await vi.waitFor(() => {
-    expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+    expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   });
 
   expect(manager.get('existing-id').mcpServers).toEqual([]);
@@ -543,7 +543,7 @@ test('secret-manager-update event sanitizes cached projects', async () => {
 
   receiveCallbacks.get('secret-manager-update')!();
   await vi.waitFor(() => {
-    expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+    expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   });
 
   expect(manager.get('existing-id').secrets).toEqual([]);
@@ -564,7 +564,7 @@ test('rag-environment-deleted event sanitizes cached projects', async () => {
 
   receiveCallbacks.get('rag-environment-deleted')!();
   await vi.waitFor(() => {
-    expect(apiSender.send).toHaveBeenCalledWith('workspace-project-update');
+    expect(apiSender.send).toHaveBeenCalledWith('sandbox-template-update');
   });
 
   expect(manager.get('existing-id').knowledges).toEqual([]);
@@ -583,7 +583,7 @@ test('external update event does not notify when no references changed', async (
     expect(skillManager.listSkills).toHaveBeenCalled();
   });
 
-  expect(apiSender.send).not.toHaveBeenCalledWith('workspace-project-update');
+  expect(apiSender.send).not.toHaveBeenCalledWith('sandbox-template-update');
 });
 
 test('dispose cleans up event subscriptions', async () => {

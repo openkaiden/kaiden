@@ -41,7 +41,7 @@ function handleRemove(): void {
   withConfirmation(
     async () => {
       try {
-        await window.removeWorkspaceProject(projectId);
+        await window.removeSandboxTemplate(projectId);
         router.goto('/projects');
       } catch (error: unknown) {
         console.error('Failed to remove project', error);
