@@ -37,7 +37,7 @@ $effect(() => {
   Promise.all(
     workspaces.map(async ws => {
       try {
-        const config = await window.getAgentWorkspaceConfiguration(ws.id);
+        const config = await window.getAgentSandboxConfiguration(ws.id);
         if (workspaceUsesSecret(config, name)) {
           return { id: ws.id, name: ws.name, kind: 'Sandbox' } satisfies UsedByEntry;
         }

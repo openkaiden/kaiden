@@ -69,7 +69,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.resetAllMocks();
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
-  vi.mocked(window.updateAgentWorkspaceConfiguration).mockResolvedValue(undefined);
+  vi.mocked(window.updateAgentSandboxConfiguration).mockResolvedValue(undefined);
   vi.mocked(skillsStore).skillInfos = writable<readonly SkillInfo[]>([]);
   vi.mocked(ragStore).ragEnvironments = writable<RagEnvironment[]>([]);
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<readonly MCPRemoteServerInfo[]>([]);
@@ -118,7 +118,7 @@ test('Expect editing description shows unsaved changes', async () => {
   await fireEvent.input(descInput, { target: { value: 'Updated description' } });
 
   expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
-  expect(window.updateAgentWorkspaceConfiguration).not.toHaveBeenCalled();
+  expect(window.updateAgentSandboxConfiguration).not.toHaveBeenCalled();
 });
 
 test('Expect Save changes persists description', async () => {
@@ -128,7 +128,7 @@ test('Expect Save changes persists description', async () => {
   await fireEvent.input(descInput, { target: { value: 'New description' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', { description: 'New description' });
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', { description: 'New description' });
 });
 
 test('Expect Discard changes resets description', async () => {
@@ -264,7 +264,7 @@ test('Expect toggling a skill shows save bar without immediate save', async () =
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
 
   expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
-  expect(window.updateAgentWorkspaceConfiguration).not.toHaveBeenCalled();
+  expect(window.updateAgentSandboxConfiguration).not.toHaveBeenCalled();
 });
 
 test('Expect Save changes persists skill selection', async () => {
@@ -278,7 +278,7 @@ test('Expect Save changes persists skill selection', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     skills: ['/skills/kubernetes'],
   });
 });
@@ -295,7 +295,7 @@ test('Expect Discard changes resets skill selection', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
   expect(screen.queryByText('You have unsaved changes')).not.toBeInTheDocument();
-  expect(window.updateAgentWorkspaceConfiguration).not.toHaveBeenCalled();
+  expect(window.updateAgentSandboxConfiguration).not.toHaveBeenCalled();
 });
 
 test('Expect removing all skills saves undefined when Save changes clicked', async () => {
@@ -318,7 +318,7 @@ test('Expect removing all skills saves undefined when Save changes clicked', asy
   await fireEvent.click(screen.getByRole('button', { name: 'kubernetes' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     skills: undefined,
   });
 });
@@ -347,7 +347,7 @@ test('Expect Manage Skills button navigates to skills page', async () => {
 });
 
 test('Expect skills save failure rolls back skill selection', async () => {
-  vi.mocked(window.updateAgentWorkspaceConfiguration).mockRejectedValueOnce(new Error('network error'));
+  vi.mocked(window.updateAgentSandboxConfiguration).mockRejectedValueOnce(new Error('network error'));
 
   vi.mocked(skillsStore).skillInfos = writable<readonly SkillInfo[]>([
     { name: 'kubernetes', description: 'Deploy clusters', path: '/skills/kubernetes', enabled: true, managed: false },
@@ -427,7 +427,7 @@ test('Expect toggling read-only updates the button text', async () => {
   expect(screen.getByRole('button', { name: 'Toggle read-only for mount 1' })).toHaveTextContent('read-only');
 });
 
-test('Expect saving custom mount calls updateAgentWorkspaceConfiguration with mount data', async () => {
+test('Expect saving custom mount calls updateAgentSandboxConfiguration with mount data', async () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
@@ -439,12 +439,12 @@ test('Expect saving custom mount calls updateAgentWorkspaceConfiguration with mo
 
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mounts: [{ host: '/home/user/projects', target: 'projects', ro: false }],
   });
 });
 
-test('Expect saving custom mounts calls updateAgentWorkspaceConfiguration', async () => {
+test('Expect saving custom mounts calls updateAgentSandboxConfiguration', async () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const fileAccessNav = screen.getByRole('link', { name: 'File Access' });
@@ -458,7 +458,7 @@ test('Expect saving custom mounts calls updateAgentWorkspaceConfiguration', asyn
 
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mounts: [{ host: '/home/user/data', target: '/workspace/data', ro: false }],
   });
 });
@@ -475,7 +475,7 @@ test('Expect saving custom mount with empty target defaults to basename of host'
 
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mounts: [{ host: '/home/user/data', target: 'data', ro: false }],
   });
 });
@@ -492,7 +492,7 @@ test('Expect saving custom mount with trailing separator derives correct basenam
 
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mounts: [{ host: '/home/user/data/', target: 'data', ro: false }],
   });
 });
@@ -509,7 +509,7 @@ test('Expect saving custom mount derives correct basename from Windows backslash
 
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mounts: [{ host: 'C:\\Users\\alice\\configs', target: 'configs', ro: false }],
   });
 });
@@ -658,7 +658,7 @@ test('Expect toggling knowledge base shows unsaved changes', async () => {
   expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
 });
 
-test('Expect saving knowledge changes calls updateAgentWorkspaceConfiguration', async () => {
+test('Expect saving knowledge changes calls updateAgentSandboxConfiguration', async () => {
   vi.mocked(ragStore).ragEnvironments = writable<RagEnvironment[]>([
     {
       name: 'Project Docs',
@@ -685,7 +685,7 @@ test('Expect saving knowledge changes calls updateAgentWorkspaceConfiguration', 
   await fireEvent.click(itemButton);
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mcp: { servers: [{ name: 'Project Docs MCP', url: 'http://localhost:3100/sse' }] },
   });
 });
@@ -729,7 +729,7 @@ test('Expect saving knowledge preserves non-knowledge MCP servers', async () => 
   await fireEvent.click(itemButton);
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mcp: {
       servers: [
         { name: 'GitHub MCP', url: 'https://mcp.github.com/sse' },
@@ -768,7 +768,7 @@ test('Expect discarding knowledge changes resets selection', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
   expect(screen.getByText('No changes to save')).toBeInTheDocument();
-  expect(window.updateAgentWorkspaceConfiguration).not.toHaveBeenCalled();
+  expect(window.updateAgentSandboxConfiguration).not.toHaveBeenCalled();
 });
 
 test('Expect Knowledge section has Manage Knowledges button', async () => {
@@ -879,7 +879,7 @@ test('Expect toggling MCP server shows unsaved changes', async () => {
   expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
 });
 
-test('Expect saving MCP changes calls updateAgentWorkspaceConfiguration', async () => {
+test('Expect saving MCP changes calls updateAgentSandboxConfiguration', async () => {
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<readonly MCPRemoteServerInfo[]>([
     {
       id: 'mcp-1',
@@ -900,7 +900,7 @@ test('Expect saving MCP changes calls updateAgentWorkspaceConfiguration', async 
   await fireEvent.click(serverButton);
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     mcp: { servers: [{ name: 'GitHub MCP', url: 'https://mcp.github.com/sse' }] },
   });
 });
@@ -927,7 +927,7 @@ test('Expect discarding MCP changes resets selection', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
   expect(screen.getByText('No changes to save')).toBeInTheDocument();
-  expect(window.updateAgentWorkspaceConfiguration).not.toHaveBeenCalled();
+  expect(window.updateAgentSandboxConfiguration).not.toHaveBeenCalled();
 });
 
 test('Expect MCP section has Manage Servers button', async () => {
@@ -1009,7 +1009,7 @@ test('Expect Agent mode radio is disabled', async () => {
   expect(screen.getByRole('radio', { name: 'Use Agent mode' })).toBeDisabled();
 });
 
-test('Expect saving Deny All mode calls updateAgentWorkspaceConfiguration', async () => {
+test('Expect saving Deny All mode calls updateAgentSandboxConfiguration', async () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
 
   const networkNav = screen.getByRole('link', { name: 'Network' });
@@ -1018,12 +1018,12 @@ test('Expect saving Deny All mode calls updateAgentWorkspaceConfiguration', asyn
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Deny All' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     network: { mode: 'deny', hosts: undefined },
   });
 });
 
-test('Expect saving Developer Preset with custom hosts calls updateAgentWorkspaceConfiguration', async () => {
+test('Expect saving Developer Preset with custom hosts calls updateAgentSandboxConfiguration', async () => {
   const networkConfig: AgentSandboxConfiguration = { network: { mode: 'deny', hosts: ['registry.npmjs.org'] } };
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: networkConfig });
 
@@ -1035,7 +1035,7 @@ test('Expect saving Developer Preset with custom hosts calls updateAgentWorkspac
   await fireEvent.input(inputs[inputs.length - 1], { target: { value: 'api.example.com' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(window.updateAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1', {
+  expect(window.updateAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1', {
     network: { mode: 'deny', hosts: ['registry.npmjs.org', 'api.example.com'] },
   });
 });
@@ -1070,7 +1070,7 @@ test('Expect switching to Developer Preset auto-fills default registry hosts', a
 });
 
 test('Expect error dialog shown when network save fails', async () => {
-  vi.mocked(window.updateAgentWorkspaceConfiguration).mockRejectedValue(new Error('server error'));
+  vi.mocked(window.updateAgentSandboxConfiguration).mockRejectedValue(new Error('server error'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration: {} });
@@ -1113,16 +1113,16 @@ test('Expect clicking Delete calls withConfirmation', async () => {
   expect(withConfirmation).toHaveBeenCalledWith(expect.any(Function), 'remove sandbox api-refactor');
 });
 
-test('Expect delete confirmation calls removeAgentWorkspace and navigates', async () => {
+test('Expect delete confirmation calls removeAgentSandbox and navigates', async () => {
   vi.mocked(withConfirmation).mockImplementation(fn => fn());
-  vi.mocked(window.removeAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
+  vi.mocked(window.removeAgentSandbox).mockResolvedValue({ id: 'ws-1' });
 
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
 
-  expect(window.removeAgentWorkspace).toHaveBeenCalledWith('ws-1', 'kaiden');
+  expect(window.removeAgentSandbox).toHaveBeenCalledWith('ws-1', 'kaiden');
   await vi.waitFor(() => {
     expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');
   });
@@ -1145,6 +1145,6 @@ test('Expect delete does not proceed when confirmation dialog fails', async () =
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Delete sandbox' }));
 
-  expect(window.removeAgentWorkspace).not.toHaveBeenCalled();
+  expect(window.removeAgentSandbox).not.toHaveBeenCalled();
   expect(router.goto).not.toHaveBeenCalled();
 });

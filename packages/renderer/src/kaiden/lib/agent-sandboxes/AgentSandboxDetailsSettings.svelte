@@ -280,12 +280,12 @@ const hasChanges = $derived(
 async function saveChanges(): Promise<void> {
   try {
     if (hasDescriptionChanges) {
-      await window.updateAgentWorkspaceConfiguration(workspaceId, { description: pendingDescription });
+      await window.updateAgentSandboxConfiguration(workspaceId, { description: pendingDescription });
       configuration = { ...configuration, description: pendingDescription };
     }
     if (hasMountChanges) {
       const newMounts = buildMountsFromSelection(pendingFileAccess, pendingCustomMounts);
-      await window.updateAgentWorkspaceConfiguration(workspaceId, { mounts: newMounts });
+      await window.updateAgentSandboxConfiguration(workspaceId, { mounts: newMounts });
       configuration = { ...configuration, mounts: newMounts };
       pendingFileAccess = deriveFileAccessSelection(configuration.mounts);
       pendingCustomMounts = deriveMountsFromMounts(configuration.mounts).map(m => ({ ...m }));
@@ -295,7 +295,7 @@ async function saveChanges(): Promise<void> {
         .map(name => $skillInfos.find(s => s.name === name)?.path)
         .filter((path): path is string => path !== undefined);
       const newSkills = selectedPaths.length > 0 ? selectedPaths : undefined;
-      await window.updateAgentWorkspaceConfiguration(workspaceId, { skills: newSkills });
+      await window.updateAgentSandboxConfiguration(workspaceId, { skills: newSkills });
       configuration = { ...configuration, skills: newSkills };
     }
     if (hasKnowledgeChanges || hasMcpChanges) {
@@ -311,17 +311,17 @@ async function saveChanges(): Promise<void> {
       const newMcpConfig: AgentSandboxMcpConfig = {};
       if (allServers.length > 0) newMcpConfig.servers = allServers;
       if (allCommands.length > 0) newMcpConfig.commands = allCommands;
-      await window.updateAgentWorkspaceConfiguration(workspaceId, { mcp: newMcpConfig });
+      await window.updateAgentSandboxConfiguration(workspaceId, { mcp: newMcpConfig });
       configuration = { ...configuration, mcp: newMcpConfig };
     }
     if (hasMcpChanges) {
       const mcpConfig = buildMcpConfig(pendingMcpIds);
-      await window.updateAgentWorkspaceConfiguration(workspaceId, { mcp: mcpConfig });
+      await window.updateAgentSandboxConfiguration(workspaceId, { mcp: mcpConfig });
       configuration = { ...configuration, mcp: mcpConfig };
     }
     if (hasNetworkChanges) {
       const newNetwork = mapNetworkSelection(pendingNetworkSelection, pendingNetworkHosts);
-      await window.updateAgentWorkspaceConfiguration(workspaceId, { network: newNetwork });
+      await window.updateAgentSandboxConfiguration(workspaceId, { network: newNetwork });
       configuration = { ...configuration, network: newNetwork };
       const newSelection = deriveNetworkSelection(configuration.network);
       pendingNetworkSelection = newSelection;
@@ -452,7 +452,7 @@ function handleDeleteWorkspace(): void {
         return;
       }
       if (workspaceSummary) {
-        window.removeAgentWorkspace(workspaceId, workspaceSummary.gatewayName).catch((error: unknown) => {
+        window.removeAgentSandbox(workspaceId, workspaceSummary.gatewayName).catch((error: unknown) => {
           console.error('Failed to remove agent workspace', error);
         });
       }

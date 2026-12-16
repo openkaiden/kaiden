@@ -158,19 +158,19 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
   test('stops the named gateway through IPC', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
     await getInMainWorld('stopOpenshellGateway')('local-dev');
-    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-workspace:stopOpenshellGateway', 'local-dev');
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-sandbox:stopOpenshellGateway', 'local-dev');
   });
 
   test('starts the named gateway through IPC', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
     await getInMainWorld('startOpenshellGateway')('local-dev');
-    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-workspace:startOpenshellGateway', 'local-dev');
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-sandbox:startOpenshellGateway', 'local-dev');
   });
 
   test('deletes the named gateway through IPC', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
     await getInMainWorld('deleteOpenshellGateway')('local-dev');
-    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-workspace:deleteOpenshellGateway', 'local-dev');
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-sandbox:deleteOpenshellGateway', 'local-dev');
   });
 
   test('saveDialog', async () => {

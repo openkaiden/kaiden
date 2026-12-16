@@ -61,9 +61,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
-  vi.mocked(window.getAgentWorkspaceConfiguration).mockResolvedValue(configuration);
+  vi.mocked(window.getAgentSandboxConfiguration).mockResolvedValue(configuration);
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
-  vi.mocked(window.removeAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
+  vi.mocked(window.removeAgentSandbox).mockResolvedValue({ id: 'ws-1' });
   clearSandboxPendingAction('ws-1');
   openshellSandboxes.set([{ ...workspaceSummary }]);
 });
@@ -76,10 +76,10 @@ test('Expect page title to use workspace overview name', async () => {
   });
 });
 
-test('Expect getAgentWorkspaceConfiguration called with workspace id', () => {
+test('Expect getAgentSandboxConfiguration called with workspace id', () => {
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
-  expect(window.getAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1');
+  expect(window.getAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1');
 });
 
 test('Expect Overview tab is present', async () => {
@@ -110,7 +110,7 @@ test('Expect workspace summary with project is resolved from the store', () => {
 });
 
 test('Expect page shell renders when configuration fetch fails', async () => {
-  vi.mocked(window.getAgentWorkspaceConfiguration).mockRejectedValue(new Error('EACCES: permission denied'));
+  vi.mocked(window.getAgentSandboxConfiguration).mockRejectedValue(new Error('EACCES: permission denied'));
 
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
@@ -154,7 +154,7 @@ test('Expect workspace removed and navigated to list when user confirms', async 
   await fireEvent.click(removeButton);
 
   await waitFor(() => {
-    expect(window.removeAgentWorkspace).toHaveBeenCalledWith('ws-1', 'kaiden');
+    expect(window.removeAgentSandbox).toHaveBeenCalledWith('ws-1', 'kaiden');
   });
 
   expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');
@@ -172,7 +172,7 @@ test('Expect workspace not removed when user cancels', async () => {
   const removeButton = screen.getByRole('button', { name: 'Remove Sandbox' });
   await fireEvent.click(removeButton);
 
-  expect(window.removeAgentWorkspace).not.toHaveBeenCalled();
+  expect(window.removeAgentSandbox).not.toHaveBeenCalled();
   expect(router.goto).not.toHaveBeenCalled();
 });
 
@@ -212,7 +212,7 @@ test('Expect clicking terminal redirects to terminal', async () => {
 
 test('Expect navigation even when removal fails', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
-  vi.mocked(window.removeAgentWorkspace).mockRejectedValue(new Error('removal failed'));
+  vi.mocked(window.removeAgentSandbox).mockRejectedValue(new Error('removal failed'));
 
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
@@ -224,7 +224,7 @@ test('Expect navigation even when removal fails', async () => {
   await fireEvent.click(removeButton);
 
   await waitFor(() => {
-    expect(window.removeAgentWorkspace).toHaveBeenCalledWith('ws-1', 'kaiden');
+    expect(window.removeAgentSandbox).toHaveBeenCalledWith('ws-1', 'kaiden');
   });
 
   expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');

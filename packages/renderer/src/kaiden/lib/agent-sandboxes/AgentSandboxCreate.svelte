@@ -219,7 +219,7 @@ $effect(() => {
   const token = ++configCheckToken;
   if (trimmed) {
     window
-      .checkAgentWorkspaceConfigExists(trimmed)
+      .checkAgentSandboxConfigExists(trimmed)
       .then(exists => {
         if (token === configCheckToken) {
           wizard.draft.configExists = exists;
@@ -235,7 +235,7 @@ $effect(() => {
     const gateway = wizard.draft.selectedGateway;
     if (name && gateway && !agentSandboxValidator.getSandboxNameValidationError(name)) {
       window
-        .checkAgentWorkspaceGlobalConfigExists(gateway, name)
+        .checkAgentSandboxGlobalConfigExists(gateway, name)
         .then(exists => {
           if (token === configCheckToken) {
             wizard.draft.configExists = exists;
@@ -437,7 +437,7 @@ function startAsIs(): void {
   const draftSnapshot = $state.snapshot(wizard.draft);
 
   window
-    .createAgentWorkspace({
+    .createAgentSandbox({
       sourcePath: draftSnapshot.sourcePath.trim() || undefined,
       agent: draftSnapshot.selectedAgent,
       image: draftSnapshot.customImage.trim() || undefined,
@@ -497,7 +497,7 @@ function startWorkspace(): void {
   const hasMcp = remoteServers.length > 0 || commandServers.length > 0;
 
   window
-    .createAgentWorkspace({
+    .createAgentSandbox({
       sourcePath: draftSnapshot.sourcePath.trim() || undefined,
       agent: draftSnapshot.selectedAgent,
       image: draftSnapshot.customImage.trim() || undefined,
