@@ -59,7 +59,7 @@ test('create workspace initializes the row project before navigating', async () 
 
 test('remove action retains confirmation and deletes only its project', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
-  vi.mocked(window.removeWorkspaceProject).mockResolvedValue(undefined);
+  vi.mocked(window.removeSandboxTemplate).mockResolvedValue(undefined);
   render(ProjectActions, { object: sampleProject });
   await fireEvent.click(screen.getByRole('button', { name: 'Remove project' }));
   expect(window.showMessageBox).toHaveBeenCalledExactlyOnceWith({
@@ -67,7 +67,7 @@ test('remove action retains confirmation and deletes only its project', async ()
     message: 'Are you sure you want to remove project My Project?',
     buttons: ['Yes', 'Cancel'],
   });
-  await vi.waitFor(() => expect(window.removeWorkspaceProject).toHaveBeenCalledWith(sampleProject.id));
+  await vi.waitFor(() => expect(window.removeSandboxTemplate).toHaveBeenCalledWith(sampleProject.id));
   expect(handleNavigation).not.toHaveBeenCalled();
 });
 
@@ -76,5 +76,5 @@ test('remove action does not delete the project when confirmation is cancelled',
   render(ProjectActions, { object: sampleProject });
   await fireEvent.click(screen.getByRole('button', { name: 'Remove project' }));
   expect(window.showMessageBox).toHaveBeenCalledOnce();
-  expect(window.removeWorkspaceProject).not.toHaveBeenCalled();
+  expect(window.removeSandboxTemplate).not.toHaveBeenCalled();
 });

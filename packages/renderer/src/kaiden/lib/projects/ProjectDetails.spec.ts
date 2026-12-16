@@ -59,7 +59,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
-  vi.mocked(window.removeWorkspaceProject).mockResolvedValue(undefined);
+  vi.mocked(window.removeSandboxTemplate).mockResolvedValue(undefined);
   sandboxTemplateInfos.set([sampleProject]);
 });
 
@@ -112,7 +112,7 @@ test('Expect project removed and navigated to list when user confirms', async ()
   await fireEvent.click(removeButton);
 
   await waitFor(() => {
-    expect(window.removeWorkspaceProject).toHaveBeenCalledWith('my-project');
+    expect(window.removeSandboxTemplate).toHaveBeenCalledWith('my-project');
   });
 
   expect(router.goto).toHaveBeenCalledWith('/projects');
@@ -126,7 +126,7 @@ test('Expect project not removed when user cancels', async () => {
   const removeButton = screen.getByRole('button', { name: 'Remove Project' });
   await fireEvent.click(removeButton);
 
-  expect(window.removeWorkspaceProject).not.toHaveBeenCalled();
+  expect(window.removeSandboxTemplate).not.toHaveBeenCalled();
   expect(router.goto).not.toHaveBeenCalled();
 });
 

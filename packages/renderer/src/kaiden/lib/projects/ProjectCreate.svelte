@@ -158,7 +158,7 @@ async function handleAnalyze(): Promise<void> {
 
   analyzing = true;
   try {
-    const result = await window.analyzeWorkspaceProject(path);
+    const result = await window.analyzeSandboxTemplate(path);
     analysis = result;
     projectName = result.name;
     projectDescription = result.description ?? '';
@@ -186,7 +186,7 @@ async function createProject(): Promise<void> {
     let folder: string;
 
     if (isGitSource) {
-      const result = await window.cloneAndAnalyzeWorkspaceProject(gitUrl.trim(), cloneTo.trim());
+      const result = await window.cloneAndAnalyzeSandboxTemplate(gitUrl.trim(), cloneTo.trim());
       folder = result.folder;
     } else {
       if (!analysis) {
@@ -195,7 +195,7 @@ async function createProject(): Promise<void> {
       folder = analysis.folder;
     }
 
-    await window.createWorkspaceProject({
+    await window.createSandboxTemplate({
       name: projectName.trim(),
       description: projectDescription.trim() || undefined,
       folder,

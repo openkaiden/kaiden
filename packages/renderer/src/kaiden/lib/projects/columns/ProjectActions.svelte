@@ -20,10 +20,7 @@ function handleCreateWorkspace(): void {
 }
 
 function handleRemove(): void {
-  withConfirmation(
-    () => window.removeWorkspaceProject(object.id).catch(console.error),
-    `remove project ${object.name}`,
-  );
+  withConfirmation(() => window.removeSandboxTemplate(object.id).catch(console.error), `remove project ${object.name}`);
 }
 </script>
 

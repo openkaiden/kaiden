@@ -143,7 +143,7 @@ export class SandboxTemplateManager {
     }
     await this.saveToDisk(project);
     this.templates.set(project.id, project);
-    this.apiSender.send('workspace-project-update');
+    this.apiSender.send('sandbox-template-update');
     return project;
   }
 
@@ -153,7 +153,7 @@ export class SandboxTemplateManager {
     }
     await rm(this.getFilePath(id));
     this.templates.delete(id);
-    this.apiSender.send('workspace-project-update');
+    this.apiSender.send('sandbox-template-update');
   }
 
   async update(id: string, options: SandboxTemplateUpdateOptions): Promise<SandboxTemplateInfo> {
@@ -162,7 +162,7 @@ export class SandboxTemplateManager {
     await this.validateReferences(updated);
     await this.saveToDisk(updated);
     this.templates.set(id, updated);
-    this.apiSender.send('workspace-project-update');
+    this.apiSender.send('sandbox-template-update');
     return updated;
   }
 
@@ -355,7 +355,7 @@ export class SandboxTemplateManager {
       }
     }
     if (changed) {
-      this.apiSender.send('workspace-project-update');
+      this.apiSender.send('sandbox-template-update');
     }
   }
 

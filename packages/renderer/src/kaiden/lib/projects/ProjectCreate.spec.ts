@@ -78,7 +78,7 @@ test('navigates to review step after analyze with local path', async () => {
     description: 'A project',
     folder: '/home/user/my-project',
   };
-  vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
+  vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
 
   render(ProjectCreate);
 
@@ -98,7 +98,7 @@ test('secrets step shows all vault secrets selected by default', async () => {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
-  vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
+  vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
 
   render(ProjectCreate);
 
@@ -129,7 +129,7 @@ test('skills step shows all enabled skills selected by default', async () => {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
-  vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
+  vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
 
   render(ProjectCreate);
 
@@ -165,8 +165,8 @@ test('passes selected skills and secrets to createWorkspaceProject', async () =>
     name: 'my-project',
     folder: '/home/user/my-project',
   };
-  vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
-  vi.mocked(window.createWorkspaceProject).mockResolvedValue({} as unknown as SandboxTemplateInfo);
+  vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
+  vi.mocked(window.createSandboxTemplate).mockResolvedValue({} as unknown as SandboxTemplateInfo);
 
   render(ProjectCreate);
 
@@ -199,7 +199,7 @@ test('passes selected skills and secrets to createWorkspaceProject', async () =>
   await fireEvent.click(screen.getByText('Create Project'));
 
   await waitFor(() => {
-    expect(window.createWorkspaceProject).toHaveBeenCalledWith(
+    expect(window.createSandboxTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
         skills: ['code-review', 'testing'],
         secrets: ['github-token', 'anthropic-key'],
@@ -213,8 +213,8 @@ test('passes deselected secrets to createWorkspaceProject', async () => {
     name: 'my-project',
     folder: '/home/user/my-project',
   };
-  vi.mocked(window.analyzeWorkspaceProject).mockResolvedValue(analysisResult);
-  vi.mocked(window.createWorkspaceProject).mockResolvedValue({} as unknown as SandboxTemplateInfo);
+  vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
+  vi.mocked(window.createSandboxTemplate).mockResolvedValue({} as unknown as SandboxTemplateInfo);
 
   render(ProjectCreate);
 
@@ -251,7 +251,7 @@ test('passes deselected secrets to createWorkspaceProject', async () => {
   await fireEvent.click(screen.getByText('Create Project'));
 
   await waitFor(() => {
-    expect(window.createWorkspaceProject).toHaveBeenCalledWith(
+    expect(window.createSandboxTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
         secrets: ['github-token'],
       }),
