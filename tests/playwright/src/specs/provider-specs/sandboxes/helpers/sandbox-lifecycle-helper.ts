@@ -362,12 +362,29 @@ export function registerSandboxLifecycleTests(
         if (sandbox.fileAccess !== FILE_ACCESS_LEVEL.CUSTOM_PATHS) {
           return;
         }
+        // Windows defaults to the Podman driver: custom paths are uploaded into a sandbox volume,
+        // not live host bind mounts (microVM on macOS/Linux). Network probes above stay identical;
+        // only host↔sandbox sync requires a live mount.
+        const liveHostMounts = process.platform !== 'win32';
         for (const [index, mount] of (sandbox.customMounts ?? []).entries()) {
           const hostPath = mountHostPaths[index];
           assert(hostPath, `${config.scenarioId}: no host path for custom mount ${index}`);
           // an empty target defaults the app to the host path's basename; a relative target is mounted under
           // /sandbox (resolveOpenshellMountTarget), e.g. basename 'e2e-default' → /sandbox/e2e-default
           const sandboxPath = mount.target ? resolveSandboxTarget(mount.target) : `/sandbox/${basename(hostPath)}`;
+          const mountLabel = `mount ${index} (${hostPath} → ${sandboxPath})`;
+
+          if (!liveHostMounts) {
+            const present = await shell.runShellCommand(
+              `test -d '${sandboxPath}' && printf 'D${index}=%s\\n' yes || printf 'D${index}=%s\\n' no`,
+              new RegExp(`D${index}=(yes|no)`),
+            );
+            expect(
+              present[1] === 'yes' ? 'present in sandbox' : 'missing in sandbox',
+              `${mountLabel}: custom path should exist after upload on Windows/Podman`,
+            ).toBe('present in sandbox');
+            continue;
+          }
 
           // host → sandbox: a file created on the host after creation is visible through the mount
           const fromHost = `from-host-${index}.txt`;
@@ -376,7 +393,6 @@ export function registerSandboxLifecycleTests(
             `test -f '${sandboxPath}/${fromHost}' && printf 'R${index}=%s\\n' yes || printf 'R${index}=%s\\n' no`,
             new RegExp(`R${index}=(yes|no)`),
           );
-          const mountLabel = `mount ${index} (${hostPath} → ${sandboxPath})`;
           expect(
             visible[1] === 'yes' ? 'visible in sandbox' : 'missing in sandbox',
             `${mountLabel}: file created on the host after creation (missing = folder copied, not mounted)`,
