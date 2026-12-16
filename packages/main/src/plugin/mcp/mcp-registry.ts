@@ -831,7 +831,10 @@ export class MCPRegistry {
    */
   protected getAuthorization(headers: Record<string, string>): string | undefined {
     // a configured 'Bearer' header is an alias of 'Authorization', and wins over it
-    const authorization = 'Bearer' in headers ? headers['Bearer'] : headers['Authorization'];
+    const authorization =
+      'Bearer' in headers
+        ? headers['Bearer']
+        : Object.entries(headers).find(([name]) => name.toLowerCase() === 'authorization')?.[1];
     return authorization === undefined || /^(Bearer)?\s*$/i.test(authorization) ? undefined : authorization;
   }
 
@@ -851,7 +854,7 @@ export class MCPRegistry {
     // so one without a credential (token left empty to sign in instead) is not sent
     const authorization = this.getAuthorization(headers);
     const requestHeaders = {
-      ...Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'Authorization')),
+      ...Object.fromEntries(Object.entries(headers).filter(([name]) => name.toLowerCase() !== 'authorization')),
       ...(authorization === undefined ? {} : { Authorization: authorization }),
     };
 
