@@ -57,8 +57,8 @@ import {
   decodeWorkspaceLabels,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
-  PROJECT_LABEL,
   SECRET_LABEL,
+  TEMPLATE_LABEL,
   WORKSPACE_LABEL,
 } from '/@api/openshell-gateway-info.js';
 import type { TaskState, TaskStatus } from '/@api/taskInfo.js';
@@ -640,7 +640,7 @@ describe('create – OpenShell mode', () => {
           gateway: 'kaiden',
           ...encodeWorkspaceLabels('/tmp/my-project'),
           [AGENT_LABEL]: 'claude',
-          ...encodeWorkspaceLabels(template, PROJECT_LABEL),
+          ...encodeWorkspaceLabels(template, TEMPLATE_LABEL),
         },
       }),
     );
@@ -1881,7 +1881,7 @@ describe('list', () => {
         id: 'ws-1',
         name: 'test-workspace-1',
         phase: 'ready',
-        labels: encodeWorkspaceLabels('My Café Project', PROJECT_LABEL),
+        labels: encodeWorkspaceLabels('My Café Project', TEMPLATE_LABEL),
         resourceVersion: '1',
       },
       {
@@ -3315,16 +3315,16 @@ describe('encodeWorkspaceLabels', () => {
   });
 
   test('uses the given label key instead of the workspace label', () => {
-    const labels = encodeWorkspaceLabels('my-project', PROJECT_LABEL);
-    expect(labels).toEqual({ [PROJECT_LABEL]: Buffer.from('my-project').toString('base64url') });
+    const labels = encodeWorkspaceLabels('my-project', TEMPLATE_LABEL);
+    expect(labels).toEqual({ [TEMPLATE_LABEL]: Buffer.from('my-project').toString('base64url') });
   });
 
   test('splits into indexed labels under the given label key for long values', () => {
     const labels = encodeWorkspaceLabels(
       'A very long project name that exceeds the sixty-three character limit',
-      PROJECT_LABEL,
+      TEMPLATE_LABEL,
     );
-    expect(Object.keys(labels)).toEqual([`${PROJECT_LABEL}.0`, `${PROJECT_LABEL}.1`]);
+    expect(Object.keys(labels)).toEqual([`${TEMPLATE_LABEL}.0`, `${TEMPLATE_LABEL}.1`]);
   });
 });
 
@@ -3358,11 +3358,11 @@ describe('decodeWorkspaceLabels', () => {
 
   test('round-trips a long value under the given label key', () => {
     const value = 'A very long project name that exceeds the sixty-three character limit';
-    expect(decodeWorkspaceLabels(encodeWorkspaceLabels(value, PROJECT_LABEL), PROJECT_LABEL)).toBe(value);
+    expect(decodeWorkspaceLabels(encodeWorkspaceLabels(value, TEMPLATE_LABEL), TEMPLATE_LABEL)).toBe(value);
   });
 
   test('ignores workspace labels when decoding another label key', () => {
-    expect(decodeWorkspaceLabels(encodeWorkspaceLabels('/tmp/my-project'), PROJECT_LABEL)).toBeUndefined();
+    expect(decodeWorkspaceLabels(encodeWorkspaceLabels('/tmp/my-project'), TEMPLATE_LABEL)).toBeUndefined();
   });
 });
 

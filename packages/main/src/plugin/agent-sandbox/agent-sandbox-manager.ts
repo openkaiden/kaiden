@@ -73,8 +73,8 @@ import {
   decodeWorkspaceLabels,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
-  PROJECT_LABEL,
   SECRET_LABEL,
+  TEMPLATE_LABEL,
   WORKSPACE_LABEL,
 } from '/@api/openshell-gateway-info.js';
 import { TerminalSettings } from '/@api/terminal/terminal-settings.js';
@@ -374,7 +374,7 @@ export class AgentSandboxManager implements Disposable {
         [AGENT_LABEL]: options.agent,
         ...(secretResult?.secretName ? { [SECRET_LABEL]: secretResult.secretName } : {}),
         ...(secretResult?.clonedProfile ? { [PROFILE_LABEL]: secretResult.clonedProfile } : {}),
-        ...(options.template ? encodeWorkspaceLabels(options.template, PROJECT_LABEL) : {}),
+        ...(options.template ? encodeWorkspaceLabels(options.template, TEMPLATE_LABEL) : {}),
         ...(options.addonImages?.length
           ? encodeWorkspaceLabels(options.addonImages.join(','), ADDON_IMAGES_LABEL)
           : {}),
@@ -795,7 +795,7 @@ export class AgentSandboxManager implements Disposable {
     for (const sandbox of sandboxes) {
       if (sandbox.labels) {
         sandbox.sourcePath = decodeWorkspaceLabels(sandbox.labels);
-        sandbox.template = decodeWorkspaceLabels(sandbox.labels, PROJECT_LABEL);
+        sandbox.template = decodeWorkspaceLabels(sandbox.labels, TEMPLATE_LABEL);
         sandbox.addonImages = decodeWorkspaceLabels(sandbox.labels, ADDON_IMAGES_LABEL)?.split(',');
       }
     }
