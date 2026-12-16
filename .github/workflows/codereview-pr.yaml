@@ -27,6 +27,6 @@ permissions: {}
 
 jobs:
   build:
-    uses: review-processing/actions/.github/workflows/pr.yaml@97ec74d7dd995ae960d98c70420018ac4da0015d # main
+    uses: review-processing/actions/.github/workflows/pr.yaml@51f099a9f517f04a1a1396850859ab825a863967 # 0.0.1
     permissions:
       pull-requests: read
