@@ -210,8 +210,9 @@ export class OpenshellNetworkPolicy {
 
   /**
    * Endpoint to allow for a remote MCP server, or undefined if it cannot or need not be allowed.
+   * The credential of the server is bound to it too: a token must not reach another host.
    */
-  protected getMcpServerEndpoint(server: AgentSandboxMcpRemoteServer): ModelEndpoint | undefined {
+  getMcpServerEndpoint(server: AgentSandboxMcpRemoteServer): ModelEndpoint | undefined {
     // unlike the model endpoint, the url of a local MCP server is not rewritten to OPENSHELL_CONTAINER_HOST,
     // so allowing it would not make it reachable from the sandbox
     const url = URL.parse(server.url);
@@ -280,7 +281,7 @@ export class OpenshellNetworkPolicy {
     if (network?.mode === 'deny' && mcp) {
       const endpoints = mcp.servers.flatMap(server => {
         const endpoint = this.getMcpServerEndpoint(server);
-        return endpoint ? [endpoint] : [];
+        return endpoint ? [this.buildFullAccessEndpoint(endpoint)] : [];
       });
       if (endpoints.length > 0) {
         networkPolicies[MCP_RULE_NAME] = {

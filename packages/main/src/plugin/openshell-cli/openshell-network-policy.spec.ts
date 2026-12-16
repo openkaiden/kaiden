@@ -306,8 +306,9 @@ describe('buildPolicyObject', () => {
         networkPolicies: {
           'kdn-mcp': {
             endpoints: [
-              { host: 'mcp.atlassian.com', port: 443 },
-              { host: 'mcp.example.com', port: 8080 },
+              // same description as in the credential of the server, or the gateway refuses the sandbox
+              networkPolicy.buildFullAccessEndpoint({ host: 'mcp.atlassian.com', port: 443 }),
+              networkPolicy.buildFullAccessEndpoint({ host: 'mcp.example.com', port: 8080 }),
             ],
             binaries: [{ path: '/**/claude' }],
           },

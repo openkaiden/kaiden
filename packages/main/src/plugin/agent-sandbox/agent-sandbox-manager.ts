@@ -29,6 +29,7 @@ import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { type SandboxMcpCredential, SandboxMcpCredentials } from '/@/plugin/agent-sandbox/sandbox-mcp-credentials.js';
 import { WritableConfigurationFile } from '/@/plugin/agent-sandbox/writable-configuration-file.js';
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
@@ -71,6 +72,7 @@ import {
   ADDON_IMAGES_LABEL,
   AGENT_LABEL,
   decodeWorkspaceLabels,
+  MCP_PROVIDERS_LABEL,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
   SECRET_LABEL,
@@ -192,6 +194,8 @@ export class AgentSandboxManager implements Disposable {
     private readonly sandboxConfigWriter: SandboxConfigWriter,
     @inject(AgentSandboxValidator)
     private readonly agentWorkspaceValidator: AgentSandboxValidator,
+    @inject(SandboxMcpCredentials)
+    private readonly sandboxMcpCredentials: SandboxMcpCredentials,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -271,12 +275,21 @@ export class AgentSandboxManager implements Disposable {
       }
 
       const secretResult = await this.ensureModelSecret(options, sandboxName, agent.command);
+      let mcpCredentials: SandboxMcpCredential[] = [];
       try {
+        // tokens of remote MCP servers stay on the gateway: the agent configuration gets a placeholder instead.
+        // Only for the servers selected by the user: the project workspace.json must not obtain host tokens
+        mcpCredentials = await this.sandboxMcpCredentials.create(
+          options.gateway,
+          sandboxName,
+          options.mcp?.servers ?? [],
+        );
         const workspaceId = await this.createOpenshell(
           { ...options, addonImages },
           gateway,
           sandboxName,
           agent,
+          mcpCredentials,
           secretResult,
         );
         task.status = 'success';
@@ -286,6 +299,10 @@ export class AgentSandboxManager implements Disposable {
           secretResult?.secretName,
           secretResult?.clonedProfile,
           options.gateway,
+        );
+        await this.sandboxMcpCredentials.remove(
+          options.gateway,
+          mcpCredentials.map(credential => credential.provider),
         );
         throw err;
       }
@@ -305,11 +322,33 @@ export class AgentSandboxManager implements Disposable {
     return [...new Set([...(this.agentRegistry.getAddonImages(agent) ?? []), ...selected])];
   }
 
+  /** Sets the marker of each credential as bearer token of its MCP server in the sandbox configuration. */
+  private applyMcpCredentialMarkers(sandbox: AgentSandboxConfiguration, credentials: SandboxMcpCredential[]): void {
+    for (const server of sandbox.mcp?.servers ?? []) {
+      const credential = credentials.find(c => c.url === server.url);
+      if (!credential) {
+        continue;
+      }
+      if (Object.keys(server.headers ?? {}).some(name => name.toLowerCase() === 'authorization')) {
+        console.warn(
+          `[AgentSandbox] the Authorization header of MCP server '${server.name}' is replaced by its host credential`,
+        );
+      }
+      server.headers = {
+        ...Object.fromEntries(
+          Object.entries(server.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'authorization'),
+        ),
+        Authorization: `Bearer ${credential.marker}`,
+      };
+    }
+  }
+
   private async createOpenshell(
     options: AgentSandboxCreateOptions,
     gateway: GatewayInfo,
     sandboxName: string,
     agent: Agent,
+    mcpCredentials: SandboxMcpCredential[],
     secretResult?: SandboxSecretResult,
   ): Promise<AgentSandboxId> {
     const connectionInfo = this.providerRegistry.getInferenceConnectionCredentials(options.model);
@@ -321,6 +360,7 @@ export class AgentSandboxManager implements Disposable {
     const configDir = options.sourcePath ? undefined : this.getGlobalConfigDir(options.gateway, sandboxName);
     const workspace = await this.sandboxConfigWriter.writeWorkspaceConfig(options, configDir);
     const effectiveImage = workspace.image ?? agent.baseImage;
+    this.applyMcpCredentialMarkers(workspace, mcpCredentials);
     const configurationUploads: OpenshellUpload[] = [];
     const supportsMounts = await this.openshellGateway.supportsMounts(gateway);
 
@@ -366,7 +406,10 @@ export class AgentSandboxManager implements Disposable {
     await sdkClient.sandbox.create({
       name: sandboxName,
       image: effectiveImage,
-      providers: options.secrets,
+      providers:
+        mcpCredentials.length > 0
+          ? [...(options.secrets ?? []), ...mcpCredentials.map(credential => credential.provider)]
+          : options.secrets,
       environment: env && Object.keys(env).length > 0 ? env : undefined,
       labels: {
         gateway: options.gateway,
@@ -374,6 +417,9 @@ export class AgentSandboxManager implements Disposable {
         [AGENT_LABEL]: options.agent,
         ...(secretResult?.secretName ? { [SECRET_LABEL]: secretResult.secretName } : {}),
         ...(secretResult?.clonedProfile ? { [PROFILE_LABEL]: secretResult.clonedProfile } : {}),
+        ...(mcpCredentials.length > 0
+          ? encodeWorkspaceLabels(mcpCredentials.map(credential => credential.provider).join(','), MCP_PROVIDERS_LABEL)
+          : {}),
         ...(options.template ? encodeWorkspaceLabels(options.template, TEMPLATE_LABEL) : {}),
         ...(options.addonImages?.length
           ? encodeWorkspaceLabels(options.addonImages.join(','), ADDON_IMAGES_LABEL)
@@ -397,6 +443,12 @@ export class AgentSandboxManager implements Disposable {
     console.log(`[workspace-timing] createSandbox: ${(tSandbox - t0).toFixed(0)}ms`);
 
     try {
+      await this.sandboxMcpCredentials.resolve(
+        options.gateway,
+        sandboxName,
+        mcpCredentials,
+        configurationUploads.map(upload => upload.local),
+      );
       for (const upload of uploads) {
         await this.openshellSdkFileTransfer.uploadToSandbox(sandboxName, upload.local, upload.remote, options.gateway);
       }
@@ -656,6 +708,11 @@ export class AgentSandboxManager implements Disposable {
       }
       this.apiSender.send('agent-sandbox-update');
       this.closeWorkspaceTerminals(name, gateway);
+      // before the local files: failing to delete them must not leave credentials on the gateway
+      await this.sandboxMcpCredentials.remove(
+        gateway,
+        decodeWorkspaceLabels(labels ?? {}, MCP_PROVIDERS_LABEL)?.split(',') ?? [],
+      );
       await rm(this.getGlobalConfigDir(gateway, name), { recursive: true, force: true });
       await this.deleteAssociatedSecretAndProfile(labels?.[SECRET_LABEL], labels?.[PROFILE_LABEL], gateway);
       task.status = 'success';

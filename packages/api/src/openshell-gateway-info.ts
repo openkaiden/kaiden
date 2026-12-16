@@ -119,6 +119,7 @@ export const WORKSPACE_LABEL = 'ai.openkaiden.kaiden.workspace';
 export const AGENT_LABEL = 'ai.openkaiden.kaiden.agent';
 export const SECRET_LABEL = 'ai.openkaiden.kaiden.secret';
 export const PROFILE_LABEL = 'ai.openkaiden.kaiden.profile';
+export const MCP_PROVIDERS_LABEL = 'ai.openkaiden.kaiden.mcp-providers';
 export const TEMPLATE_LABEL = 'ai.openkaiden.kaiden.template';
 export const ADDON_IMAGES_LABEL = 'ai.openkaiden.kaiden.addon-images';
 
