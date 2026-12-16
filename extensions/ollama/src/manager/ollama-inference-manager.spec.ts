@@ -22,9 +22,9 @@ import { networkInterfaces } from 'node:os';
 import type { Disposable, ExtensionContext, Provider } from '@openkaiden/api';
 import { env } from '@openkaiden/api';
 import { Container, injectFromBase } from 'inversify';
-import { http, HttpResponse, type RequestHandler } from 'msw';
-import { setupServer, type SetupServerApi } from 'msw/node';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ExtensionContextSymbol, OllamaProviderSymbol } from '/@/inject/symbol';
 
@@ -35,6 +35,9 @@ vi.mock(import('@openkaiden/api'));
 vi.mock(import('ollama-ai-provider-v2'));
 
 const TAGS_URL = 'http://localhost:11434/api/tags';
+
+const server = setupServer();
+server.listen({ onUnhandledRequest: 'error' });
 
 @injectFromBase()
 class TestOllamaInferenceManager extends OllamaInferenceManager {
@@ -65,13 +68,6 @@ describe('OllamaInferenceManager', () => {
   let extensionContext: ExtensionContext;
   let ollamaProvider: Provider;
   let connectionDisposable: Disposable;
-  let server: SetupServerApi | undefined = undefined;
-
-  function startServer(...handlers: RequestHandler[]): SetupServerApi {
-    server = setupServer(...handlers);
-    server.listen({ onUnhandledRequest: 'error' });
-    return server;
-  }
 
   async function createManager(): Promise<TestOllamaInferenceManager> {
     const container = new Container();
@@ -83,6 +79,7 @@ describe('OllamaInferenceManager', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    server.resetHandlers();
     // only fake the interval functions so msw internals keep using real timers
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 
@@ -100,14 +97,10 @@ describe('OllamaInferenceManager', () => {
     });
   });
 
-  afterEach(() => {
-    server?.close();
-  });
-
   describe('endpoint host', () => {
     test('should use local IP endpoint on Windows', async () => {
       vi.mocked(env).isWindows = true;
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] })));
       const manager = await createManager();
 
       await manager.init();
@@ -123,7 +116,7 @@ describe('OllamaInferenceManager', () => {
       vi.mocked(networkInterfaces).mockReturnValue({
         eth0: [ethernetIPv6, ethernetIPv4],
       });
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
       const manager = await createManager();
 
       await manager.init();
@@ -138,7 +131,7 @@ describe('OllamaInferenceManager', () => {
       vi.mocked(networkInterfaces).mockReturnValue({
         eth0: [ethernetIPv6],
       });
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
       const manager = await createManager();
 
       await manager.init();
@@ -150,7 +143,7 @@ describe('OllamaInferenceManager', () => {
 
     test('should use localhost endpoint on macOS/Linux', async () => {
       vi.mocked(env).isWindows = false;
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] })));
       const manager = await createManager();
 
       await manager.init();
@@ -164,7 +157,7 @@ describe('OllamaInferenceManager', () => {
 
   describe('status and connection', () => {
     test('should set status to stopped if fetch fails', async () => {
-      startServer(
+      server.use(
         http.get(TAGS_URL, () => {
           throw new Error('fail');
         }),
@@ -186,12 +179,12 @@ describe('OllamaInferenceManager', () => {
         { once: true },
       );
       const succeeding = http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] }), { once: true });
-      startServer(succeeding);
+      server.use(succeeding);
       const manager = await createManager();
       await manager.init();
       expect(ollamaProvider.updateStatus).toHaveBeenLastCalledWith('started');
 
-      server?.use(failing);
+      server.use(failing);
       await manager.updateModelsAndStatus();
 
       expect(ollamaProvider.updateStatus).toHaveBeenLastCalledWith('stopped');
@@ -199,7 +192,7 @@ describe('OllamaInferenceManager', () => {
     });
 
     test('should set status to stopped on a non-OK HTTP response', async () => {
-      startServer(http.get(TAGS_URL, () => new HttpResponse(undefined, { status: 500 })));
+      server.use(http.get(TAGS_URL, () => new HttpResponse(undefined, { status: 500 })));
       const manager = await createManager();
 
       await manager.init();
@@ -210,7 +203,7 @@ describe('OllamaInferenceManager', () => {
 
     test('should unregister and register new connection if models change', async () => {
       const models = [{ name: 'm1' }];
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models })));
       const manager = await createManager();
       await manager.init();
       expect(ollamaProvider.registerInferenceProviderConnection).toHaveBeenCalledTimes(1);
@@ -227,7 +220,7 @@ describe('OllamaInferenceManager', () => {
     });
 
     test('should not register a new connection if the model list is unchanged', async () => {
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] })));
       const manager = await createManager();
       await manager.init();
 
@@ -238,7 +231,7 @@ describe('OllamaInferenceManager', () => {
     });
 
     test('should set status to started without registering a connection when there are no models', async () => {
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [] })));
       const manager = await createManager();
 
       await manager.init();
@@ -248,7 +241,7 @@ describe('OllamaInferenceManager', () => {
     });
 
     test('should push the connection disposable to the extension subscriptions', async () => {
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
       const manager = await createManager();
 
       await manager.init();
@@ -260,7 +253,7 @@ describe('OllamaInferenceManager', () => {
   describe('polling', () => {
     test('should poll the tags endpoint every 30 seconds', async () => {
       let requestCount = 0;
-      startServer(
+      server.use(
         http.get(TAGS_URL, () => {
           requestCount++;
           return HttpResponse.json({ models: [{ name: 'm1' }] });
@@ -278,7 +271,7 @@ describe('OllamaInferenceManager', () => {
 
   describe('dispose', () => {
     test('should clear the polling interval', async () => {
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
       const manager = await createManager();
       await manager.init();
       expect(vi.getTimerCount()).toBe(1);
@@ -289,7 +282,7 @@ describe('OllamaInferenceManager', () => {
     });
 
     test('should dispose the connection', async () => {
-      startServer(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
+      server.use(http.get(TAGS_URL, () => HttpResponse.json({ models: [{ name: 'm1' }] })));
       const manager = await createManager();
       await manager.init();
 
@@ -304,7 +297,7 @@ describe('OllamaInferenceManager', () => {
       const gate = new Promise<void>(resolve => {
         release = resolve;
       });
-      startServer(
+      server.use(
         http.get(TAGS_URL, async () => {
           requested = true;
           await gate;

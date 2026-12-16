@@ -18,32 +18,31 @@
 
 import type { ExtensionContext, Provider } from '@openkaiden/api';
 import { provider } from '@openkaiden/api';
-import type { Container } from 'inversify';
+import { Container } from 'inversify';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { InversifyBinding } from '/@/inject/inversify-binding';
 import { OllamaInferenceManager } from '/@/manager/ollama-inference-manager';
 import { OllamaExtension } from '/@/ollama-extension';
 
 vi.mock(import('@openkaiden/api'));
+vi.mock(import('inversify'));
+vi.mock(import('/@/inject/inversify-binding'));
 vi.mock(import('/@/manager/ollama-inference-manager'));
-
-class TestOllamaExtension extends OllamaExtension {
-  getContainer(): Container | undefined {
-    return super.getContainer();
-  }
-}
 
 describe('OllamaExtension', () => {
   let extensionContext: ExtensionContext;
   let ollamaProvider: Provider;
-  let ollamaExtension: TestOllamaExtension;
+  let ollamaExtension: OllamaExtension;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    ollamaProvider = {} as unknown as Provider;
+    ollamaProvider = {} as Provider;
     vi.mocked(provider.createProvider).mockReturnValue(ollamaProvider);
+    vi.mocked(InversifyBinding.prototype.initBindings).mockResolvedValue(new Container());
+    vi.mocked(Container.prototype.getAsync).mockResolvedValue(new OllamaInferenceManager());
     extensionContext = { subscriptions: [] } as unknown as ExtensionContext;
-    ollamaExtension = new TestOllamaExtension(extensionContext);
+    ollamaExtension = new OllamaExtension(extensionContext);
   });
 
   test('activate creates the provider and initializes the manager', async () => {
@@ -55,10 +54,7 @@ describe('OllamaExtension', () => {
   });
 
   test('activate handles error during container creation', async () => {
-    const faultyGetAsync = vi.fn().mockRejectedValue(new Error('Container creation failed'));
-    vi.spyOn(ollamaExtension, 'getContainer').mockReturnValue({
-      getAsync: faultyGetAsync,
-    } as unknown as Container);
+    vi.mocked(Container.prototype.getAsync).mockRejectedValue(new Error('Container creation failed'));
 
     await expect(ollamaExtension.activate()).rejects.toThrow('Container creation failed');
   });
@@ -67,6 +63,7 @@ describe('OllamaExtension', () => {
     await ollamaExtension.activate();
     await ollamaExtension.deactivate();
 
+    expect(InversifyBinding.prototype.dispose).toHaveBeenCalled();
     expect(OllamaInferenceManager.prototype.dispose).toHaveBeenCalled();
   });
 });
