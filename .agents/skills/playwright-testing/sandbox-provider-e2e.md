@@ -172,9 +172,9 @@ tests/playwright/src/specs/provider-specs/sandboxes/
 
 **Sandbox mode** (`config.sandbox` set): configures filesystem and networking wizard steps, skips stat-card assertions (flaky with OpenShell), uses `expectSandboxCreated()` to catch create error dialogs.
 
-**Test IDs:** Scenario in describe title (`FS-NONE-NET-DEVELOPER`); steps as `[01] creation` … `[06] removal`, with `[05] sandbox policy enforced` checking network access and mounts from the Shell Terminal. Skips: `[SKIP] FS-FULL-NET-DEVELOPER — …`. Filter: `--grep FS-NONE-NET-DEVELOPER` or `--grep "\\[01\\] creation"`.
+**Test IDs:** Scenario in describe title (`FS-NONE-NET-DEVELOPER`); steps as `[01] creation` … `[06] removal`, with `[05] sandbox policy enforced` checking network access and mounts from the Shell Terminal. On Windows/Podman, `[05]` still checks network policy and that custom paths exist, but skips live host↔sandbox mount sync (custom paths are uploaded into a volume; microVM bind mounts are macOS/Linux). Skips: `[SKIP] FS-FULL-NET-DEVELOPER — …`. Filter: `--grep FS-NONE-NET-DEVELOPER` or `--grep "\\[01\\] creation"`.
 
-`sandbox-filesystem-network-smoke.spec.ts` defines scenarios × agents (OpenCode + Claude Code). Skipped scenarios emit 1 skip-marker test instead of 6 steps — use `--list | tail -1` for the current count.
+`sandbox-filesystem-network-smoke.spec.ts` defines scenarios × agents (OpenCode with OpenAI, OpenCode with Ollama, Claude Code). Skipped scenarios emit 1 skip-marker test instead of 6 steps — use `--list | tail -1` for the current count.
 
 Inference resources (e.g. OpenAI, Claude) are created **once per agent** in `registerSandboxMatrixTests` (`beforeAll` / `afterAll` on the agent describe). Scenario lifecycle hooks pass `manageResource: false` so they do not recreate/delete the connection between scenarios.
 
@@ -277,13 +277,14 @@ The `Sandbox-Provider` project is defined in `tests/playwright/playwright.config
 
 ## Skip Conditions
 
-| Condition                                        | Message / behavior                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------- |
-| Non-Linux without `PODMAN_ENABLED`               | Sandbox tests require Podman                                     |
-| Missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`   | Per-agent skip in lifecycle helper                               |
-| `home` / `full` filesystem options               | Removed — OpenShell upload not suited for broad trees (#2539)    |
-| `NETWORK_ACCESS_LEVEL.UNRESTRICTED` on OpenShell | Unrestricted disabled in create wizard when runtime is openshell |
-| Goose + Ollama                                   | Skipped until issue #1780 fixed                                  |
+| Condition                                        | Message / behavior                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Non-Linux without `PODMAN_ENABLED`               | Sandbox tests require Podman                                                                  |
+| Missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`   | Per-agent skip in lifecycle helper                                                            |
+| `home` / `full` filesystem options               | Removed — OpenShell upload not suited for broad trees (#2539)                                 |
+| `NETWORK_ACCESS_LEVEL.UNRESTRICTED` on OpenShell | Unrestricted disabled in create wizard when runtime is openshell                              |
+| Goose + Ollama                                   | Skipped until issue #1780 fixed                                                               |
+| Windows + custom mounts in `[05]`                | Live host↔sandbox sync skipped — Podman uploads into a volume; only path presence is asserted |
 
 ## Adding a New Sandbox Scenario
 
