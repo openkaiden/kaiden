@@ -21,28 +21,30 @@ import { inject, injectable } from 'inversify';
 import { CliToolRegistry } from '/@/plugin/cli-tool-registry.js';
 import { Exec } from '/@/plugin/util/exec.js';
 
+/** Backend the image is built with. `container` is macOS only; `vm` is macOS on Apple Silicon only. */
+export type BuildImageRuntime = 'podman' | 'docker' | 'container' | 'vm';
+
 export interface BuildImageOptions {
-  agent?: string;
-  inference?: string;
-  endpoint?: string;
-  model?: string;
-  config?: string;
-  /** Working directory for the process. The tool reads `.kaiden/workspace.json` from here. */
+  /** Backend to build the image with. */
+  runtime: BuildImageRuntime;
+  /** Project image to build from (name, tag, or digest). */
+  from: string;
+  /** OCI addon images copied into the built image, applied in order. */
+  addons?: string[];
+  /** Working directory for the process. */
   cwd?: string;
 }
 
 /**
- * Wrapper around the `openshell-image-builder` CLI binary.
+ * Wrapper around the `openshell-build-image` CLI binary.
  *
  * Usage:
- *   openshell-image-builder [OPTIONS] <TAG>
+ *   openshell-build-image [OPTIONS] --runtime <RUNTIME> --from <IMAGE> <TAG>
  *
  * Options:
- *   --agent <AGENT>         Agent to install (claude, opencode)
- *   --inference <INFERENCE>  Inference provider (anthropic, vertexai, ollama, openai)
- *   --endpoint <URL>        Override inference provider URL
- *   --model <MODEL>         Default model for the agent
- *   --config <DIR>          Config directory containing config.toml
+ *   --runtime <RUNTIME>     Backend to build the image with (podman, docker, container, vm)
+ *   --from <IMAGE>          Project image to build from (name, tag, or digest)
+ *   --addon <IMAGE>         OCI addon image to copy into the built image (repeatable, in order)
  *   -v / -vv                Log verbosity
  */
 @injectable()
@@ -59,7 +61,7 @@ export class OpenshellImageBuilder {
     if (tool?.path) {
       return tool.path;
     }
-    return 'openshell-image-builder';
+    return 'openshell-build-image';
   }
 
   async getVersion(): Promise<string> {
@@ -69,28 +71,16 @@ export class OpenshellImageBuilder {
       return result.stdout.trim();
     } catch (err: unknown) {
       const detail = err instanceof Error ? err.message : String(err);
-      console.error(`openshell-image-builder failed: ${cliPath} --version — ${detail}`);
+      console.error(`openshell-build-image failed: ${cliPath} --version — ${detail}`);
       throw new Error(detail);
     }
   }
 
-  async buildImage(tag: string, options: BuildImageOptions = {}): Promise<void> {
-    const args: string[] = [];
+  async buildImage(tag: string, options: BuildImageOptions): Promise<void> {
+    const args: string[] = ['--runtime', options.runtime, '--from', options.from];
 
-    if (options.config) {
-      args.push('--config', options.config);
-    }
-    if (options.agent) {
-      args.push('--agent', options.agent);
-    }
-    if (options.inference) {
-      args.push('--inference', options.inference);
-    }
-    if (options.endpoint) {
-      args.push('--endpoint', options.endpoint);
-    }
-    if (options.model) {
-      args.push('--model', options.model);
+    for (const addon of options.addons ?? []) {
+      args.push('--addon', addon);
     }
 
     args.push(tag);
@@ -101,7 +91,7 @@ export class OpenshellImageBuilder {
       await this.exec.exec(cliPath, args, { cwd: options.cwd });
     } catch (err: unknown) {
       const detail = err instanceof Error ? err.message : String(err);
-      console.error(`openshell-image-builder failed: ${cliPath} ${args.join(' ')} — ${detail}`);
+      console.error(`openshell-build-image failed: ${cliPath} ${args.join(' ')} — ${detail}`);
       throw new Error(detail);
     }
   }
