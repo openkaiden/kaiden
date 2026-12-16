@@ -34,7 +34,7 @@ import { notificationQueue } from '/@/stores/notifications';
 import type { NotificationCard } from '/@api/notification';
 import type { GatewayInfo, GatewaySandboxes } from '/@api/openshell-gateway-info';
 
-import AgentWorkspaceList from './AgentWorkspaceList.svelte';
+import AgentSandboxList from './AgentSandboxList.svelte';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -46,13 +46,13 @@ beforeEach(() => {
 });
 
 test('Expect empty screen when no workspaces', () => {
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   expect(screen.getByText('No agent sandboxes')).toBeInTheDocument();
 });
 
 test('Expect stat cards show zero counts when empty', () => {
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const activeCard = screen.getByText('Active Sessions').closest('div')!;
   const totalCard = screen.getByText('Total Sessions').closest('div')!;
@@ -92,7 +92,7 @@ test('Expect stat cards show correct counts with workspaces', () => {
   ];
   openshellSandboxes.set(workspaces);
 
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   expect(screen.getByText('api-refactor')).toBeInTheDocument();
   expect(screen.getByText('frontend-redesign')).toBeInTheDocument();
@@ -106,13 +106,13 @@ test('Expect stat cards show correct counts with workspaces', () => {
 });
 
 test('Expect page title to be Agentic Workspaces', () => {
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   expect(screen.getByText('Agentic Sandboxes')).toBeInTheDocument();
 });
 
 test('Expect NotificationsBox to be hidden when there are no notifications', () => {
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const notificationsBox = screen.queryByLabelText('Notifications Box');
   expect(notificationsBox).not.toBeInTheDocument();
@@ -129,14 +129,14 @@ test('Expect NotificationsBox to be visible when there are highlighted notificat
   };
   notificationQueue.set([notification]);
 
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const notificationsBox = screen.queryByLabelText('Notifications Box');
   expect(notificationsBox).toBeInTheDocument();
 });
 
 test('Expect gateway filter dropdown is not shown when there is only one connected gateway', async () => {
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
   openshellGateways.set([
     {
       canStop: false,
@@ -168,7 +168,7 @@ test('Expect gateway filter dropdown is shown when there are multiple connected 
     },
   ];
 
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
   openshellGateways.set(gateways);
 
   const dropdown = await screen.findByLabelText('Filter by gateway');
@@ -187,7 +187,7 @@ test('Expect selecting a gateway filters the workspace list', async () => {
     },
   ];
 
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
   openshellGateways.set([
     {
       canStop: false,
@@ -229,7 +229,7 @@ test('Expect "All" option shows all workspaces', async () => {
     },
   ];
 
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
   openshellGateways.set([
     {
       canStop: false,
@@ -273,7 +273,7 @@ test('Expect checkboxes rendered for each workspace', async () => {
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const checkboxes = screen.getAllByRole('checkbox', { name: 'Toggle openshell-workspaces' });
   expect(checkboxes).toHaveLength(2);
@@ -293,7 +293,7 @@ test('Expect checkbox disabled for workspace in Deleting phase', async () => {
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const checkboxes = screen.getAllByRole('checkbox', { name: 'Toggle openshell-workspaces' });
   expect(checkboxes).toHaveLength(2);
@@ -310,7 +310,7 @@ test('Expect bulk delete button appears after selecting a workspace', async () =
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   expect(screen.queryByRole('button', { name: /Delete .* selected items/ })).not.toBeInTheDocument();
 
@@ -330,7 +330,7 @@ test('Expect user confirmation for bulk delete when required', async () => {
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const checkbox = screen.getByRole('checkbox', { name: 'Toggle openshell-workspaces' });
   await fireEvent.click(checkbox);
@@ -363,7 +363,7 @@ test('Expect bulk delete sets actionError on failed workspaces only', async () =
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const checkboxes = screen.getAllByRole('checkbox', { name: 'Toggle openshell-workspaces' });
   await fireEvent.click(checkboxes[0]);
@@ -411,7 +411,7 @@ test('Expect failed workspaces to stay selected after bulk delete', async () => 
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   const checkboxes = screen.getAllByRole('checkbox', { name: 'Toggle openshell-workspaces' });
   await fireEvent.click(checkboxes[0]);
@@ -447,7 +447,7 @@ test('Expect selection to be kept when an action error is set on another workspa
   ];
 
   openshellSandboxes.set(workspaces);
-  render(AgentWorkspaceList);
+  render(AgentSandboxList);
 
   await fireEvent.click(screen.getAllByRole('checkbox', { name: 'Toggle openshell-workspaces' })[0]);
   expect(screen.getByRole('button', { name: 'Delete 1 selected items' })).toBeInTheDocument();

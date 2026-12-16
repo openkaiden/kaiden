@@ -18,8 +18,8 @@
 
 import { get } from 'svelte/store';
 
-import { agentWorkspaceValidator } from '/@/kaiden/lib/agent-workspaces/agent-workspace-validator';
-import type { CustomMount } from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceCreateStepFileSystem.svelte';
+import { agentSandboxValidator } from '/@/kaiden/lib/agent-sandboxes/agent-sandbox-validator';
+import type { CustomMount } from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreateStepFileSystem.svelte';
 import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
@@ -147,7 +147,7 @@ function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
 export function applyProjectToDraft(project: SandboxTemplateInfo): void {
   wizard.draft.selectedProjectId = project.id;
   wizard.draft.sourcePath = project.folder;
-  wizard.draft.sessionName = agentWorkspaceValidator.sanitizeDns1123Label(project.name);
+  wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(project.name);
   wizard.draft.nameManuallyEdited = true;
   wizard.draft.selectedSkillIds = [...project.skills];
   wizard.draft.selectedMcpIds = [...project.mcpServers];

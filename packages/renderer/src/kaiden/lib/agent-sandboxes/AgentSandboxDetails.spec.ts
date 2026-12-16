@@ -27,7 +27,7 @@ import { clearSandboxPendingAction, openshellSandboxes } from '/@/kaiden/stores/
 import type { AgentSandboxConfiguration } from '/@api/agent-sandbox-info';
 import type { GatewaySandboxes } from '/@api/openshell-gateway-info';
 
-import AgentWorkspaceDetails from './AgentWorkspaceDetails.svelte';
+import AgentSandboxDetails from './AgentSandboxDetails.svelte';
 
 vi.mock(import('tinro'));
 
@@ -69,7 +69,7 @@ beforeEach(() => {
 });
 
 test('Expect page title to use workspace overview name', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByText('api-refactor')).toBeInTheDocument();
@@ -77,13 +77,13 @@ test('Expect page title to use workspace overview name', async () => {
 });
 
 test('Expect getAgentWorkspaceConfiguration called with workspace id', () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   expect(window.getAgentWorkspaceConfiguration).toHaveBeenCalledWith('ws-1');
 });
 
 test('Expect Overview tab is present', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByText('Overview')).toBeInTheDocument();
@@ -91,7 +91,7 @@ test('Expect Overview tab is present', async () => {
 });
 
 test(`Expect Agent's Terminal and Shell Terminal tabs are present`, async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByText(`Agent's Terminal`)).toBeInTheDocument();
@@ -100,7 +100,7 @@ test(`Expect Agent's Terminal and Shell Terminal tabs are present`, async () => 
 });
 
 test('Expect workspace summary with project is resolved from the store', () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   const storeValue = [workspaceSummary];
   openshellSandboxes.set(storeValue);
@@ -112,7 +112,7 @@ test('Expect workspace summary with project is resolved from the store', () => {
 test('Expect page shell renders when configuration fetch fails', async () => {
   vi.mocked(window.getAgentWorkspaceConfiguration).mockRejectedValue(new Error('EACCES: permission denied'));
 
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
@@ -121,7 +121,7 @@ test('Expect page shell renders when configuration fetch fails', async () => {
 });
 
 test('Expect remove button is rendered', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
@@ -129,7 +129,7 @@ test('Expect remove button is rendered', async () => {
 });
 
 test('Expect confirmation dialog shown when remove button clicked', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
@@ -144,7 +144,7 @@ test('Expect confirmation dialog shown when remove button clicked', async () => 
 test('Expect workspace removed and navigated to list when user confirms', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
@@ -163,7 +163,7 @@ test('Expect workspace removed and navigated to list when user confirms', async 
 test('Expect workspace not removed when user cancels', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
 
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
@@ -177,7 +177,7 @@ test('Expect workspace not removed when user cancels', async () => {
 });
 
 test('Expect terminal button is rendered', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Open Terminal' })).toBeInTheDocument();
@@ -185,7 +185,7 @@ test('Expect terminal button is rendered', async () => {
 });
 
 test('Expect clicking terminal button navigates to terminal tab', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Open Terminal' })).toBeInTheDocument();
@@ -198,7 +198,7 @@ test('Expect clicking terminal button navigates to terminal tab', async () => {
 });
 
 test('Expect clicking terminal redirects to terminal', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Open Terminal' })).toBeInTheDocument();
@@ -214,7 +214,7 @@ test('Expect navigation even when removal fails', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
   vi.mocked(window.removeAgentWorkspace).mockRejectedValue(new Error('removal failed'));
 
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Remove Sandbox' })).toBeInTheDocument();
@@ -231,7 +231,7 @@ test('Expect navigation even when removal fails', async () => {
 });
 
 test('Expect files tab is not present', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.queryByText('Files')).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ test('Expect files tab is not present', async () => {
 });
 
 test('Expect settings tab is present', async () => {
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
     expect(screen.getByText('Settings')).toBeInTheDocument();
@@ -257,7 +257,7 @@ test.each([
   { phase: 'Stopped', name: 'Start Sandbox' },
 ] as const)('Expect $name button for phase $phase', async ({ phase, name }) => {
   setWorkspacePhase(phase);
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   expect(await screen.findByRole('button', { name })).toBeEnabled();
 });
@@ -272,7 +272,7 @@ test.each([
   'Completed',
 ] as const)('Expect start/stop button disabled while phase is %s', async phase => {
   setWorkspacePhase(phase);
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   const button = await screen.findByRole('button', { name: /^(Start|Stop) Sandbox$/ });
   expect(button).toBeDisabled();
@@ -280,7 +280,7 @@ test.each([
 
 test.each(['Starting', 'Stopping'] as const)('Expect terminal button disabled while phase is %s', async phase => {
   setWorkspacePhase(phase);
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   expect(await screen.findByRole('button', { name: 'Open Terminal' })).toBeDisabled();
 });
@@ -291,14 +291,14 @@ test.each([
   'Suspending',
 ] as const)('Expect terminal button enabled while phase is %s', async phase => {
   setWorkspacePhase(phase);
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   expect(await screen.findByRole('button', { name: 'Open Terminal' })).toBeEnabled();
 });
 
 test('Expect start/stop action comes after the terminal action', async () => {
   setWorkspacePhase('Ready');
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   expect(await screen.findByRole('button', { name: 'Open Terminal' })).toBeInTheDocument();
   const actionLabels = screen
@@ -310,7 +310,7 @@ test('Expect start/stop action comes after the terminal action', async () => {
 test('Expect clicking stop button stops the sandbox on its gateway', async () => {
   vi.mocked(window.stopOpenshellSandbox).mockImplementation(async () => setWorkspacePhase('Stopping'));
   setWorkspacePhase('Ready');
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await fireEvent.click(await screen.findByRole('button', { name: 'Stop Sandbox' }));
 
@@ -322,7 +322,7 @@ test('Expect clicking stop button stops the sandbox on its gateway', async () =>
 test('Expect clicking start button starts the sandbox on its gateway', async () => {
   vi.mocked(window.startOpenshellSandbox).mockImplementation(async () => setWorkspacePhase('Starting'));
   setWorkspacePhase('Stopped');
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await fireEvent.click(await screen.findByRole('button', { name: 'Start Sandbox' }));
 
@@ -337,7 +337,7 @@ test('Expect terminal button disabled from the stop request until the sandbox ph
     () => new Promise<void>(resolve => (resolveStop = resolve)),
   );
   setWorkspacePhase('Ready');
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   const stopButton = await screen.findByRole('button', { name: 'Stop Sandbox' });
   await fireEvent.click(stopButton);
@@ -361,7 +361,7 @@ test('Expect terminal button disabled from the stop request until the sandbox ph
 test('Expect error dialog and re-enabled button when start fails', async () => {
   vi.mocked(window.startOpenshellSandbox).mockRejectedValue(new Error('start failed'));
   setWorkspacePhase('Stopped');
-  render(AgentWorkspaceDetails, { workspaceId: 'ws-1' });
+  render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await fireEvent.click(await screen.findByRole('button', { name: 'Start Sandbox' }));
 

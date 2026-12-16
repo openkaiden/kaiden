@@ -24,7 +24,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
 import { AGENT_LABEL } from '/@api/openshell-gateway-info';
 
-import AgentWorkspaceStatCards from './AgentWorkspaceStatCards.svelte';
+import AgentSandboxStatCards from './AgentSandboxStatCards.svelte';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -48,14 +48,14 @@ test('should display count of unique configured agents', async () => {
     makeSandbox({ id: 'sb-4' }),
   ];
 
-  render(AgentWorkspaceStatCards, { sandboxes });
+  render(AgentSandboxStatCards, { sandboxes });
 
   const agentCard = screen.getByText('Configured Agents').parentElement!;
   await vi.waitFor(() => expect(agentCard).toHaveTextContent('2'));
 });
 
 test('should display 0 configured agents when no labels present', async () => {
-  render(AgentWorkspaceStatCards, { sandboxes: [makeSandbox()] });
+  render(AgentSandboxStatCards, { sandboxes: [makeSandbox()] });
 
   const agentCard = screen.getByText('Configured Agents').parentElement!;
   await vi.waitFor(() => expect(agentCard).toHaveTextContent('0'));

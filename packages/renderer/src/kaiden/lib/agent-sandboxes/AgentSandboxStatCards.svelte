@@ -5,7 +5,7 @@ import { Icon } from '@podman-desktop/ui-svelte/icons';
 import Card from '/@/kaiden/lib/components/Card.svelte';
 import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
 
-import { getAgentId } from './workspace-utils';
+import { getAgentId } from './sandbox-utils';
 
 interface Props {
   sandboxes: SandboxInfoWithGateway[];

@@ -48,7 +48,7 @@ import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 import type { SkillInfo } from '/@api/skill/skill-info';
 
-import AgentWorkspaceCreate from './AgentWorkspaceCreate.svelte';
+import AgentSandboxCreate from './AgentSandboxCreate.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/agents'));
@@ -200,13 +200,13 @@ beforeEach(() => {
 });
 
 test('Expect page title displayed', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByText('Create Coding Agent Sandbox')).toBeInTheDocument();
 });
 
 test('Expect wizard stepper rendered with all five step labels', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('navigation', { name: 'Wizard progress' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sandbox step' })).toBeInTheDocument();
@@ -217,32 +217,32 @@ test('Expect wizard stepper rendered with all five step labels', () => {
 });
 
 test('Expect workspace step content shown on initial render', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('heading', { name: 'Sandbox' })).toBeInTheDocument();
   expect(screen.getByText(/Point to a local project folder/)).toBeInTheDocument();
 });
 
 test('Expect source input rendered with correct placeholder', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByPlaceholderText('/path/to/project')).toBeInTheDocument();
 });
 
 test('Expect workspace name input rendered', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByPlaceholderText('e.g., front-refactor')).toBeInTheDocument();
 });
 
 test('Expect description section is collapsed by default', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.queryByRole('textbox', { name: 'Description' })).not.toBeInTheDocument();
 });
 
 test('Expect description section expands when toggle clicked', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.click(screen.getByRole('button', { name: /Description/ }));
 
@@ -250,7 +250,7 @@ test('Expect description section expands when toggle clicked', async () => {
 });
 
 test('Expect workspace name auto-suggested from source path', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-project' },
@@ -260,7 +260,7 @@ test('Expect workspace name auto-suggested from source path', async () => {
 });
 
 test('Expect gateway selector hidden when only one gateway is available', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 });
@@ -284,7 +284,7 @@ test('Expect gateway selector defaults to the active OpenShell gateway when mult
       gatewayState: { reachable: true, health: 'healthy', compatible: true },
     },
   ]);
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -320,7 +320,7 @@ test('Expect selected gateway included when creating a workspace', async () => {
       gatewayState: { reachable: true, health: 'healthy', compatible: true },
     },
   ]);
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'remote' } });
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -337,7 +337,7 @@ test('does not offer gateways while their reachability state is unavailable', ()
     { canStop: false, canStart: false, name: 'remote', endpoint: 'https://remote.example.com', active: false },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.queryByRole('option', { name: /local/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /remote/ })).not.toBeInTheDocument();
@@ -371,7 +371,7 @@ test('does not offer unreachable gateways for workspace creation', () => {
     },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('option', { name: /local/ })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: /remote/ })).toBeInTheDocument();
@@ -417,7 +417,7 @@ test('does not offer version-incompatible gateways for workspace creation', () =
     },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('option', { name: /compatible-1/ })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: /compatible-2/ })).toBeInTheDocument();
@@ -444,7 +444,7 @@ test('user-selected gateway is preserved across store updates', async () => {
       gatewayState: { reachable: true, health: 'healthy', compatible: true },
     },
   ]);
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   const gatewaySelector = screen.getByRole('combobox');
   expect(gatewaySelector).toHaveValue('local');
@@ -503,7 +503,7 @@ test('falls back to active gateway when selected gateway becomes unreachable', a
       gatewayState: { reachable: true, health: 'healthy', compatible: true },
     },
   ]);
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'remote' } });
   expect(screen.getByRole('combobox')).toHaveValue('remote');
@@ -551,7 +551,7 @@ test('clears selected gateway when all gateways become unreachable', async () =>
       gatewayState: { reachable: true, health: 'healthy', compatible: true },
     },
   ]);
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(wizard.draft.selectedGateway).toBe('local');
 
@@ -572,19 +572,19 @@ test('clears selected gateway when all gateways become unreachable', async () =>
 });
 
 test('Expect Continue button rendered on step 1', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
 });
 
 test('Expect Continue button disabled when source is empty', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
 });
 
 test('Expect Continue button enabled when name and source are filled', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -594,7 +594,7 @@ test('Expect Continue button enabled when name and source are filled', async () 
 });
 
 test('Expect Continue button enabled when sourcePath is empty but workspace name is filled', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), {
     target: { value: 'my-sandbox' },
@@ -604,7 +604,7 @@ test('Expect Continue button enabled when sourcePath is empty but workspace name
 });
 
 test('Expect whitespace-only sourcePath sent as undefined to createAgentWorkspace', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '   ' },
@@ -624,7 +624,7 @@ test('Expect whitespace-only sourcePath sent as undefined to createAgentWorkspac
 });
 
 test('Expect Continue button disabled when workspace name exceeds hostname limit', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -638,7 +638,7 @@ test('Expect Continue button disabled when workspace name exceeds hostname limit
 });
 
 test('Expect basename-derived name sanitized to fit hostname limit', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: `/home/user/${'a'.repeat(20)}` },
@@ -649,7 +649,7 @@ test('Expect basename-derived name sanitized to fit hostname limit', async () =>
 });
 
 test('Expect use-all-defaults button on step 1', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -659,31 +659,31 @@ test('Expect use-all-defaults button on step 1', async () => {
 });
 
 test('Expect use-all-defaults button disabled on step 1 when source is empty', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('button', { name: 'Use all defaults and create sandbox' })).toBeDisabled();
 });
 
 test('Expect Cancel button always visible', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
 });
 
 test('Expect Back button not visible on first step', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
 });
 
 test('Expect sandbox security message displayed with step counter', () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   expect(screen.getByText(/Step 1 of 5 · Sandbox will run in a secured environment/)).toBeInTheDocument();
 });
 
 test('Expect navigating to agent & model step shows coding agent options', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -698,7 +698,7 @@ test('Expect navigating to agent & model step shows coding agent options', async
 });
 
 test('Expect Start Workspace button visible on last step', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -713,7 +713,7 @@ test('Expect Start Workspace button visible on last step', async () => {
 });
 
 test('Expect custom mounts section shown when Custom Paths selected on filesystem step', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -750,7 +750,7 @@ async function expandCustomize(): Promise<void> {
 }
 
 test('Expect summary card and customize toggle on tools & secrets step', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
 
@@ -761,7 +761,7 @@ test('Expect summary card and customize toggle on tools & secrets step', async (
 });
 
 test('Expect secrets section visible after expanding customize', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -771,7 +771,7 @@ test('Expect secrets section visible after expanding customize', async () => {
 });
 
 test('Expect secrets empty state shown when vault is empty', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -825,7 +825,7 @@ test('Expect secrets listed from the selected gateway', async () => {
         ],
   );
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'remote' } });
   await navigateToToolsSecretsStep();
@@ -849,7 +849,7 @@ test('Expect stale secret selections cleared and Continue disabled while gateway
   );
   wizard.draft.selectedSecretIds = ['local-only-secret'];
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
 
@@ -864,7 +864,7 @@ test('Expect stale secret selections cleared and Continue disabled while gateway
 });
 
 test('Expect Open Vault button navigates to secret vault', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -874,7 +874,7 @@ test('Expect Open Vault button navigates to secret vault', async () => {
 });
 
 test('Expect skills section visible after expanding customize', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -884,7 +884,7 @@ test('Expect skills section visible after expanding customize', async () => {
 });
 
 test('Expect skills empty state shown when no skills available', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -911,7 +911,7 @@ test('Expect skills listed when store has entries', async () => {
     },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -935,7 +935,7 @@ test.each([
     },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -962,7 +962,7 @@ test('Expect disabled skills excluded from wizard checklist', async () => {
     },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -990,7 +990,7 @@ test('Expect createAgentWorkspace excludes disabled skill paths', async () => {
   ]);
   wizard.draft.selectedSkillIds = ['kubernetes'];
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1005,7 +1005,7 @@ test('Expect createAgentWorkspace excludes disabled skill paths', async () => {
 });
 
 test('Expect Manage Skills button navigates to skills page', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -1033,7 +1033,7 @@ test('Expect createAgentWorkspace called with skill paths', async () => {
   ]);
   wizard.draft.selectedSkillIds = ['kubernetes', 'code-review'];
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1048,7 +1048,7 @@ test('Expect createAgentWorkspace called with skill paths', async () => {
 });
 
 test('Expect createAgentWorkspace called without skills when none available', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1081,7 +1081,7 @@ test('Expect createAgentWorkspace called with secret ids when vault has entries'
   ]);
   wizard.draft.selectedSecretIds = ['github-token', 'anthropic-key'];
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1096,7 +1096,7 @@ test('Expect createAgentWorkspace called with secret ids when vault has entries'
 });
 
 test('Expect createAgentWorkspace called without secrets when vault is empty', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1111,7 +1111,7 @@ test('Expect createAgentWorkspace called without secrets when vault is empty', a
 });
 
 test('Expect Knowledges section visible after expanding customize', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -1121,7 +1121,7 @@ test('Expect Knowledges section visible after expanding customize', async () => 
 });
 
 test('Expect Knowledges empty state shown when no knowledge bases available', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -1145,7 +1145,7 @@ test('Expect knowledge bases listed with provider display name and source count'
     },
   ]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -1156,7 +1156,7 @@ test('Expect knowledge bases listed with provider display name and source count'
 });
 
 test('Expect Manage Knowledges button navigates to rag environments page', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToToolsSecretsStep();
   await expandCustomize();
@@ -1176,7 +1176,7 @@ async function navigateToNetworkingStep(): Promise<void> {
 }
 
 test('Expect networking step shows Network Policy heading', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1185,7 +1185,7 @@ test('Expect networking step shows Network Policy heading', async () => {
 });
 
 test('Expect three network options rendered with Agent mode disabled and Unrestricted absent', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1198,7 +1198,7 @@ test('Expect three network options rendered with Agent mode disabled and Unrestr
 });
 
 test('Expect clicking disabled Agent mode does not change selection', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1209,7 +1209,7 @@ test('Expect clicking disabled Agent mode does not change selection', async () =
 });
 
 test('Expect Developer Preset selected by default on networking step', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1218,7 +1218,7 @@ test('Expect Developer Preset selected by default on networking step', async () 
 });
 
 test('Expect selecting Deny All updates the radio', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1231,7 +1231,7 @@ test('Expect selecting Deny All updates the radio', async () => {
 test('Expect default agent from onboarding.defaultWorkspaceSettings when valid', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'claude' });
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1249,7 +1249,7 @@ test('Expect default agent from onboarding.defaultWorkspaceSettings when valid',
 test('Expect default agent falls back to opencode when setting is empty', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: '' });
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1270,7 +1270,7 @@ test('Expect default agent falls back to opencode when setting is empty', async 
 test('Expect default agent falls back to opencode when setting is unknown value', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'unknown-agent' });
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1285,7 +1285,7 @@ test('Expect default agent falls back to opencode when setting is unknown value'
 });
 
 test('Expect createAgentWorkspace called with deny network when blocked selected', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Deny All' }));
@@ -1299,7 +1299,7 @@ test('Expect createAgentWorkspace called with deny network when blocked selected
 });
 
 test('Expect createAgentWorkspace called without network when agent_mode selected', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Agent mode' }));
@@ -1323,7 +1323,7 @@ test('Expect default model from onboarding.defaultWorkspaceSettings when valid',
   });
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1342,7 +1342,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings has no mo
   vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'opencode' });
   setProviders([mockAnthropicProvider, mockOllamaProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1359,7 +1359,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings has no mo
 test('Expect use-all-defaults button disabled when no model available', async () => {
   setProviders([]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1371,7 +1371,7 @@ test('Expect use-all-defaults button disabled when no model available', async ()
 test('Expect Continue button disabled on agent & model step when no model available', async () => {
   setProviders([]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1382,7 +1382,7 @@ test('Expect Continue button disabled on agent & model step when no model availa
 });
 
 test('Expect Start Workspace button disabled when no model available', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1404,7 +1404,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings is undefi
   vi.mocked(window.getConfigurationValue).mockResolvedValue(undefined);
   setProviders([mockOllamaProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1419,7 +1419,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings is undefi
 });
 
 test('Expect custom hosts input shown when Deny All is selected on networking step', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Deny All' }));
@@ -1429,7 +1429,7 @@ test('Expect custom hosts input shown when Deny All is selected on networking st
 });
 
 test('Expect custom hosts pre-populated with registry hosts when Developer Preset is selected', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1440,7 +1440,7 @@ test('Expect custom hosts pre-populated with registry hosts when Developer Prese
 });
 
 test('Expect createAgentWorkspace called with registry hosts plus custom host for Developer Preset', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1481,7 +1481,7 @@ test('Expect createAgentWorkspace splits MCP servers into remote and command ent
   ]);
   wizard.draft.selectedMcpIds = ['mcp-remote', 'mcp-pkg'];
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1512,7 +1512,7 @@ describe('host presets', () => {
   });
 
   test('Expect registered presets listed with their hosts and none selected', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
 
@@ -1523,7 +1523,7 @@ describe('host presets', () => {
   });
 
   test('Expect ids of the selected presets passed to createAgentWorkspace', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
     await fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
@@ -1538,7 +1538,7 @@ describe('host presets', () => {
   });
 
   test('Expect no preset passed to createAgentWorkspace when none is selected', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
     await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
@@ -1547,7 +1547,7 @@ describe('host presets', () => {
   });
 
   test('Expect selected presets not passed to createAgentWorkspace when the network is not restricted', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
     await fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
@@ -1561,7 +1561,7 @@ describe('host presets', () => {
 });
 
 test('Expect createAgentWorkspace called with custom hosts only for Deny All with custom host', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Deny All' }));
@@ -1579,7 +1579,7 @@ test('Expect createAgentWorkspace called with custom hosts only for Deny All wit
 });
 
 test('Expect Add Another Host button adds a new input field', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1591,7 +1591,7 @@ test('Expect Add Another Host button adds a new input field', async () => {
 });
 
 test('Expect Remove button removes a registry host', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1603,7 +1603,7 @@ test('Expect Remove button removes a registry host', async () => {
 });
 
 test('Expect createAgentWorkspace called without removed registry host for Developer Preset', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1618,7 +1618,7 @@ test('Expect createAgentWorkspace called without removed registry host for Devel
 });
 
 test('Expect Deny All resets to empty host list when switching from Developer Preset', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
 
@@ -1653,7 +1653,7 @@ test('Expect createAgentWorkspace called with sandboxConfiguration from settings
   });
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1691,7 +1691,7 @@ test('Expect sandboxConfiguration undefined when no settings for selected agent'
   });
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1719,7 +1719,7 @@ test('Expect sandboxConfiguration looked up by agent id directly', async () => {
   });
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1755,7 +1755,7 @@ test('Expect tilde mount paths normalized to $HOME in sandboxConfiguration', asy
   });
   setProviders([mockAnthropicProvider]);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1788,7 +1788,7 @@ async function navigateToFileSystemStep(): Promise<void> {
 }
 
 test('Expect createAgentWorkspace called without mounts when workspace (default) file access selected', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1803,7 +1803,7 @@ test('Expect createAgentWorkspace called without mounts when workspace (default)
 });
 
 test('Expect createAgentWorkspace called with custom mounts when Custom Paths selected', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Custom Paths' }));
@@ -1826,7 +1826,7 @@ test('Expect createAgentWorkspace called with custom mounts when Custom Paths se
 });
 
 test('Expect createAgentWorkspace called with ro:true when read-only toggled for custom mount', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Custom Paths' }));
@@ -1847,7 +1847,7 @@ test('Expect createAgentWorkspace called with ro:true when read-only toggled for
 });
 
 test('Expect custom mount defaults target to the host folder name when target is empty', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Custom Paths' }));
@@ -1867,7 +1867,7 @@ test('Expect custom mount defaults target to the host folder name when target is
 });
 
 test('Expect custom mount strips trailing separators when deriving target from host', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Custom Paths' }));
@@ -1887,7 +1887,7 @@ test('Expect custom mount strips trailing separators when deriving target from h
 });
 
 test('Expect custom mount derives correct basename from Windows backslash host path', async () => {
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Custom Paths' }));
@@ -1909,7 +1909,7 @@ test('Expect custom mount derives correct basename from Windows backslash host p
 test('Expect checkAgentWorkspaceConfigExists called when source path is entered', async () => {
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(false);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -1923,7 +1923,7 @@ test('Expect checkAgentWorkspaceConfigExists called when source path is entered'
 test('Expect config-exists notification shown when existing config detected', async () => {
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -1938,7 +1938,7 @@ test('Expect config-exists notification shown when existing config detected', as
 test('Expect config-exists notification not shown when no existing config', async () => {
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(false);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/new-project' },
@@ -1953,7 +1953,7 @@ test('Expect config-exists notification not shown when no existing config', asyn
 test('Expect Start workspace as-is calls createAgentWorkspace with model', async () => {
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -1984,7 +1984,7 @@ test('Expect Start workspace as-is button disabled when no model available', asy
   setProviders([]);
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -2000,7 +2000,7 @@ test('Expect Start workspace as-is button disabled when no model available', asy
 test('Expect startWorkspace passes replaceConfig when configAction is replace and config exists', async () => {
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -2023,7 +2023,7 @@ test('Expect startWorkspace passes replaceConfig when configAction is replace an
 test('Expect startWorkspace does not pass replaceConfig when configAction is merge', async () => {
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -2046,7 +2046,7 @@ test('Expect draft preserved when startAsIs fails', async () => {
   vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -2066,7 +2066,7 @@ test('Expect draft preserved when startWorkspace fails', async () => {
   vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -2091,7 +2091,7 @@ test('Expect error dialog shown when createAgentWorkspace fails from Start Works
   vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('sandbox init failed'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -2118,7 +2118,7 @@ test('Expect navigation still called when startAsIs fails', async () => {
   vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
   vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/existing-project' },
@@ -2139,7 +2139,7 @@ test('Expect navigation still called when startWorkspace fails', async () => {
   vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
-  render(AgentWorkspaceCreate);
+  render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
     target: { value: '/home/user/my-repo' },
@@ -2177,14 +2177,14 @@ describe('when projects exist', () => {
   });
 
   test('Expect wizard still has five steps when projects exist', () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     expect(screen.getByText(/Step 1 of 5/)).toBeInTheDocument();
   });
 
   test('project handoff shows the selection and preserves edits when project data changes', async () => {
     initializeDraftFromProject(sampleProject);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     expect(screen.getByRole('option', { name: /My App/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByPlaceholderText('/path/to/project')).toHaveValue(sampleProject.folder);
@@ -2198,13 +2198,13 @@ describe('when projects exist', () => {
   });
 
   test('Expect Saved project accordion visible on workspace step', () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     expect(screen.getByRole('button', { name: /Saved project/ })).toBeInTheDocument();
   });
 
   test('Expect project selection cards rendered after expanding accordion', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
 
@@ -2213,7 +2213,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect selecting a project pre-fills source path', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2222,7 +2222,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect selecting a project pre-fills session name', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2231,7 +2231,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect createAgentWorkspace called with template id', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2246,7 +2246,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect createAgentWorkspace called without template when None selected', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2265,7 +2265,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect selecting a project populates draft skill ids', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2274,7 +2274,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect selecting a project populates draft MCP ids', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2283,7 +2283,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect selecting a project populates draft secret ids', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2292,7 +2292,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect selecting a project maps deny network with custom hosts to blocked mode', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2302,7 +2302,7 @@ describe('when projects exist', () => {
   });
 
   test('Expect clearing project resets draft fields', async () => {
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2324,7 +2324,7 @@ describe('when projects exist', () => {
       { id: 'mcp-1', name: 'MCP One', description: '', url: '', infos: {}, tools: {} } as MCPRemoteServerInfo,
     ]);
 
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2350,7 +2350,7 @@ describe('project filesystem mapping', () => {
       registries: ['stale.example.com'],
     };
     setProjects([openNetProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2366,7 +2366,7 @@ describe('project filesystem mapping', () => {
       network: { mode: 'deny' },
     };
     setProjects([blockedProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2381,7 +2381,7 @@ describe('project filesystem mapping', () => {
       network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org'] },
     };
     setProjects([registryProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2397,7 +2397,7 @@ describe('project filesystem mapping', () => {
       network: { mode: 'deny', hosts: ['internal.corp.local'] },
     };
     setProjects([customHostsProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2413,7 +2413,7 @@ describe('project filesystem mapping', () => {
       network: { mode: 'deny', hosts: ['internal.corp.local'] },
     };
     setProjects([customHostsProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2433,7 +2433,7 @@ describe('project filesystem mapping', () => {
       network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org'] },
     };
     setProjects([registryProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2453,7 +2453,7 @@ describe('project filesystem mapping', () => {
       filesystem: { mode: 'custom', mounts: [{ host: '$HOME', target: '$HOME', ro: false }] },
     };
     setProjects([homeProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2469,7 +2469,7 @@ describe('project filesystem mapping', () => {
       filesystem: { mode: 'custom', mounts: [{ host: '/', target: '/', ro: false }] },
     };
     setProjects([rootProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2488,7 +2488,7 @@ describe('project filesystem mapping', () => {
       },
     };
     setProjects([customProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
@@ -2504,7 +2504,7 @@ describe('project filesystem mapping', () => {
       filesystem: { mode: 'project', mounts: [] },
     };
     setProjects([noMountProject]);
-    render(AgentWorkspaceCreate);
+    render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));

@@ -3,11 +3,11 @@ import { faChevronDown, faFolder, faFolderOpen, faInfoCircle, faRocket } from '@
 import { Button, Dropdown, Input } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
-import WorkspaceDescriptionField from '/@/kaiden/lib/agent-workspaces/WorkspaceDescriptionField.svelte';
+import SandboxDescriptionField from '/@/kaiden/lib/agent-sandboxes/SandboxDescriptionField.svelte';
 import type { GatewayInfo } from '/@api/openshell-gateway-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import { agentWorkspaceValidator } from './agent-workspace-validator';
+import { agentSandboxValidator } from './agent-sandbox-validator';
 
 interface Props {
   sourcePath: string;
@@ -74,7 +74,7 @@ let effectiveName = $derived(getEffectiveWorkspaceName(sessionName, sourcePath))
 let nameToValidate = $derived(nameManuallyEdited ? sessionName.trim() : effectiveName);
 let sessionNameError = $derived(
   nameToValidate || nameManuallyEdited
-    ? agentWorkspaceValidator.getSandboxNameValidationError(nameToValidate)
+    ? agentSandboxValidator.getSandboxNameValidationError(nameToValidate)
     : undefined,
 );
 let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
@@ -197,7 +197,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
         <label for="workspace-description" class="block text-xs text-[var(--pd-content-card-text)] opacity-60 mb-1.5">
           What should this sandbox focus on?
         </label>
-        <WorkspaceDescriptionField
+        <SandboxDescriptionField
           bind:value={description}
           placeholder="e.g. Debug the login timeout — reproduce issue #42 and propose a fix (optional, max 500 chars)"
         />

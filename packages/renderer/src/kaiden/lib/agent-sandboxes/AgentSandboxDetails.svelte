@@ -3,15 +3,15 @@ import { faArrowsRotate, faPlay, faStop, faTerminal, faTrash } from '@fortawesom
 import { ErrorMessage, Tab } from '@podman-desktop/ui-svelte';
 import { router } from 'tinro';
 
-import AgentWorkspaceDetailsOverview from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceDetailsOverview.svelte';
-import AgentWorkspaceDetailsSettings from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceDetailsSettings.svelte';
-import AgentWorkspaceTerminal from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceTerminal.svelte';
+import AgentSandboxDetailsOverview from '/@/kaiden/lib/agent-sandboxes/AgentSandboxDetailsOverview.svelte';
+import AgentSandboxDetailsSettings from '/@/kaiden/lib/agent-sandboxes/AgentSandboxDetailsSettings.svelte';
+import AgentSandboxTerminal from '/@/kaiden/lib/agent-sandboxes/AgentSandboxTerminal.svelte';
 import {
   getSandboxRunAction,
   isSandboxRunActionEnabled,
   isSandboxTransitioning,
   startOrStopSandbox,
-} from '/@/kaiden/lib/agent-workspaces/workspace-utils';
+} from '/@/kaiden/lib/agent-sandboxes/sandbox-utils';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import DetailsPage from '/@/lib/ui/DetailsPage.svelte';
@@ -161,16 +161,16 @@ function handleRemove(): void {
       {#if configurationError}
         <ErrorMessage error={configurationError} />
       {/if}
-      <AgentWorkspaceDetailsOverview {workspaceSummary} {configuration} />
+      <AgentSandboxDetailsOverview {workspaceSummary} {configuration} />
     </Route>
     <Route path="/terminal-agent" breadcrumb="Agent's Terminal" navigationHint="tab">
-      <AgentWorkspaceTerminal
+      <AgentSandboxTerminal
         workspaceId={workspaceId}
         bind:reconnectExhausted={agentTerminalReconnectExhausted}
         bind:reconnect={agentTerminalReconnect} />
     </Route>
     <Route path="/terminal-shell" breadcrumb="Shell Terminal" navigationHint="tab">
-      <AgentWorkspaceTerminal
+      <AgentSandboxTerminal
         workspaceId={workspaceId}
         kind="shell"
         bind:reconnectExhausted={shellTerminalReconnectExhausted}
@@ -180,7 +180,7 @@ function handleRemove(): void {
       <AgentWorkspaceDetailsFiles />
     </Route> -->
     <Route path="/settings" breadcrumb="Settings" navigationHint="tab">
-      <AgentWorkspaceDetailsSettings {workspaceId} {workspaceSummary} bind:configuration />
+      <AgentSandboxDetailsSettings {workspaceId} {workspaceSummary} bind:configuration />
     </Route>
   {/snippet}
 </DetailsPage>

@@ -21,7 +21,7 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import AgentWorkspaceCreateStepNetworking from './AgentWorkspaceCreateStepNetworking.svelte';
+import AgentSandboxCreateStepNetworking from './AgentSandboxCreateStepNetworking.svelte';
 
 const defaultProps = {
   selectedNetwork: 'registries',
@@ -37,20 +37,20 @@ beforeEach(() => {
 });
 
 test.each(['blocked', 'registries'])('Expect host presets shown in %s mode', selectedNetwork => {
-  render(AgentWorkspaceCreateStepNetworking, { ...defaultProps, selectedNetwork });
+  render(AgentSandboxCreateStepNetworking, { ...defaultProps, selectedNetwork });
 
   expect(screen.getByText('Host Presets')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'GitHub' })).toBeInTheDocument();
 });
 
 test.each(['open', 'agent_mode'])('Expect host presets hidden in %s mode', selectedNetwork => {
-  render(AgentWorkspaceCreateStepNetworking, { ...defaultProps, selectedNetwork });
+  render(AgentSandboxCreateStepNetworking, { ...defaultProps, selectedNetwork });
 
   expect(screen.queryByText('Host Presets')).not.toBeInTheDocument();
 });
 
 test.each([undefined, []])('Expect host presets hidden when the list of presets is %j', hostPresetItems => {
-  render(AgentWorkspaceCreateStepNetworking, { ...defaultProps, hostPresetItems });
+  render(AgentSandboxCreateStepNetworking, { ...defaultProps, hostPresetItems });
 
   expect(screen.queryByText('Host Presets')).not.toBeInTheDocument();
 });
