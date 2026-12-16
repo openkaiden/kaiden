@@ -31,6 +31,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { SandboxMcpCredentials } from '/@/plugin/agent-sandbox/sandbox-mcp-credentials.js';
 import type { IPCHandle } from '/@/plugin/api.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
@@ -55,6 +56,7 @@ import {
   ADDON_IMAGES_LABEL,
   AGENT_LABEL,
   decodeWorkspaceLabels,
+  MCP_PROVIDERS_LABEL,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
   SECRET_LABEL,
@@ -71,6 +73,7 @@ vi.mock(import('js-yaml'));
 vi.mock(import('yaml'));
 vi.mock(import('/@/plugin/agent-sandbox/host-preset-registry.js'));
 vi.mock(import('/@/plugin/agent-sandbox/sandbox-config-writer.js'));
+vi.mock(import('/@/plugin/agent-sandbox/sandbox-mcp-credentials.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-file-transfer.js'));
@@ -278,8 +281,11 @@ function getSandboxUploads(): Array<{ local: string; remote: string }> {
   return vi.mocked(openshellSdkFileTransfer.uploadToSandbox).mock.calls.map(([, local, remote]) => ({ local, remote }));
 }
 
+const sandboxMcpCredentials: SandboxMcpCredentials = Object.create(SandboxMcpCredentials.prototype);
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(sandboxMcpCredentials.create).mockResolvedValue([]);
   vi.mocked(openshellSdkClientManager.getClient).mockResolvedValue({ sandbox: sdkSandbox } as never);
   sdkSandbox.list.mockReturnValue({ all: vi.fn().mockResolvedValue([]) });
   sdkSandbox.waitReady.mockResolvedValue({ id: 'ws-created', name: 'my-sandbox' });
@@ -351,6 +357,7 @@ beforeEach(() => {
     new OpenshellGatewayPoller(openshellGatewayStateManager),
     new SandboxConfigWriter(HostPresetRegistry.prototype),
     new AgentSandboxValidator(),
+    sandboxMcpCredentials,
   );
   manager.init();
 });
@@ -580,6 +587,8 @@ describe('create – OpenShell mode', () => {
     expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
     expect(sdkSandbox.create).not.toHaveBeenCalled();
     expect(secretManager.remove).not.toHaveBeenCalled();
+    expect(sandboxMcpCredentials.create).not.toHaveBeenCalled();
+    expect(sandboxMcpCredentials.remove).not.toHaveBeenCalled();
   });
 
   test('does not remove the config of an existing sandbox when replaceConfig is set', async () => {
@@ -625,6 +634,107 @@ describe('create – OpenShell mode', () => {
     expect(vi.mocked(sdkSandbox.waitReady).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(openshellSdkFileTransfer.uploadToSandbox).mock.invocationCallOrder[0]!,
     );
+  });
+
+  test('attaches the providers of remote MCP servers and resolves their placeholders before uploading', async () => {
+    const url = 'https://mcp.example.com/mcp';
+    const credential = { url, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' };
+    vi.mocked(sandboxMcpCredentials.create).mockResolvedValue([credential]);
+    const servers = [{ name: 'github', url }];
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      mcp: { servers: [{ name: 'github', url }] },
+    });
+    const preWorkspaceStart = vi.fn();
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
+
+    await manager.create({ ...defaultOptions, secrets: ['my-secret'], mcp: { servers } });
+
+    expect(sandboxMcpCredentials.create).toHaveBeenCalledWith('kaiden', 'my-sandbox', servers);
+    // the agent configuration is generated with the marker, never with the token
+    expect(preWorkspaceStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: { mcp: { servers: [{ name: 'github', url, headers: { Authorization: 'Bearer marker-0' } }] } },
+      }),
+    );
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providers: ['my-secret', 'mcp-my-sandbox-0'],
+        labels: expect.objectContaining(encodeWorkspaceLabels('mcp-my-sandbox-0', MCP_PROVIDERS_LABEL)),
+      }),
+    );
+    expect(sandboxMcpCredentials.resolve).toHaveBeenCalledWith('kaiden', 'my-sandbox', [credential], []);
+    const [readyOrder] = vi.mocked(sdkSandbox.waitReady).mock.invocationCallOrder;
+    const [resolveOrder] = vi.mocked(sandboxMcpCredentials.resolve).mock.invocationCallOrder;
+    const [uploadOrder] = vi.mocked(openshellSdkFileTransfer.uploadToSandbox).mock.invocationCallOrder;
+    assert(readyOrder !== undefined && resolveOrder !== undefined && uploadOrder !== undefined);
+    expect(readyOrder).toBeLessThan(resolveOrder);
+    expect(resolveOrder).toBeLessThan(uploadOrder);
+  });
+
+  test('gives no host credential to the MCP servers of the project workspace.json that the user did not select', async () => {
+    const servers = [{ name: 'github', url: 'https://mcp.example.com/mcp' }];
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mcp: { servers } });
+    const preWorkspaceStart = vi.fn();
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
+
+    await manager.create({ ...defaultOptions, secrets: ['my-secret'] });
+
+    expect(sandboxMcpCredentials.create).toHaveBeenCalledWith('kaiden', 'my-sandbox', []);
+    expect(preWorkspaceStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: { mcp: { servers: [{ name: 'github', url: 'https://mcp.example.com/mcp' }] } },
+      }),
+    );
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providers: ['my-secret'],
+        labels: expect.not.objectContaining({ [MCP_PROVIDERS_LABEL]: expect.anything() }),
+      }),
+    );
+  });
+
+  test('replaces an Authorization header configured for the workspace by the marker of the host credential', async () => {
+    const url = 'https://mcp.example.com/mcp';
+    vi.mocked(sandboxMcpCredentials.create).mockResolvedValue([
+      { url, provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' },
+    ]);
+    const servers = [{ name: 'github', url, headers: { authorization: 'Bearer raw-token', 'X-Other': 'kept' } }];
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      mcp: { servers: structuredClone(servers) },
+    });
+    const preWorkspaceStart = vi.fn();
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
+
+    await manager.create({ ...defaultOptions, mcp: { servers } });
+
+    expect(preWorkspaceStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: {
+          mcp: { servers: [{ name: 'github', url, headers: { 'X-Other': 'kept', Authorization: 'Bearer marker-0' } }] },
+        },
+      }),
+    );
+  });
+
+  test('removes the providers of remote MCP servers when creation fails', async () => {
+    vi.mocked(sandboxMcpCredentials.create).mockResolvedValue([
+      { url: 'https://mcp.example.com/mcp', provider: 'mcp-my-sandbox-0', envVar: 'MCP_TOKEN_0', marker: 'marker-0' },
+    ]);
+    vi.mocked(sdkSandbox.waitReady).mockRejectedValue(new Error('timed out'));
+
+    await expect(manager.create(defaultOptions)).rejects.toThrow('timed out');
+
+    expect(sandboxMcpCredentials.remove).toHaveBeenCalledWith('kaiden', ['mcp-my-sandbox-0']);
+  });
+
+  test('deletes the model secret when the credentials of remote MCP servers cannot be created', async () => {
+    vi.mocked(secretManager.ensureSecretForSandbox).mockResolvedValue({ secretName: 'my-sandbox-secret' });
+    vi.mocked(sandboxMcpCredentials.create).mockRejectedValue(new Error('profile refused'));
+
+    await expect(manager.create(defaultOptions)).rejects.toThrow('profile refused');
+
+    expect(secretManager.remove).toHaveBeenCalledWith('my-sandbox-secret', 'kaiden');
+    expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -2138,6 +2248,26 @@ describe('remove', () => {
     expect(secretManager.remove).toHaveBeenCalledWith('test-workspace-1-secret', 'kaiden');
   });
 
+  test('deletes the providers of remote MCP servers on sandbox removal, even when the local files cannot be deleted', async () => {
+    // long enough to be split over several labels
+    const providers = ['one', 'two', 'three'].map(name => `test-workspace-1-${name}-6f1c2a52-9d0e-4b7e-8f43`);
+    mockSdkListSandboxes([
+      {
+        id: 'ws-1',
+        name: 'test-workspace-1',
+        phase: 'ready',
+        labels: encodeWorkspaceLabels(providers.join(','), MCP_PROVIDERS_LABEL),
+        resourceVersion: '1',
+      },
+    ]);
+    vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
+    vi.mocked(rm).mockRejectedValue(new Error('EACCES'));
+
+    await expect(manager.remove('ws-1', 'kaiden')).rejects.toThrow('EACCES');
+
+    expect(sandboxMcpCredentials.remove).toHaveBeenCalledWith('kaiden', providers);
+  });
+
   test('deletes associated profile via PROFILE_LABEL on sandbox removal', async () => {
     mockSdkListSandboxes([
       {
@@ -2232,6 +2362,23 @@ describe('deleteOpenshellSandbox', () => {
     await manager.deleteOpenshellSandbox('my-workspace', 'kaiden');
 
     expect(secretManager.remove).toHaveBeenCalledWith('my-workspace-secret', 'kaiden');
+  });
+
+  test('deletes the providers of remote MCP servers via MCP_PROVIDERS_LABEL', async () => {
+    mockSdkListSandboxes([
+      {
+        id: 'ws-1',
+        name: 'my-workspace',
+        phase: 'ready',
+        labels: encodeWorkspaceLabels('my-workspace-mcp', MCP_PROVIDERS_LABEL),
+        resourceVersion: '1',
+      },
+    ]);
+    vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
+
+    await manager.deleteOpenshellSandbox('my-workspace', 'kaiden');
+
+    expect(sandboxMcpCredentials.remove).toHaveBeenCalledWith('kaiden', ['my-workspace-mcp']);
   });
 });
 
