@@ -53,7 +53,7 @@ let lastStatus = $state('');
 function registerInputHandler(callbackId: number): void {
   onDataDisposable?.dispose();
   onDataDisposable = shellTerminal?.onData(data => {
-    window.shellInAgentWorkspaceSend(callbackId, data).catch((error: unknown) => console.log(String(error)));
+    window.shellInAgentSandboxSend(callbackId, data).catch((error: unknown) => console.log(String(error)));
   });
 }
 
@@ -133,7 +133,7 @@ function handleResize(): void {
     fitAddon.fit();
     if (sendCallbackId) {
       window
-        .shellInAgentWorkspaceResize(sendCallbackId, shellTerminal.cols, shellTerminal.rows)
+        .shellInAgentSandboxResize(sendCallbackId, shellTerminal.cols, shellTerminal.rows)
         ?.catch((err: unknown) => console.error(`Error resizing terminal for workspace ${workspaceId}`, err));
     }
   }
@@ -188,7 +188,7 @@ async function executeShellInWorkspace(): Promise<void> {
   }
 
   // the agent session lives in the main process: this attaches to it and replays its recent output
-  const callbackId = await window.shellInAgentWorkspace(
+  const callbackId = await window.shellInAgentSandbox(
     workspaceId,
     createDataCallback(),
     () => {},
@@ -201,7 +201,7 @@ async function executeShellInWorkspace(): Promise<void> {
     return;
   }
   try {
-    await window.shellInAgentWorkspaceResize(callbackId, shellTerminal.cols, shellTerminal.rows);
+    await window.shellInAgentSandboxResize(callbackId, shellTerminal.cols, shellTerminal.rows);
   } catch (err: unknown) {
     // the attachment is registered on the main side: release it before the caller retries
     await detach(callbackId);
@@ -219,7 +219,7 @@ async function executeShellInWorkspace(): Promise<void> {
 // only detaches: the agent keeps running in the workspace
 async function detach(callbackId: number): Promise<void> {
   try {
-    await window.shellInAgentWorkspaceClose(callbackId);
+    await window.shellInAgentSandboxClose(callbackId);
   } catch (err: unknown) {
     console.error(`Error detaching terminal for workspace ${workspaceId}`, err);
   }

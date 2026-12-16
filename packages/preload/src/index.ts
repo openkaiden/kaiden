@@ -335,104 +335,104 @@ export function initExposure(): void {
     return ipcInvoke('container-provider-registry:listPods');
   });
 
-  // Agent Workspaces
-  contextBridge.exposeInMainWorld('checkAgentWorkspaceConfigExists', async (sourcePath: string): Promise<boolean> => {
-    return ipcInvoke('agent-workspace:checkConfigExists', sourcePath);
+  // Agent Sandboxes
+  contextBridge.exposeInMainWorld('checkAgentSandboxConfigExists', async (sourcePath: string): Promise<boolean> => {
+    return ipcInvoke('agent-sandbox:checkConfigExists', sourcePath);
   });
 
   contextBridge.exposeInMainWorld(
-    'checkAgentWorkspaceGlobalConfigExists',
+    'checkAgentSandboxGlobalConfigExists',
     async (gateway: string, name: string): Promise<boolean> => {
-      return ipcInvoke('agent-workspace:checkGlobalConfigExists', gateway, name);
+      return ipcInvoke('agent-sandbox:checkGlobalConfigExists', gateway, name);
     },
   );
 
   contextBridge.exposeInMainWorld(
-    'createAgentWorkspace',
+    'createAgentSandbox',
     async (options: AgentSandboxCreateOptions): Promise<AgentSandboxId> => {
-      return ipcInvoke('agent-workspace:create', options);
+      return ipcInvoke('agent-sandbox:create', options);
     },
   );
 
   contextBridge.exposeInMainWorld(
-    'removeAgentWorkspace',
+    'removeAgentSandbox',
     async (id: string, gateway: string): Promise<AgentSandboxId> => {
-      return ipcInvoke('agent-workspace:remove', id, gateway);
+      return ipcInvoke('agent-sandbox:remove', id, gateway);
     },
   );
 
   contextBridge.exposeInMainWorld(
-    'getAgentWorkspaceConfiguration',
+    'getAgentSandboxConfiguration',
     async (id: string): Promise<AgentSandboxConfiguration> => {
-      return ipcInvoke('agent-workspace:getConfiguration', id);
+      return ipcInvoke('agent-sandbox:getConfiguration', id);
     },
   );
 
   contextBridge.exposeInMainWorld(
-    'updateAgentWorkspaceConfiguration',
+    'updateAgentSandboxConfiguration',
     async (id: string, config: AgentSandboxConfiguration): Promise<void> => {
-      return ipcInvoke('agent-workspace:updateConfiguration', id, config);
+      return ipcInvoke('agent-sandbox:updateConfiguration', id, config);
     },
   );
 
   contextBridge.exposeInMainWorld(
-    'updateAgentWorkspaceSummary',
+    'updateAgentSandboxSummary',
     async (id: string, update: Pick<AgentSandboxSummary, 'name'>): Promise<void> => {
-      return ipcInvoke('agent-workspace:updateSummary', id, update);
+      return ipcInvoke('agent-sandbox:updateSummary', id, update);
     },
   );
 
   contextBridge.exposeInMainWorld('listOpenshellSandboxes', async (): Promise<GatewaySandboxes[]> => {
-    return ipcInvoke('agent-workspace:listOpenshellSandboxes');
+    return ipcInvoke('agent-sandbox:listOpenshellSandboxes');
   });
 
   contextBridge.exposeInMainWorld('listOpenshellGateways', async (): Promise<GatewayInfo[]> => {
-    return ipcInvoke('agent-workspace:listOpenshellGateways');
+    return ipcInvoke('agent-sandbox:listOpenshellGateways');
   });
 
   contextBridge.exposeInMainWorld('stopOpenshellGateway', async (name: string): Promise<void> => {
-    return ipcInvoke('agent-workspace:stopOpenshellGateway', name);
+    return ipcInvoke('agent-sandbox:stopOpenshellGateway', name);
   });
 
   contextBridge.exposeInMainWorld('startOpenshellGateway', async (name: string): Promise<void> => {
-    return ipcInvoke('agent-workspace:startOpenshellGateway', name);
+    return ipcInvoke('agent-sandbox:startOpenshellGateway', name);
   });
 
   contextBridge.exposeInMainWorld('deleteOpenshellGateway', async (name: string): Promise<void> => {
-    return ipcInvoke('agent-workspace:deleteOpenshellGateway', name);
+    return ipcInvoke('agent-sandbox:deleteOpenshellGateway', name);
   });
 
   contextBridge.exposeInMainWorld('getDefaultLocalGatewayDriver', async (): Promise<LocalGatewayDriver> => {
-    return ipcInvoke('agent-workspace:getDefaultLocalGatewayDriver');
+    return ipcInvoke('agent-sandbox:getDefaultLocalGatewayDriver');
   });
 
   contextBridge.exposeInMainWorld(
     'createLocalGateway',
     async (options: CreateLocalGatewayOptions): Promise<GatewayInfo[]> => {
-      return ipcInvoke('agent-workspace:createLocalGateway', options);
+      return ipcInvoke('agent-sandbox:createLocalGateway', options);
     },
   );
 
   contextBridge.exposeInMainWorld('deleteOpenshellSandbox', async (name: string, gateway: string): Promise<void> => {
-    return ipcInvoke('agent-workspace:deleteOpenshellSandbox', name, gateway);
+    return ipcInvoke('agent-sandbox:deleteOpenshellSandbox', name, gateway);
   });
 
   contextBridge.exposeInMainWorld('startOpenshellSandbox', async (name: string, gateway: string): Promise<void> => {
-    return ipcInvoke('agent-workspace:startOpenshellSandbox', name, gateway);
+    return ipcInvoke('agent-sandbox:startOpenshellSandbox', name, gateway);
   });
 
   contextBridge.exposeInMainWorld('stopOpenshellSandbox', async (name: string, gateway: string): Promise<void> => {
-    return ipcInvoke('agent-workspace:stopOpenshellSandbox', name, gateway);
+    return ipcInvoke('agent-sandbox:stopOpenshellSandbox', name, gateway);
   });
 
-  // Agent Workspace Terminal
-  let onDataCallbacksShellInAgentWorkspaceId = 0;
-  const onDataCallbacksShellInAgentWorkspace = new Map<
+  // Agent Sandbox Terminal
+  let onDataCallbacksShellInAgentSandboxId = 0;
+  const onDataCallbacksShellInAgentSandbox = new Map<
     number,
     { onData: (data: string) => void; onError: (error: string) => void; onEnd: () => void }
   >();
   contextBridge.exposeInMainWorld(
-    'shellInAgentWorkspace',
+    'shellInAgentSandbox',
     async (
       id: string,
       onData: (data: string) => void,
@@ -440,50 +440,47 @@ export function initExposure(): void {
       onEnd: () => void,
       kind: 'agent' | 'shell' = 'agent',
     ): Promise<number> => {
-      onDataCallbacksShellInAgentWorkspaceId++;
-      onDataCallbacksShellInAgentWorkspace.set(onDataCallbacksShellInAgentWorkspaceId, { onData, onError, onEnd });
-      return ipcInvoke('agent-workspace:terminal', id, onDataCallbacksShellInAgentWorkspaceId, kind);
+      onDataCallbacksShellInAgentSandboxId++;
+      onDataCallbacksShellInAgentSandbox.set(onDataCallbacksShellInAgentSandboxId, { onData, onError, onEnd });
+      return ipcInvoke('agent-sandbox:terminal', id, onDataCallbacksShellInAgentSandboxId, kind);
     },
   );
 
-  contextBridge.exposeInMainWorld('shellInAgentWorkspaceClose', async (callbackId: number): Promise<void> => {
-    onDataCallbacksShellInAgentWorkspace.delete(callbackId);
-    return ipcInvoke('agent-workspace:terminalClose', callbackId);
+  contextBridge.exposeInMainWorld('shellInAgentSandboxClose', async (callbackId: number): Promise<void> => {
+    onDataCallbacksShellInAgentSandbox.delete(callbackId);
+    return ipcInvoke('agent-sandbox:terminalClose', callbackId);
+  });
+
+  contextBridge.exposeInMainWorld('shellInAgentSandboxSend', async (dataId: number, content: string): Promise<void> => {
+    return ipcInvoke('agent-sandbox:terminalSend', dataId, content);
   });
 
   contextBridge.exposeInMainWorld(
-    'shellInAgentWorkspaceSend',
-    async (dataId: number, content: string): Promise<void> => {
-      return ipcInvoke('agent-workspace:terminalSend', dataId, content);
-    },
-  );
-
-  contextBridge.exposeInMainWorld(
-    'shellInAgentWorkspaceResize',
+    'shellInAgentSandboxResize',
     async (dataId: number, width: number, height: number): Promise<void> => {
-      return ipcInvoke('agent-workspace:terminalResize', dataId, width, height);
+      return ipcInvoke('agent-sandbox:terminalResize', dataId, width, height);
     },
   );
 
-  ipcRenderer.on('agent-workspace:terminal-onData', (_, callbackId: number, data: string) => {
-    const callback = onDataCallbacksShellInAgentWorkspace.get(callbackId);
+  ipcRenderer.on('agent-sandbox:terminal-onData', (_, callbackId: number, data: string) => {
+    const callback = onDataCallbacksShellInAgentSandbox.get(callbackId);
     if (callback) {
       callback.onData(data);
     }
   });
 
-  ipcRenderer.on('agent-workspace:terminal-onError', (_, callbackId: number, error: string) => {
-    const callback = onDataCallbacksShellInAgentWorkspace.get(callbackId);
+  ipcRenderer.on('agent-sandbox:terminal-onError', (_, callbackId: number, error: string) => {
+    const callback = onDataCallbacksShellInAgentSandbox.get(callbackId);
     if (callback) {
       callback.onError(error);
     }
   });
 
-  ipcRenderer.on('agent-workspace:terminal-onEnd', (_, callbackId: number) => {
-    const callback = onDataCallbacksShellInAgentWorkspace.get(callbackId);
+  ipcRenderer.on('agent-sandbox:terminal-onEnd', (_, callbackId: number) => {
+    const callback = onDataCallbacksShellInAgentSandbox.get(callbackId);
     if (callback) {
       callback.onEnd();
-      onDataCallbacksShellInAgentWorkspace.delete(callbackId);
+      onDataCallbacksShellInAgentSandbox.delete(callbackId);
     }
   });
 

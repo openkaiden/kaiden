@@ -268,7 +268,7 @@ function mockEnoent(): NodeJS.ErrnoException {
 }
 
 function getCreateLocalGatewayHandler(): (listener: unknown, options: unknown) => Promise<GatewayInfo[]> {
-  return vi.mocked(ipcHandle).mock.calls.find(call => call[0] === 'agent-workspace:createLocalGateway')![1] as (
+  return vi.mocked(ipcHandle).mock.calls.find(call => call[0] === 'agent-sandbox:createLocalGateway')![1] as (
     listener: unknown,
     options: unknown,
   ) => Promise<GatewayInfo[]>;
@@ -357,46 +357,46 @@ beforeEach(() => {
 
 describe('init', () => {
   test('registers IPC handler for checkConfigExists', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:checkConfigExists', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:checkConfigExists', expect.any(Function));
   });
 
   test('registers IPC handler for create', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:create', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:create', expect.any(Function));
   });
 
   test('registers IPC handler for remove', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:remove', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:remove', expect.any(Function));
   });
 
   test('registers IPC handler for getConfiguration', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:getConfiguration', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:getConfiguration', expect.any(Function));
   });
 
   test('registers IPC handler for updateConfiguration', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:updateConfiguration', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:updateConfiguration', expect.any(Function));
   });
 
   test('registers IPC handler for listOpenshellGateways', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:listOpenshellGateways', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:listOpenshellGateways', expect.any(Function));
   });
 
   test('registers IPC handler for stopOpenshellGateway', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:stopOpenshellGateway', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:stopOpenshellGateway', expect.any(Function));
   });
 
   test('registers IPC handler for startOpenshellGateway', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:startOpenshellGateway', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:startOpenshellGateway', expect.any(Function));
   });
 
   test('registers IPC handler for deleteOpenshellGateway', () => {
-    expect(ipcHandle).toHaveBeenCalledWith('agent-workspace:deleteOpenshellGateway', expect.any(Function));
+    expect(ipcHandle).toHaveBeenCalledWith('agent-sandbox:deleteOpenshellGateway', expect.any(Function));
   });
 
   test('returns the default local gateway driver from the gateway service', async () => {
     vi.mocked(openshellGateway.getDefaultLocalGatewayDriver).mockReturnValue('vm');
     const handler = vi
       .mocked(ipcHandle)
-      .mock.calls.find(([channel]) => channel === 'agent-workspace:getDefaultLocalGatewayDriver')?.[1];
+      .mock.calls.find(([channel]) => channel === 'agent-sandbox:getDefaultLocalGatewayDriver')?.[1];
     assert(handler);
     const event: IpcMainInvokeEvent = {
       sender: webContents,
@@ -2005,7 +2005,7 @@ describe('listOpenshellGateways', () => {
     vi.mocked(openshellGatewayStateManager.listGateways).mockReturnValue(TEST_GATEWAYS);
     const handler = vi
       .mocked(ipcHandle)
-      .mock.calls.find(([channel]) => channel === 'agent-workspace:listOpenshellGateways')?.[1];
+      .mock.calls.find(([channel]) => channel === 'agent-sandbox:listOpenshellGateways')?.[1];
 
     expect(handler).toBeDefined();
     await expect(handler?.({} as IpcMainInvokeEvent)).resolves.toEqual(TEST_GATEWAYS);
@@ -2250,14 +2250,14 @@ describe('start and stop OpenShell sandbox', () => {
   test.each([
     {
       action: 'start',
-      channel: 'agent-workspace:startOpenshellSandbox',
+      channel: 'agent-sandbox:startOpenshellSandbox',
       method: 'startOpenshellSandbox',
       rpc: sdkRaw.startSandbox,
       title: 'Starting',
     },
     {
       action: 'stop',
-      channel: 'agent-workspace:stopOpenshellSandbox',
+      channel: 'agent-sandbox:stopOpenshellSandbox',
       method: 'stopOpenshellSandbox',
       rpc: sdkRaw.stopSandbox,
       title: 'Stopping',
@@ -2278,7 +2278,7 @@ describe('start and stop OpenShell sandbox', () => {
     expect(taskManager.createTask).toHaveBeenCalledWith({ title: `${title} sandbox "my-workspace"` });
     expect(mockTask.status).toBe('success');
     expect(mockTask.state).toBe('completed');
-    expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+    expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
   test.each([
@@ -2298,7 +2298,7 @@ describe('start and stop OpenShell sandbox', () => {
       expect(mockTask.status).toBe('failure');
       expect(mockTask.error).toBe(`Failed to ${action} sandbox: sandbox not found`);
       expect(mockTask.state).toBe('completed');
-      expect(apiSender.send).toHaveBeenCalledWith('agent-workspace-update');
+      expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
     } finally {
       errorSpy.mockRestore();
     }
@@ -2580,9 +2580,7 @@ describe('dispose', () => {
     const mockSession = createMockExecSessionForIpc();
     sdkSandbox.execInteractive.mockResolvedValue(mockSession);
 
-    const terminalHandler = vi
-      .mocked(ipcHandle)
-      .mock.calls.find(call => call[0] === 'agent-workspace:terminal')?.[1] as (
+    const terminalHandler = vi.mocked(ipcHandle).mock.calls.find(call => call[0] === 'agent-sandbox:terminal')?.[1] as (
       _listener: unknown,
       id: string,
       onDataId: number,
@@ -2599,9 +2597,7 @@ describe('dispose', () => {
   test('terminal IPC handler rejects when workspace id is not found', async () => {
     mockSdkListSandboxes();
 
-    const terminalHandler = vi
-      .mocked(ipcHandle)
-      .mock.calls.find(call => call[0] === 'agent-workspace:terminal')?.[1] as (
+    const terminalHandler = vi.mocked(ipcHandle).mock.calls.find(call => call[0] === 'agent-sandbox:terminal')?.[1] as (
       _listener: unknown,
       id: string,
       onDataId: number,
@@ -2646,9 +2642,7 @@ describe('dispose', () => {
     } as unknown as ExecInteractiveSession;
     sdkSandbox.execInteractive.mockResolvedValue(mockSession);
 
-    const terminalHandler = vi
-      .mocked(ipcHandle)
-      .mock.calls.find(call => call[0] === 'agent-workspace:terminal')?.[1] as (
+    const terminalHandler = vi.mocked(ipcHandle).mock.calls.find(call => call[0] === 'agent-sandbox:terminal')?.[1] as (
       _listener: unknown,
       id: string,
       onDataId: number,
@@ -2721,7 +2715,7 @@ describe('agent session lifecycle', () => {
     onDataId: number,
     kind?: 'agent' | 'shell',
   ) => Promise<number> {
-    return getIpcHandler('agent-workspace:terminal');
+    return getIpcHandler('agent-sandbox:terminal');
   }
 
   type NavigationDetails = { isMainFrame: boolean; isSameDocument: boolean };
@@ -2768,7 +2762,7 @@ describe('agent session lifecycle', () => {
 
       expect(sdkSandbox.execInteractive).toHaveBeenCalledWith('my-sandbox', TEST_SHELL_COMMAND, expect.anything());
       await vi.waitFor(() => expect(mock.session.write).toHaveBeenCalledWith(Buffer.from('claude\n')));
-      expect(webContents.send).not.toHaveBeenCalledWith('agent-workspace:terminal-onData', expect.anything(), '$ ');
+      expect(webContents.send).not.toHaveBeenCalledWith('agent-sandbox:terminal-onData', expect.anything(), '$ ');
     });
 
     test('succeeds even when the agent session cannot be started', async () => {
@@ -2790,7 +2784,7 @@ describe('agent session lifecycle', () => {
       await getTerminalHandler()({}, 'ws-created', 10);
 
       expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
-      expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, 'agent ready');
+      expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, 'agent ready');
       expect(mock.session.write).toHaveBeenCalledTimes(1);
     });
   });
@@ -2804,11 +2798,11 @@ describe('agent session lifecycle', () => {
     await getTerminalHandler()({}, 'ws-agent', 10, 'shell');
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('$ ') });
 
-    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, '$ '));
+    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, '$ '));
     expect(sdkSandbox.execInteractive).toHaveBeenCalledWith('agent-workspace', TEST_SHELL_COMMAND, expect.anything());
     expect(mock.session.write).not.toHaveBeenCalled();
 
-    await getIpcHandler<(_l: unknown, id: number, content: string) => Promise<void>>('agent-workspace:terminalSend')(
+    await getIpcHandler<(_l: unknown, id: number, content: string) => Promise<void>>('agent-sandbox:terminalSend')(
       {},
       10,
       'ls\n',
@@ -2823,10 +2817,8 @@ describe('agent session lifecycle', () => {
 
     await getTerminalHandler()({}, 'ws-agent', 10, 'shell');
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('$ ls') });
-    await vi.waitFor(() =>
-      expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, '$ ls'),
-    );
-    await getIpcHandler<(_l: unknown, id: number) => Promise<void>>('agent-workspace:terminalClose')({}, 10);
+    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, '$ ls'));
+    await getIpcHandler<(_l: unknown, id: number) => Promise<void>>('agent-sandbox:terminalClose')({}, 10);
 
     await getTerminalHandler()({}, 'ws-agent', 11, 'shell');
 
@@ -2834,7 +2826,7 @@ describe('agent session lifecycle', () => {
     expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
     await vi.waitFor(() =>
       expect(webContents.send).toHaveBeenCalledWith(
-        'agent-workspace:terminal-onData',
+        'agent-sandbox:terminal-onData',
         11,
         expect.stringContaining('$ ls'),
       ),
@@ -2866,7 +2858,7 @@ describe('agent session lifecycle', () => {
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('$ ') });
 
     await vi.waitFor(() => expect(mock.session.write).toHaveBeenCalledWith(Buffer.from('/usr/bin/agent start\n')));
-    expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, '$ ');
+    expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, '$ ');
   });
 
   test('executes agent command only once despite multiple data events', async () => {
@@ -2916,14 +2908,14 @@ describe('agent session lifecycle', () => {
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
     const sendHandler =
       getIpcHandler<(_listener: unknown, onDataId: number, content: string) => Promise<void>>(
-        'agent-workspace:terminalSend',
+        'agent-sandbox:terminalSend',
       );
-    const resizeHandler = getIpcHandler<
-      (_listener: unknown, onDataId: number, width: number, height: number) => Promise<void>
-    >('agent-workspace:terminalResize');
-    const closeHandler = getIpcHandler<(_listener: unknown, onDataId: number) => Promise<void>>(
-      'agent-workspace:terminalClose',
-    );
+    const resizeHandler =
+      getIpcHandler<(_listener: unknown, onDataId: number, width: number, height: number) => Promise<void>>(
+        'agent-sandbox:terminalResize',
+      );
+    const closeHandler =
+      getIpcHandler<(_listener: unknown, onDataId: number) => Promise<void>>('agent-sandbox:terminalClose');
 
     await getTerminalHandler()({}, 'ws-1', 10);
     await sendHandler({}, 10, 'hello');
@@ -2935,12 +2927,12 @@ describe('agent session lifecycle', () => {
     expect(mock.session.write).toHaveBeenCalledWith(Buffer.from('hello'));
     expect(mock.session.resize).toHaveBeenCalledWith(120, 40);
     expect(mock.session.close).not.toHaveBeenCalled();
-    expect(webContents.send).not.toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, 'while detached');
+    expect(webContents.send).not.toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, 'while detached');
 
     await getTerminalHandler()({}, 'ws-1', 11);
 
     expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
-    expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 11, 'while detached');
+    expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 11, 'while detached');
   });
 
   test('starts a new session once the previous one has ended', async () => {
@@ -2950,7 +2942,7 @@ describe('agent session lifecycle', () => {
     await getTerminalHandler()({}, 'ws-1', 10);
 
     first.end();
-    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onEnd', 10));
+    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onEnd', 10));
 
     const second = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(second.session);
@@ -2964,10 +2956,7 @@ describe('agent session lifecycle', () => {
     const mock = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
     await getTerminalHandler()({}, 'ws-1', 10);
-    await getIpcHandler<(_listener: unknown, onDataId: number) => Promise<void>>('agent-workspace:terminalClose')(
-      {},
-      10,
-    );
+    await getIpcHandler<(_listener: unknown, onDataId: number) => Promise<void>>('agent-sandbox:terminalClose')({}, 10);
 
     // an escape sequence split across chunks, then a screen clear
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('old \x1b[3') });
@@ -2978,7 +2967,7 @@ describe('agent session lifecycle', () => {
 
     const replay = vi
       .mocked(webContents.send)
-      .mock.calls.find(call => call[0] === 'agent-workspace:terminal-onData' && call[1] === 11)?.[2] as string;
+      .mock.calls.find(call => call[0] === 'agent-sandbox:terminal-onData' && call[1] === 11)?.[2] as string;
     expect(replay).toContain('clean');
     expect(replay).not.toContain('red');
   });
@@ -3103,7 +3092,7 @@ describe('agent session lifecycle', () => {
     expect(mock.session.close).not.toHaveBeenCalled();
 
     mock.end();
-    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onEnd', 10));
+    await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onEnd', 10));
     expect(onEnd).not.toHaveBeenCalled();
   });
 
@@ -3122,10 +3111,7 @@ describe('agent session lifecycle', () => {
     await getTerminalHandler()({}, 'ws-1', 10);
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('before') });
     await new Promise(r => setTimeout(r, 0));
-    await getIpcHandler<(_listener: unknown, onDataId: number) => Promise<void>>('agent-workspace:terminalClose')(
-      {},
-      10,
-    );
+    await getIpcHandler<(_listener: unknown, onDataId: number) => Promise<void>>('agent-sandbox:terminalClose')({}, 10);
     vi.mocked(webContents.send).mockClear();
 
     // the snapshot is taken on a later tick: this chunk lands in the window between attach and snapshot
@@ -3135,7 +3121,7 @@ describe('agent session lifecycle', () => {
 
     const sent = vi
       .mocked(webContents.send)
-      .mock.calls.filter(call => call[0] === 'agent-workspace:terminal-onData' && call[1] === 11)
+      .mock.calls.filter(call => call[0] === 'agent-sandbox:terminal-onData' && call[1] === 11)
       .map(call => call[2] as string);
     expect(sent).toHaveLength(2);
     expect(sent[0]).toContain('before');
@@ -3150,7 +3136,7 @@ describe('agent session lifecycle', () => {
     sdkSandbox.execInteractive.mockResolvedValueOnce(first.session).mockResolvedValueOnce(second.session);
     const sendHandler =
       getIpcHandler<(_listener: unknown, onDataId: number, content: string) => Promise<void>>(
-        'agent-workspace:terminalSend',
+        'agent-sandbox:terminalSend',
       );
 
     await getTerminalHandler()({}, 'ws-1', 3);
@@ -3161,7 +3147,7 @@ describe('agent session lifecycle', () => {
 
     expect(first.session.write).not.toHaveBeenCalled();
     expect(second.session.write).toHaveBeenCalledWith(Buffer.from('x'));
-    expect(webContents.send).not.toHaveBeenCalledWith('agent-workspace:terminal-onData', 3, 'from ws-1');
+    expect(webContents.send).not.toHaveBeenCalledWith('agent-sandbox:terminal-onData', 3, 'from ws-1');
   });
 
   test('a renderer reload detaches every renderer terminal but keeps the agents running', async () => {
@@ -3176,7 +3162,7 @@ describe('agent session lifecycle', () => {
     await new Promise(r => setTimeout(r, 0));
 
     expect(mock.session.close).not.toHaveBeenCalled();
-    expect(webContents.send).not.toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, 'after reload');
+    expect(webContents.send).not.toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, 'after reload');
   });
 
   test.each([
@@ -3192,7 +3178,7 @@ describe('agent session lifecycle', () => {
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('still here') });
     await new Promise(r => setTimeout(r, 0));
 
-    expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, 'still here');
+    expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, 'still here');
   });
 
   test('attaching after the session ended does not hang and reports the end', async () => {
@@ -3230,7 +3216,7 @@ describe('agent session lifecycle', () => {
     const onLoading = getRendererNavigationListener();
     const sendHandler =
       getIpcHandler<(_listener: unknown, onDataId: number, content: string) => Promise<void>>(
-        'agent-workspace:terminalSend',
+        'agent-sandbox:terminalSend',
       );
 
     // the old renderer asks for ws-1 with id 3, then reloads while the start is still pending
@@ -3248,7 +3234,7 @@ describe('agent session lifecycle', () => {
 
     expect(second.session.write).toHaveBeenCalledWith(Buffer.from('x'));
     expect(first.session.write).not.toHaveBeenCalled();
-    expect(webContents.send).not.toHaveBeenCalledWith('agent-workspace:terminal-onData', 3, 'from ws-1');
+    expect(webContents.send).not.toHaveBeenCalledWith('agent-sandbox:terminal-onData', 3, 'from ws-1');
   });
 
   test('disposing the manager cancels a pending agent start', async () => {
@@ -3416,7 +3402,7 @@ describe('stopOpenshellGateway', () => {
   test('stop IPC handler forwards the gateway name', async () => {
     const handler = vi
       .mocked(ipcHandle)
-      .mock.calls.find(([channel]) => channel === 'agent-workspace:stopOpenshellGateway')?.[1];
+      .mock.calls.find(([channel]) => channel === 'agent-sandbox:stopOpenshellGateway')?.[1];
     assert(handler);
     const event: IpcMainInvokeEvent = {
       sender: webContents,
@@ -3487,7 +3473,7 @@ describe('startOpenshellGateway', () => {
   test('start IPC handler forwards the gateway name', async () => {
     const handler = vi
       .mocked(ipcHandle)
-      .mock.calls.find(([channel]) => channel === 'agent-workspace:startOpenshellGateway')?.[1];
+      .mock.calls.find(([channel]) => channel === 'agent-sandbox:startOpenshellGateway')?.[1];
     assert(handler);
     const event: IpcMainInvokeEvent = {
       sender: webContents,
@@ -3618,7 +3604,7 @@ describe('deleteOpenshellGateway', () => {
   test('delete IPC handler forwards the gateway name', async () => {
     const handler = vi
       .mocked(ipcHandle)
-      .mock.calls.find(([channel]) => channel === 'agent-workspace:deleteOpenshellGateway')?.[1];
+      .mock.calls.find(([channel]) => channel === 'agent-sandbox:deleteOpenshellGateway')?.[1];
     assert(handler);
     const event: IpcMainInvokeEvent = {
       sender: webContents,

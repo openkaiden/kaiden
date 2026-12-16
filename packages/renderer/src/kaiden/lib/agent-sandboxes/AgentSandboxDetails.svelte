@@ -25,7 +25,7 @@ interface Props {
 
 let { workspaceId }: Props = $props();
 
-let configuration: Awaited<ReturnType<typeof window.getAgentWorkspaceConfiguration>> = $state({});
+let configuration: Awaited<ReturnType<typeof window.getAgentSandboxConfiguration>> = $state({});
 let configurationError: string | undefined = $state(undefined);
 
 const workspaceSummary = $derived($allOpenshellSandboxes.find(ws => ws.id === workspaceId));
@@ -65,7 +65,7 @@ $effect(() => {
   configurationError = undefined;
   let current = true;
   window
-    .getAgentWorkspaceConfiguration(workspaceId)
+    .getAgentSandboxConfiguration(workspaceId)
     .then(config => {
       if (current) configuration = config;
     })
@@ -108,7 +108,7 @@ function handleRemove(): void {
   withConfirmation(
     () => {
       if (workspaceSummary) {
-        window.removeAgentWorkspace(workspaceId, workspaceSummary.gatewayName).catch((error: unknown) => {
+        window.removeAgentSandbox(workspaceId, workspaceSummary.gatewayName).catch((error: unknown) => {
           console.error('Failed to remove agent workspace', error);
         });
       }

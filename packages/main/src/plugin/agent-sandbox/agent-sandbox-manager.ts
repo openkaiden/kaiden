@@ -966,7 +966,7 @@ export class AgentSandboxManager implements Disposable {
       task.error = `Failed to ${action} sandbox: ${detail}`;
       throw new Error(task.error, { cause: err });
     } finally {
-      this.apiSender.send('agent-workspace-update');
+      this.apiSender.send('agent-sandbox-update');
       task.state = 'completed';
     }
   }
@@ -1211,17 +1211,17 @@ export class AgentSandboxManager implements Disposable {
     this.rendererTerminals.get(callbackId)?.detach();
     this.rendererTerminals.delete(callbackId);
     if (session.ended) {
-      this.sendToRenderer('agent-workspace:terminal-onEnd', callbackId);
+      this.sendToRenderer('agent-sandbox:terminal-onEnd', callbackId);
       return;
     }
     const handle = this.attachClient(session, {
-      onData: content => this.sendToRenderer('agent-workspace:terminal-onData', callbackId, content),
-      onError: error => this.sendToRenderer('agent-workspace:terminal-onError', callbackId, error),
+      onData: content => this.sendToRenderer('agent-sandbox:terminal-onData', callbackId, content),
+      onError: error => this.sendToRenderer('agent-sandbox:terminal-onError', callbackId, error),
       onEnd: () => {
         if (this.rendererTerminals.get(callbackId) === handle) {
           this.rendererTerminals.delete(callbackId);
         }
-        this.sendToRenderer('agent-workspace:terminal-onEnd', callbackId);
+        this.sendToRenderer('agent-sandbox:terminal-onEnd', callbackId);
       },
     });
     this.rendererTerminals.set(callbackId, handle);
@@ -1292,108 +1292,108 @@ export class AgentSandboxManager implements Disposable {
     this.configurationRegistry.registerConfigurations([runtimeConfiguration]);
 
     this.ipcHandle(
-      'agent-workspace:checkConfigExists',
+      'agent-sandbox:checkConfigExists',
       async (_listener: unknown, sourcePath: string): Promise<boolean> => {
         return this.checkWorkspaceConfigExists(sourcePath);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:checkGlobalConfigExists',
+      'agent-sandbox:checkGlobalConfigExists',
       async (_listener: unknown, gateway: string, name: string): Promise<boolean> => {
         return this.checkGlobalWorkspaceConfigExists(gateway, name);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:create',
+      'agent-sandbox:create',
       async (_listener: unknown, options: AgentSandboxCreateOptions): Promise<AgentSandboxId> => {
         return this.create(options);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:remove',
+      'agent-sandbox:remove',
       async (_listener: unknown, id: string, gateway: string): Promise<AgentSandboxId> => {
         return this.remove(id, gateway);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:getConfiguration',
+      'agent-sandbox:getConfiguration',
       async (_listener: unknown, id: string): Promise<AgentSandboxConfiguration> => {
         return this.getConfiguration(id);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:updateConfiguration',
+      'agent-sandbox:updateConfiguration',
       async (_listener: unknown, id: string, config: Partial<AgentSandboxConfiguration>): Promise<void> => {
         return this.updateConfiguration(id, config);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:updateSummary',
+      'agent-sandbox:updateSummary',
       async (_listener: unknown, id: string, update: Pick<AgentSandboxSummary, 'name'>): Promise<void> => {
         return this.updateSummary(id, update);
       },
     );
 
-    this.ipcHandle('agent-workspace:listOpenshellSandboxes', async (): Promise<GatewaySandboxes[]> => {
+    this.ipcHandle('agent-sandbox:listOpenshellSandboxes', async (): Promise<GatewaySandboxes[]> => {
       return this.listOpenshellSandboxes();
     });
 
-    this.ipcHandle('agent-workspace:listOpenshellGateways', async (): Promise<GatewayInfo[]> => {
+    this.ipcHandle('agent-sandbox:listOpenshellGateways', async (): Promise<GatewayInfo[]> => {
       return this.listOpenshellGateways();
     });
 
-    this.ipcHandle('agent-workspace:stopOpenshellGateway', async (_listener, name: string): Promise<void> => {
+    this.ipcHandle('agent-sandbox:stopOpenshellGateway', async (_listener, name: string): Promise<void> => {
       return this.stopOpenshellGateway(name);
     });
 
-    this.ipcHandle('agent-workspace:startOpenshellGateway', async (_listener, name: string): Promise<void> => {
+    this.ipcHandle('agent-sandbox:startOpenshellGateway', async (_listener, name: string): Promise<void> => {
       return this.startOpenshellGateway(name);
     });
 
-    this.ipcHandle('agent-workspace:deleteOpenshellGateway', async (_listener, name: string): Promise<void> => {
+    this.ipcHandle('agent-sandbox:deleteOpenshellGateway', async (_listener, name: string): Promise<void> => {
       return this.deleteOpenshellGateway(name);
     });
 
-    this.ipcHandle('agent-workspace:getDefaultLocalGatewayDriver', async (): Promise<LocalGatewayDriver> => {
+    this.ipcHandle('agent-sandbox:getDefaultLocalGatewayDriver', async (): Promise<LocalGatewayDriver> => {
       return this.getDefaultLocalGatewayDriver();
     });
 
     this.ipcHandle(
-      'agent-workspace:createLocalGateway',
+      'agent-sandbox:createLocalGateway',
       async (_listener, options: CreateLocalGatewayOptions): Promise<GatewayInfo[]> => {
         return this.createLocalGateway(options);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:deleteOpenshellSandbox',
+      'agent-sandbox:deleteOpenshellSandbox',
       async (_listener: unknown, name: string, gateway: string): Promise<void> => {
         return this.deleteOpenshellSandbox(name, gateway);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:startOpenshellSandbox',
+      'agent-sandbox:startOpenshellSandbox',
       async (_listener: unknown, name: string, gateway: string): Promise<void> => {
         return this.startOpenshellSandbox(name, gateway);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:stopOpenshellSandbox',
+      'agent-sandbox:stopOpenshellSandbox',
       async (_listener: unknown, name: string, gateway: string): Promise<void> => {
         return this.stopOpenshellSandbox(name, gateway);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:terminal',
+      'agent-sandbox:terminal',
       async (_listener: unknown, id: string, onDataId: number, kind: 'agent' | 'shell' = 'agent'): Promise<number> => {
         const generation = this.rendererGeneration;
         const workspaces = await this.listOpenshellSandboxes();
@@ -1433,21 +1433,21 @@ export class AgentSandboxManager implements Disposable {
     );
 
     this.ipcHandle(
-      'agent-workspace:terminalSend',
+      'agent-sandbox:terminalSend',
       async (_listener: unknown, onDataId: number, content: string): Promise<void> => {
         this.rendererTerminals.get(onDataId)?.write(content);
       },
     );
 
     this.ipcHandle(
-      'agent-workspace:terminalResize',
+      'agent-sandbox:terminalResize',
       async (_listener: unknown, onDataId: number, width: number, height: number): Promise<void> => {
         this.rendererTerminals.get(onDataId)?.resize(width, height);
       },
     );
 
     // the renderer terminal went away: keep the agent running, only stop forwarding its output
-    this.ipcHandle('agent-workspace:terminalClose', async (_listener: unknown, onDataId: number): Promise<void> => {
+    this.ipcHandle('agent-sandbox:terminalClose', async (_listener: unknown, onDataId: number): Promise<void> => {
       this.rendererTerminals.get(onDataId)?.detach();
       this.rendererTerminals.delete(onDataId);
     });

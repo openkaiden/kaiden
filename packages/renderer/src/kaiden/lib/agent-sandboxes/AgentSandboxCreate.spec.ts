@@ -192,9 +192,9 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(openshellSandboxesStore).allOpenshellSandboxes = writable<(SandboxInfo & { gatewayName: string })[]>([]);
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(false);
-  vi.mocked(window.checkAgentWorkspaceGlobalConfigExists).mockResolvedValue(false);
-  vi.mocked(window.createAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(false);
+  vi.mocked(window.checkAgentSandboxGlobalConfigExists).mockResolvedValue(false);
+  vi.mocked(window.createAgentSandbox).mockResolvedValue({ id: 'ws-1' });
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
   resetDraft();
 });
@@ -328,7 +328,7 @@ test('Expect selected gateway included when creating a workspace', async () => {
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ gateway: 'remote' }));
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(expect.objectContaining({ gateway: 'remote' }));
 });
 
 test('does not offer gateways while their reachability state is unavailable', () => {
@@ -603,7 +603,7 @@ test('Expect Continue button enabled when sourcePath is empty but workspace name
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
 });
 
-test('Expect whitespace-only sourcePath sent as undefined to createAgentWorkspace', async () => {
+test('Expect whitespace-only sourcePath sent as undefined to createAgentSandbox', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -615,7 +615,7 @@ test('Expect whitespace-only sourcePath sent as undefined to createAgentWorkspac
 
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       sourcePath: undefined,
       name: 'my-sandbox',
@@ -971,7 +971,7 @@ test('Expect disabled skills excluded from wizard checklist', async () => {
   expect(screen.queryByText('code-review')).not.toBeInTheDocument();
 });
 
-test('Expect createAgentWorkspace excludes disabled skill paths', async () => {
+test('Expect createAgentSandbox excludes disabled skill paths', async () => {
   vi.mocked(skillsStore).skillInfos = writable<SkillInfo[]>([
     {
       name: 'kubernetes',
@@ -997,7 +997,7 @@ test('Expect createAgentWorkspace excludes disabled skill paths', async () => {
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       skills: ['/home/user/.kaiden/skills/kubernetes'],
     }),
@@ -1014,7 +1014,7 @@ test('Expect Manage Skills button navigates to skills page', async () => {
   expect(handleNavigation).toHaveBeenCalledWith({ page: 'skills' });
 });
 
-test('Expect createAgentWorkspace called with skill paths', async () => {
+test('Expect createAgentSandbox called with skill paths', async () => {
   vi.mocked(skillsStore).skillInfos = writable<SkillInfo[]>([
     {
       name: 'kubernetes',
@@ -1040,14 +1040,14 @@ test('Expect createAgentWorkspace called with skill paths', async () => {
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       skills: ['/home/user/.kaiden/skills/kubernetes', '/home/user/.kaiden/skills/code-review'],
     }),
   );
 });
 
-test('Expect createAgentWorkspace called without skills when none available', async () => {
+test('Expect createAgentSandbox called without skills when none available', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -1055,14 +1055,14 @@ test('Expect createAgentWorkspace called without skills when none available', as
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       skills: undefined,
     }),
   );
 });
 
-test('Expect createAgentWorkspace called with secret ids when vault has entries', async () => {
+test('Expect createAgentSandbox called with secret ids when vault has entries', async () => {
   vi.mocked(secretVaultStore).secretVaultInfos = writable<readonly SecretVaultInfo[]>([
     {
       id: 'github-token',
@@ -1088,14 +1088,14 @@ test('Expect createAgentWorkspace called with secret ids when vault has entries'
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       secrets: ['github-token', 'anthropic-key'],
     }),
   );
 });
 
-test('Expect createAgentWorkspace called without secrets when vault is empty', async () => {
+test('Expect createAgentSandbox called without secrets when vault is empty', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -1103,7 +1103,7 @@ test('Expect createAgentWorkspace called without secrets when vault is empty', a
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       secrets: undefined,
     }),
@@ -1239,7 +1239,7 @@ test('Expect default agent from onboarding.defaultWorkspaceSettings when valid',
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.getConfigurationValue).toHaveBeenCalledWith('onboarding.defaultWorkspaceSettings');
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'claude',
     }),
@@ -1256,7 +1256,7 @@ test('Expect default agent falls back to opencode when setting is empty', async 
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'opencode',
       network: {
@@ -1277,35 +1277,35 @@ test('Expect default agent falls back to opencode when setting is unknown value'
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'opencode',
     }),
   );
 });
 
-test('Expect createAgentWorkspace called with deny network when blocked selected', async () => {
+test('Expect createAgentSandbox called with deny network when blocked selected', async () => {
   render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Deny All' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       network: { mode: 'deny' },
     }),
   );
 });
 
-test('Expect createAgentWorkspace called without network when agent_mode selected', async () => {
+test('Expect createAgentSandbox called without network when agent_mode selected', async () => {
   render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
   await fireEvent.click(screen.getByRole('radio', { name: 'Use Agent mode' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       network: undefined,
     }),
@@ -1331,7 +1331,7 @@ test('Expect default model from onboarding.defaultWorkspaceSettings when valid',
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.getConfigurationValue).toHaveBeenCalledWith('onboarding.defaultWorkspaceSettings');
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       model: 'anthropic::claude-sonnet-4::',
     }),
@@ -1349,7 +1349,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings has no mo
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       model: 'anthropic::claude-sonnet-4::',
     }),
@@ -1411,7 +1411,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings is undefi
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       model: 'ollama::llama3.2:3b::',
     }),
@@ -1439,7 +1439,7 @@ test('Expect custom hosts pre-populated with registry hosts when Developer Prese
   expect(screen.getByRole('button', { name: 'Add Another Host' })).toBeInTheDocument();
 });
 
-test('Expect createAgentWorkspace called with registry hosts plus custom host for Developer Preset', async () => {
+test('Expect createAgentSandbox called with registry hosts plus custom host for Developer Preset', async () => {
   render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
@@ -1450,14 +1450,14 @@ test('Expect createAgentWorkspace called with registry hosts plus custom host fo
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org', 'api.example.com'] },
     }),
   );
 });
 
-test('Expect createAgentWorkspace splits MCP servers into remote and command entries', async () => {
+test('Expect createAgentSandbox splits MCP servers into remote and command entries', async () => {
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<MCPRemoteServerInfo[]>([
     {
       id: 'mcp-remote',
@@ -1488,7 +1488,7 @@ test('Expect createAgentWorkspace splits MCP servers into remote and command ent
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mcp: {
         servers: [{ name: 'GitHub MCP', url: 'https://mcp.github.com/sse' }],
@@ -1522,14 +1522,14 @@ describe('host presets', () => {
     expect(screen.getByText('0 of 2 selected')).toBeInTheDocument();
   });
 
-  test('Expect ids of the selected presets passed to createAgentWorkspace', async () => {
+  test('Expect ids of the selected presets passed to createAgentSandbox', async () => {
     render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
     await fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({
         network: { mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.python.org'] },
         hostPresets: ['github'],
@@ -1537,16 +1537,16 @@ describe('host presets', () => {
     );
   });
 
-  test('Expect no preset passed to createAgentWorkspace when none is selected', async () => {
+  test('Expect no preset passed to createAgentSandbox when none is selected', async () => {
     render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
     await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-    expect(window.createAgentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ hostPresets: undefined }));
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(expect.objectContaining({ hostPresets: undefined }));
   });
 
-  test('Expect selected presets not passed to createAgentWorkspace when the network is not restricted', async () => {
+  test('Expect selected presets not passed to createAgentSandbox when the network is not restricted', async () => {
     render(AgentSandboxCreate);
 
     await navigateToNetworkingStep();
@@ -1554,13 +1554,13 @@ describe('host presets', () => {
     await fireEvent.click(screen.getByRole('radio', { name: 'Use Agent mode' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({ network: undefined, hostPresets: undefined }),
     );
   });
 });
 
-test('Expect createAgentWorkspace called with custom hosts only for Deny All with custom host', async () => {
+test('Expect createAgentSandbox called with custom hosts only for Deny All with custom host', async () => {
   render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
@@ -1571,7 +1571,7 @@ test('Expect createAgentWorkspace called with custom hosts only for Deny All wit
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       network: { mode: 'deny', hosts: ['internal.corp.io'] },
     }),
@@ -1602,7 +1602,7 @@ test('Expect Remove button removes a registry host', async () => {
   expect(screen.queryByLabelText('Custom host 2')).not.toBeInTheDocument();
 });
 
-test('Expect createAgentWorkspace called without removed registry host for Developer Preset', async () => {
+test('Expect createAgentSandbox called without removed registry host for Developer Preset', async () => {
   render(AgentSandboxCreate);
 
   await navigateToNetworkingStep();
@@ -1610,7 +1610,7 @@ test('Expect createAgentWorkspace called without removed registry host for Devel
   await fireEvent.click(screen.getByRole('button', { name: 'Remove host 1' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       network: { mode: 'deny', hosts: ['pypi.python.org'] },
     }),
@@ -1629,7 +1629,7 @@ test('Expect Deny All resets to empty host list when switching from Developer Pr
   expect((screen.getByLabelText('Custom host 1') as HTMLInputElement).value).toBe('');
 });
 
-test('Expect createAgentWorkspace called with sandboxConfiguration from settings for selected agent', async () => {
+test('Expect createAgentSandbox called with sandboxConfiguration from settings for selected agent', async () => {
   vi.mocked(window.getConfigurationValue).mockResolvedValue({
     defaultAgent: 'claude',
     defaultAgentSettings: {
@@ -1660,7 +1660,7 @@ test('Expect createAgentWorkspace called with sandboxConfiguration from settings
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'claude',
       sandboxConfiguration: {
@@ -1698,7 +1698,7 @@ test('Expect sandboxConfiguration undefined when no settings for selected agent'
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'opencode',
       sandboxConfiguration: undefined,
@@ -1726,7 +1726,7 @@ test('Expect sandboxConfiguration looked up by agent id directly', async () => {
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       agent: 'claude',
       sandboxConfiguration: {
@@ -1762,7 +1762,7 @@ test('Expect tilde mount paths normalized to $HOME in sandboxConfiguration', asy
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       sandboxConfiguration: {
         mounts: [
@@ -1787,7 +1787,7 @@ async function navigateToFileSystemStep(): Promise<void> {
   }
 }
 
-test('Expect createAgentWorkspace called without mounts when workspace (default) file access selected', async () => {
+test('Expect createAgentSandbox called without mounts when workspace (default) file access selected', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -1795,14 +1795,14 @@ test('Expect createAgentWorkspace called without mounts when workspace (default)
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mounts: undefined,
     }),
   );
 });
 
-test('Expect createAgentWorkspace called with custom mounts when Custom Paths selected', async () => {
+test('Expect createAgentSandbox called with custom mounts when Custom Paths selected', async () => {
   render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
@@ -1818,14 +1818,14 @@ test('Expect createAgentWorkspace called with custom mounts when Custom Paths se
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mounts: [{ host: '/home/user/data', target: '/workspace/data', ro: false }],
     }),
   );
 });
 
-test('Expect createAgentWorkspace called with ro:true when read-only toggled for custom mount', async () => {
+test('Expect createAgentSandbox called with ro:true when read-only toggled for custom mount', async () => {
   render(AgentSandboxCreate);
 
   await navigateToFileSystemStep();
@@ -1839,7 +1839,7 @@ test('Expect createAgentWorkspace called with ro:true when read-only toggled for
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mounts: [{ host: '/home/user/data', target: 'data', ro: true }],
     }),
@@ -1859,7 +1859,7 @@ test('Expect custom mount defaults target to the host folder name when target is
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mounts: [{ host: '/home/user/configs', target: 'configs', ro: false }],
     }),
@@ -1879,7 +1879,7 @@ test('Expect custom mount strips trailing separators when deriving target from h
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mounts: [{ host: '/home/user/data/', target: 'data', ro: false }],
     }),
@@ -1899,15 +1899,15 @@ test('Expect custom mount derives correct basename from Windows backslash host p
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Start Sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       mounts: [{ host: 'C:\\Users\\alice\\configs', target: 'configs', ro: false }],
     }),
   );
 });
 
-test('Expect checkAgentWorkspaceConfigExists called when source path is entered', async () => {
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(false);
+test('Expect checkAgentSandboxConfigExists called when source path is entered', async () => {
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(false);
 
   render(AgentSandboxCreate);
 
@@ -1916,12 +1916,12 @@ test('Expect checkAgentWorkspaceConfigExists called when source path is entered'
   });
 
   await vi.waitFor(() => {
-    expect(window.checkAgentWorkspaceConfigExists).toHaveBeenCalledWith('/home/user/my-repo');
+    expect(window.checkAgentSandboxConfigExists).toHaveBeenCalledWith('/home/user/my-repo');
   });
 });
 
 test('Expect config-exists notification shown when existing config detected', async () => {
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -1936,7 +1936,7 @@ test('Expect config-exists notification shown when existing config detected', as
 });
 
 test('Expect config-exists notification not shown when no existing config', async () => {
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(false);
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(false);
 
   render(AgentSandboxCreate);
 
@@ -1945,13 +1945,13 @@ test('Expect config-exists notification not shown when no existing config', asyn
   });
 
   await vi.waitFor(() => {
-    expect(window.checkAgentWorkspaceConfigExists).toHaveBeenCalled();
+    expect(window.checkAgentSandboxConfigExists).toHaveBeenCalled();
   });
   expect(screen.queryByText(/existing sandbox configuration was found/)).not.toBeInTheDocument();
 });
 
-test('Expect Start workspace as-is calls createAgentWorkspace with model', async () => {
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+test('Expect Start workspace as-is calls createAgentSandbox with model', async () => {
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -1965,7 +1965,7 @@ test('Expect Start workspace as-is calls createAgentWorkspace with model', async
 
   await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       sourcePath: '/home/user/existing-project',
       agent: 'opencode',
@@ -1973,7 +1973,7 @@ test('Expect Start workspace as-is calls createAgentWorkspace with model', async
       name: 'existing-project',
     }),
   );
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.not.objectContaining({
       replaceConfig: expect.anything(),
     }),
@@ -1982,7 +1982,7 @@ test('Expect Start workspace as-is calls createAgentWorkspace with model', async
 
 test('Expect Start workspace as-is button disabled when no model available', async () => {
   setProviders([]);
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -1998,7 +1998,7 @@ test('Expect Start workspace as-is button disabled when no model available', asy
 });
 
 test('Expect startWorkspace passes replaceConfig when configAction is replace and config exists', async () => {
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -2013,7 +2013,7 @@ test('Expect startWorkspace passes replaceConfig when configAction is replace an
   await fireEvent.click(screen.getByLabelText('Replace existing'));
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       replaceConfig: true,
     }),
@@ -2021,7 +2021,7 @@ test('Expect startWorkspace passes replaceConfig when configAction is replace an
 });
 
 test('Expect startWorkspace does not pass replaceConfig when configAction is merge', async () => {
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -2035,7 +2035,7 @@ test('Expect startWorkspace does not pass replaceConfig when configAction is mer
 
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-  expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
       replaceConfig: undefined,
     }),
@@ -2043,8 +2043,8 @@ test('Expect startWorkspace does not pass replaceConfig when configAction is mer
 });
 
 test('Expect draft preserved when startAsIs fails', async () => {
-  vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+  vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('creation failed'));
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -2063,7 +2063,7 @@ test('Expect draft preserved when startAsIs fails', async () => {
 });
 
 test('Expect draft preserved when startWorkspace fails', async () => {
-  vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
+  vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('creation failed'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
   render(AgentSandboxCreate);
@@ -2087,8 +2087,8 @@ test('Expect draft preserved when startWorkspace fails', async () => {
   expect(wizard.draft.sessionName).toBe('my-repo');
 });
 
-test('Expect error dialog shown when createAgentWorkspace fails from Start Workspace button', async () => {
-  vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('sandbox init failed'));
+test('Expect error dialog shown when createAgentSandbox fails from Start Workspace button', async () => {
+  vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('sandbox init failed'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
   render(AgentSandboxCreate);
@@ -2115,8 +2115,8 @@ test('Expect error dialog shown when createAgentWorkspace fails from Start Works
 });
 
 test('Expect navigation still called when startAsIs fails', async () => {
-  vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
-  vi.mocked(window.checkAgentWorkspaceConfigExists).mockResolvedValue(true);
+  vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('creation failed'));
+  vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
 
@@ -2136,7 +2136,7 @@ test('Expect navigation still called when startAsIs fails', async () => {
 });
 
 test('Expect navigation still called when startWorkspace fails', async () => {
-  vi.mocked(window.createAgentWorkspace).mockRejectedValue(new Error('creation failed'));
+  vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('creation failed'));
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
   render(AgentSandboxCreate);
@@ -2230,14 +2230,14 @@ describe('when projects exist', () => {
     expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-app');
   });
 
-  test('Expect createAgentWorkspace called with template id', async () => {
+  test('Expect createAgentSandbox called with template id', async () => {
     render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({
         template: 'my-app',
         sourcePath: '/home/user/my-app',
@@ -2245,7 +2245,7 @@ describe('when projects exist', () => {
     );
   });
 
-  test('Expect createAgentWorkspace called without template when None selected', async () => {
+  test('Expect createAgentSandbox called without template when None selected', async () => {
     render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
@@ -2257,7 +2257,7 @@ describe('when projects exist', () => {
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
-    expect(window.createAgentWorkspace).toHaveBeenCalledWith(
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({
         template: undefined,
       }),

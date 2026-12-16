@@ -52,7 +52,7 @@ const routerStore = writable({
   hash: '',
 });
 
-let shellInAgentWorkspaceMock = vi.fn();
+let shellInAgentSandboxMock = vi.fn();
 
 function setRoute(path: string): void {
   routerStore.update(route => ({ ...route, path, url: path }));
@@ -68,7 +68,7 @@ beforeEach(() => {
     }
     return undefined;
   });
-  shellInAgentWorkspaceMock = vi.mocked(window.shellInAgentWorkspace);
+  shellInAgentSandboxMock = vi.mocked(window.shellInAgentSandbox);
   openshellSandboxes.set([]);
 });
 
@@ -80,11 +80,11 @@ function getWorkspace(
 
 test('focuses the terminal after the initial attachment completes', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
-  shellInAgentWorkspaceMock.mockResolvedValue(42);
+  shellInAgentSandboxMock.mockResolvedValue(42);
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalled());
   const textarea = document.querySelector<HTMLTextAreaElement>('.xterm textarea');
   await waitFor(() => expect(document.activeElement).toBe(textarea));
 });
@@ -95,16 +95,16 @@ test('does not steal focus when the user clicked elsewhere during the initial at
   document.body.appendChild(button);
 
   let resolveShell: (id: number) => void = () => {};
-  shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(r => (resolveShell = r)));
+  shellInAgentSandboxMock.mockImplementation(() => new Promise<number>(r => (resolveShell = r)));
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalled());
 
   button.focus();
   expect(document.activeElement).toBe(button);
 
   resolveShell(42);
-  await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
+  await waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalled());
 
   expect(document.activeElement).toBe(button);
   button.remove();
@@ -114,16 +114,16 @@ test('opens shell and refits terminal when workspace transitions from starting t
   openshellSandboxes.set([getWorkspace('Provisioning')]);
 
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockResolvedValue(sendCallbackId);
+  shellInAgentSandboxMock.mockResolvedValue(sendCallbackId);
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
-  expect(shellInAgentWorkspaceMock).not.toHaveBeenCalled();
+  expect(shellInAgentSandboxMock).not.toHaveBeenCalled();
 
   openshellSandboxes.set([getWorkspace('Ready')]);
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalled());
 });
 
 test('shows empty screen when workspace is not running', async () => {
@@ -134,16 +134,16 @@ test('shows empty screen when workspace is not running', async () => {
   });
 });
 
-test('calls shellInAgentWorkspace when workspace is running', async () => {
+test('calls shellInAgentSandbox when workspace is running', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
 
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockResolvedValue(sendCallbackId);
+  shellInAgentSandboxMock.mockResolvedValue(sendCallbackId);
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledWith(
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalled());
+  expect(shellInAgentSandboxMock).toHaveBeenCalledWith(
     'ws-1',
     expect.any(Function),
     expect.any(Function),
@@ -155,12 +155,12 @@ test('calls shellInAgentWorkspace when workspace is running', async () => {
 test('requests a plain shell when kind is shell and resizes it on its own route', async () => {
   setRoute('/agent-workspaces/ws-1/terminal-shell');
   openshellSandboxes.set([getWorkspace('Ready')]);
-  shellInAgentWorkspaceMock.mockResolvedValue(42);
+  shellInAgentSandboxMock.mockResolvedValue(42);
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', kind: 'shell', screenReaderMode: true });
 
   await waitFor(() =>
-    expect(shellInAgentWorkspaceMock).toHaveBeenCalledWith(
+    expect(shellInAgentSandboxMock).toHaveBeenCalledWith(
       'ws-1',
       expect.any(Function),
       expect.any(Function),
@@ -168,28 +168,28 @@ test('requests a plain shell when kind is shell and resizes it on its own route'
       'shell',
     ),
   );
-  await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
-  vi.mocked(window.shellInAgentWorkspaceResize).mockClear();
+  await waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalled());
+  vi.mocked(window.shellInAgentSandboxResize).mockClear();
 
   window.dispatchEvent(new Event('resize'));
 
   await waitFor(() =>
-    expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
+    expect(window.shellInAgentSandboxResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
   );
 });
 
 test('does not resize a shell terminal while the agent terminal route is shown', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
-  shellInAgentWorkspaceMock.mockResolvedValue(42);
+  shellInAgentSandboxMock.mockResolvedValue(42);
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', kind: 'shell', screenReaderMode: true });
 
-  await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
-  vi.mocked(window.shellInAgentWorkspaceResize).mockClear();
+  await waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalled());
+  vi.mocked(window.shellInAgentSandboxResize).mockClear();
 
   window.dispatchEvent(new Event('resize'));
 
-  expect(window.shellInAgentWorkspaceResize).not.toHaveBeenCalled();
+  expect(window.shellInAgentSandboxResize).not.toHaveBeenCalled();
 });
 
 test('writes received data to xterm terminal', async () => {
@@ -197,7 +197,7 @@ test('writes received data to xterm terminal', async () => {
 
   let onDataCallback: (data: string) => void = () => {};
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, onData: (data: string) => void, _onError: (error: string) => void, _onEnd: () => void) => {
       onDataCallback = onData;
       return sendCallbackId;
@@ -206,7 +206,7 @@ test('writes received data to xterm terminal', async () => {
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalled());
 
   onDataCallback('hello\nworld');
 
@@ -218,50 +218,50 @@ test('writes received data to xterm terminal', async () => {
 
 test('detaches from the agent session on unmount without closing it', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
-  shellInAgentWorkspaceMock.mockResolvedValue(42);
+  shellInAgentSandboxMock.mockResolvedValue(42);
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
-  await waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalled());
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalled());
+  await waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalled());
 
   renderObject.unmount();
 
-  expect(window.shellInAgentWorkspaceClose).toHaveBeenCalledWith(42);
+  expect(window.shellInAgentSandboxClose).toHaveBeenCalledWith(42);
 });
 
-test('attaches again through shellInAgentWorkspace when remounted', async () => {
+test('attaches again through shellInAgentSandbox when remounted', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
-  shellInAgentWorkspaceMock.mockResolvedValue(42);
+  shellInAgentSandboxMock.mockResolvedValue(42);
 
   const first = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
   first.unmount();
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 });
 
 test('closes the previous attachment before reconnecting on a status transition', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
   const calls: string[] = [];
-  vi.mocked(window.shellInAgentWorkspaceClose).mockImplementation(async id => {
+  vi.mocked(window.shellInAgentSandboxClose).mockImplementation(async id => {
     calls.push(`close:${id}`);
   });
-  shellInAgentWorkspaceMock.mockImplementation(async () => {
+  shellInAgentSandboxMock.mockImplementation(async () => {
     calls.push('attach');
     return calls.filter(c => c === 'attach').length === 1 ? 42 : 43;
   });
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   await waitFor(() =>
-    expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
+    expect(window.shellInAgentSandboxResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
   );
 
   // the workspace flickers through a non-ready phase and back while the callback is still attached
   openshellSandboxes.set([getWorkspace('Provisioning')]);
   await tick();
   openshellSandboxes.set([getWorkspace('Ready')]);
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
   expect(calls).toEqual(['attach', 'close:42', 'attach']);
 });
@@ -269,26 +269,26 @@ test('closes the previous attachment before reconnecting on a status transition'
 test('closes an attachment that completes after unmount', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
   let resolveAttach: (id: number) => void = () => {};
-  shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(r => (resolveAttach = r)));
+  shellInAgentSandboxMock.mockImplementation(() => new Promise<number>(r => (resolveAttach = r)));
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalled());
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalled());
 
   renderObject.unmount();
-  expect(window.shellInAgentWorkspaceClose).not.toHaveBeenCalled();
+  expect(window.shellInAgentSandboxClose).not.toHaveBeenCalled();
   resolveAttach(42);
 
-  await waitFor(() => expect(window.shellInAgentWorkspaceClose).toHaveBeenCalledWith(42));
-  expect(window.shellInAgentWorkspaceResize).not.toHaveBeenCalled();
+  await waitFor(() => expect(window.shellInAgentSandboxClose).toHaveBeenCalledWith(42));
+  expect(window.shellInAgentSandboxResize).not.toHaveBeenCalled();
 });
 
 test('a status transition during the initial attach does not start a second attach', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
   let resolveAttach: (id: number) => void = () => {};
-  shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(r => (resolveAttach = r)));
+  shellInAgentSandboxMock.mockImplementation(() => new Promise<number>(r => (resolveAttach = r)));
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
   openshellSandboxes.set([getWorkspace('Provisioning')]);
   await tick();
@@ -296,10 +296,10 @@ test('a status transition during the initial attach does not start a second atta
   await tick();
   resolveAttach(42);
   await waitFor(() =>
-    expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
+    expect(window.shellInAgentSandboxResize).toHaveBeenCalledWith(42, expect.anything(), expect.anything()),
   );
 
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1);
 });
 
 test('unmounting while the terminal settings load creates no terminal and no attachment', async () => {
@@ -316,18 +316,18 @@ test('unmounting while the terminal settings load creates no terminal and no att
     await settle();
   }
 
-  expect(shellInAgentWorkspaceMock).not.toHaveBeenCalled();
+  expect(shellInAgentSandboxMock).not.toHaveBeenCalled();
   expect(renderObject.container.querySelector('.xterm')).toBeNull();
 });
 
 test('detaches the new callback when the initial resize fails', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
-  shellInAgentWorkspaceMock.mockResolvedValue(42);
-  vi.mocked(window.shellInAgentWorkspaceResize).mockRejectedValueOnce(new Error('resize failed'));
+  shellInAgentSandboxMock.mockResolvedValue(42);
+  vi.mocked(window.shellInAgentSandboxResize).mockRejectedValueOnce(new Error('resize failed'));
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
 
-  await waitFor(() => expect(window.shellInAgentWorkspaceClose).toHaveBeenCalledWith(42));
+  await waitFor(() => expect(window.shellInAgentSandboxClose).toHaveBeenCalledWith(42));
 });
 
 test('a retry that fires while an attach is in flight stays pending until the attach settles', async () => {
@@ -336,7 +336,7 @@ test('a retry that fires while an attach is in flight stays pending until the at
 
   let onEndCallback: () => void = () => {};
   let resolveShell: ((id: number) => void) | undefined;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return 42;
@@ -344,24 +344,24 @@ test('a retry that fires while an attach is in flight stays pending until the at
   );
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
   // wait for the initial attachment to be fully established, not only requested
-  await vi.waitFor(() => expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(window.shellInAgentSandboxResize).toHaveBeenCalledTimes(1));
   await vi.advanceTimersByTimeAsync(0);
 
   // the reconnect attach takes longer than the retry delay
-  shellInAgentWorkspaceMock.mockImplementation(() => new Promise<number>(resolve => (resolveShell = resolve)));
+  shellInAgentSandboxMock.mockImplementation(() => new Promise<number>(resolve => (resolveShell = resolve)));
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
   // a second end while that attach is in flight schedules the safety-net retry
   onEndCallback();
   await vi.advanceTimersByTimeAsync(2000);
   // the retry fired during the in-flight attach: it must stay pending rather than being consumed
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2);
 
-  shellInAgentWorkspaceMock.mockResolvedValue(43);
+  shellInAgentSandboxMock.mockResolvedValue(43);
   resolveShell?.(42);
   await vi.advanceTimersByTimeAsync(2000);
 
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(3));
 
   renderObject.unmount();
   vi.useRealTimers();
@@ -372,7 +372,7 @@ test('reattaches into a fresh xterm so the replayed screen is not duplicated', a
   const disposeSpy = vi.spyOn(Terminal.prototype, 'dispose');
   let onDataCallback: (data: string) => void = () => {};
   let onEndCallback: () => void = () => {};
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onDataCallback = onData;
       onEndCallback = onEnd;
@@ -381,7 +381,7 @@ test('reattaches into a fresh xterm so the replayed screen is not duplicated', a
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
   onDataCallback('old output');
   await waitFor(() =>
     expect(renderObject.container.querySelector('div[aria-live="assertive"]')).toHaveTextContent('old output'),
@@ -392,7 +392,7 @@ test('reattaches into a fresh xterm so the replayed screen is not duplicated', a
   expect(document.activeElement).toBe(oldTextarea);
 
   onEndCallback();
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
   expect(disposeSpy).toHaveBeenCalledTimes(1);
   expect(renderObject.container.querySelectorAll('.xterm')).toHaveLength(1);
@@ -409,7 +409,7 @@ test('receiveEndCallback reconnects when shell ends while workspace is running',
 
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -417,12 +417,12 @@ test('receiveEndCallback reconnects when shell ends while workspace is running',
   );
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
   onEndCallback();
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  expect(window.shellInAgentWorkspaceResize).toHaveBeenCalledTimes(3);
+  expect(window.shellInAgentSandboxResize).toHaveBeenCalledTimes(3);
 });
 
 test('receiveEndCallback schedules reconnect when workspace is not running', async () => {
@@ -430,7 +430,7 @@ test('receiveEndCallback schedules reconnect when workspace is not running', asy
 
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -438,16 +438,16 @@ test('receiveEndCallback schedules reconnect when workspace is not running', asy
   );
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
   openshellSandboxes.set([getWorkspace('Unknown')]);
   await tick();
   onEndCallback();
 
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1);
 
   openshellSandboxes.set([getWorkspace('Ready')]);
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 });
 
 test('terminal reconnects via scheduleReconnect when immediate reconnect fails', async () => {
@@ -456,7 +456,7 @@ test('terminal reconnects via scheduleReconnect when immediate reconnect fails',
 
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -464,14 +464,14 @@ test('terminal reconnects via scheduleReconnect when immediate reconnect fails',
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('workspace is restarting'));
+  shellInAgentSandboxMock.mockRejectedValueOnce(new Error('workspace is restarting'));
 
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -479,7 +479,7 @@ test('terminal reconnects via scheduleReconnect when immediate reconnect fails',
   );
 
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(3));
 
   renderObject.unmount();
   vi.useRealTimers();
@@ -491,7 +491,7 @@ test('scheduleReconnect retries when restartTerminal fails inside the timer call
 
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -499,18 +499,18 @@ test('scheduleReconnect retries when restartTerminal fails inside the timer call
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('first failure'));
-  shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('second failure'));
+  shellInAgentSandboxMock.mockRejectedValueOnce(new Error('first failure'));
+  shellInAgentSandboxMock.mockRejectedValueOnce(new Error('second failure'));
 
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(3));
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -518,7 +518,7 @@ test('scheduleReconnect retries when restartTerminal fails inside the timer call
   );
 
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(4));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(4));
 
   renderObject.unmount();
   vi.useRealTimers();
@@ -532,7 +532,7 @@ test('concurrent receiveEndCallback calls do not create duplicate connections', 
   let resolveShell: ((id: number) => void) | undefined;
   const sendCallbackId = 42;
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -540,9 +540,9 @@ test('concurrent receiveEndCallback calls do not create duplicate connections', 
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     () =>
       new Promise<number>(resolve => {
         resolveShell = resolve;
@@ -553,11 +553,11 @@ test('concurrent receiveEndCallback calls do not create duplicate connections', 
   onEndCallback();
 
   resolveShell?.(sendCallbackId);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2);
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -565,7 +565,7 @@ test('concurrent receiveEndCallback calls do not create duplicate connections', 
   );
 
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(3));
 
   renderObject.unmount();
   vi.useRealTimers();
@@ -579,7 +579,7 @@ test('receiveEndCallback during reconnect schedules safety-net retry to prevent 
   let resolveShell: ((id: number) => void) | undefined;
   const sendCallbackId = 42;
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -587,9 +587,9 @@ test('receiveEndCallback during reconnect schedules safety-net retry to prevent 
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     () =>
       new Promise<number>(resolve => {
         resolveShell = resolve;
@@ -600,9 +600,9 @@ test('receiveEndCallback during reconnect schedules safety-net retry to prevent 
   onEndCallback();
 
   resolveShell?.(sendCallbackId);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -610,7 +610,7 @@ test('receiveEndCallback during reconnect schedules safety-net retry to prevent 
   );
 
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(3));
 
   renderObject.unmount();
   vi.useRealTimers();
@@ -620,30 +620,30 @@ test('$effect schedules reconnect when restartTerminal fails', async () => {
   openshellSandboxes.set([getWorkspace('Ready')]);
 
   const sendCallbackId = 42;
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, _onEnd: () => void) => {
       return sendCallbackId;
     },
   );
 
   render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
   openshellSandboxes.set([getWorkspace('Unknown')]);
   await tick();
 
-  shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('not ready yet'));
+  shellInAgentSandboxMock.mockRejectedValueOnce(new Error('not ready yet'));
   openshellSandboxes.set([getWorkspace('Ready')]);
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, _onEnd: () => void) => {
       return sendCallbackId;
     },
   );
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(3), { timeout: 5000 });
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(3), { timeout: 5000 });
 });
 
 async function drainReconnectAttempts(mock: ReturnType<typeof vi.fn>, fromCall: number, toCall: number): Promise<void> {
@@ -660,7 +660,7 @@ test('restartTerminal stops reconnecting after MAX_RECONNECT_ATTEMPTS failures',
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -668,17 +668,17 @@ test('restartTerminal stops reconnecting after MAX_RECONNECT_ATTEMPTS failures',
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockRejectedValue(new Error('connection refused'));
+  shellInAgentSandboxMock.mockRejectedValue(new Error('connection refused'));
 
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  await drainReconnectAttempts(shellInAgentWorkspaceMock, 3, 31);
+  await drainReconnectAttempts(shellInAgentSandboxMock, 3, 31);
 
   await vi.advanceTimersByTimeAsync(4000);
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(31);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(31);
 
   renderObject.unmount();
   vi.useRealTimers();
@@ -691,7 +691,7 @@ test('$effect resets reconnect counter when workspace transitions to running aft
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -699,20 +699,20 @@ test('$effect resets reconnect counter when workspace transitions to running aft
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockRejectedValue(new Error('connection refused'));
+  shellInAgentSandboxMock.mockRejectedValue(new Error('connection refused'));
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  await drainReconnectAttempts(shellInAgentWorkspaceMock, 3, 31);
+  await drainReconnectAttempts(shellInAgentSandboxMock, 3, 31);
 
   await vi.advanceTimersByTimeAsync(4000);
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(31);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(31);
 
   vi.useRealTimers();
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -723,7 +723,7 @@ test('$effect resets reconnect counter when workspace transitions to running aft
   await tick();
   openshellSandboxes.set([getWorkspace('Ready')]);
 
-  await waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(32));
+  await waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(32));
 
   renderObject.unmount();
 });
@@ -735,7 +735,7 @@ test('reconnect timer is cleared on unmount during retry loop', async () => {
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -743,17 +743,17 @@ test('reconnect timer is cleared on unmount during retry loop', async () => {
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockRejectedValueOnce(new Error('connection refused'));
+  shellInAgentSandboxMock.mockRejectedValueOnce(new Error('connection refused'));
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
   await vi.advanceTimersByTimeAsync(100);
 
   renderObject.unmount();
 
   await vi.advanceTimersByTimeAsync(4000);
-  expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2);
+  expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2);
 
   vi.useRealTimers();
 });
@@ -765,7 +765,7 @@ test('reconnectExhausted remains false while reconnect count is below MAX_RECONN
   let onEndCallback: () => void = () => {};
   const sendCallbackId = 42;
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -773,15 +773,15 @@ test('reconnectExhausted remains false while reconnect count is below MAX_RECONN
   );
 
   const renderObject = render(AgentSandboxTerminal, { workspaceId: 'ws-1', screenReaderMode: true });
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(1));
 
-  shellInAgentWorkspaceMock.mockRejectedValue(new Error('connection refused'));
+  shellInAgentSandboxMock.mockRejectedValue(new Error('connection refused'));
   onEndCallback();
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(2));
 
-  await drainReconnectAttempts(shellInAgentWorkspaceMock, 3, 6);
+  await drainReconnectAttempts(shellInAgentSandboxMock, 3, 6);
 
-  shellInAgentWorkspaceMock.mockImplementation(
+  shellInAgentSandboxMock.mockImplementation(
     async (_id: string, _onData: (data: string) => void, _onError: (error: string) => void, onEnd: () => void) => {
       onEndCallback = onEnd;
       return sendCallbackId;
@@ -789,7 +789,7 @@ test('reconnectExhausted remains false while reconnect count is below MAX_RECONN
   );
 
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(shellInAgentWorkspaceMock).toHaveBeenCalledTimes(7));
+  await vi.waitFor(() => expect(shellInAgentSandboxMock).toHaveBeenCalledTimes(7));
 
   renderObject.unmount();
   vi.useRealTimers();
