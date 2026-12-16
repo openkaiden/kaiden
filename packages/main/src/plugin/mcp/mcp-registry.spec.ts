@@ -597,6 +597,7 @@ describe('startMCPServer / stopMCPServer', () => {
     ['an empty Authorization header', { Authorization: '' }, undefined],
     ['an Authorization header without token', { Authorization: 'Bearer ' }, undefined],
     ['an Authorization header', { Authorization: 'Bearer static-token' }, 'Bearer static-token'],
+    ['a lower case authorization header', { authorization: 'Bearer static-token' }, 'Bearer static-token'],
     ['a Bearer header over the Authorization one', { Authorization: 'Bearer a', Bearer: 'Bearer b' }, 'Bearer b'],
     ['an empty Bearer header over the Authorization one', { Authorization: 'Bearer a', Bearer: '' }, undefined],
   ])('getRemoteAuthorization with %s', async (_label, headers, expected) => {
@@ -641,6 +642,32 @@ describe('startMCPServer / stopMCPServer', () => {
     await transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' });
 
     expect(authorization).toBe(sent);
+  });
+
+  test.each([
+    ['without token is not sent', 'Bearer ', undefined],
+    ['with a token is sent', 'Bearer static-token', 'Bearer static-token'],
+  ])('a configured lower case authorization header %s', async (_label, configured, sent) => {
+    vi.mocked(mockMcpManager.get).mockReturnValue(remoteServer);
+    storedConfigs = [{ serverId: SERVER_ID, remoteId: 0, headers: { authorization: configured } }];
+    vi.mocked(oauthManager.signIn).mockResolvedValue(true);
+    const received: (string | undefined)[] = [];
+    const server = setupServer(
+      http.post('https://example.com/', ({ request }) => {
+        received.push(request.headers.get('authorization') ?? undefined);
+        return HttpResponse.json({ jsonrpc: '2.0', id: 1, result: {} });
+      }),
+    );
+    server.listen();
+    onTestFinished(() => server.close());
+
+    await registry.startMCPServer(SERVER_KEY);
+    const transport = vi.mocked(mockMcpManager.addClient).mock.calls[0]?.[1];
+    assert(transport);
+    await transport.start();
+    await transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' });
+
+    expect(received).toEqual([sent]);
   });
 
   test('startMCPServer does not connect a remote server when sign-in fails', async () => {
