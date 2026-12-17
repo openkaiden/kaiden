@@ -17,7 +17,7 @@
  ***********************************************************************/
 
 import { strict as assert } from 'node:assert';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -42,6 +42,8 @@ const defaultOptions: AgentSandboxCreateOptions = {
   model: 'anthropic::claude-sonnet-4::',
   gateway: 'kaiden',
 };
+
+const CONFIG_DIR = '/tmp/ws1/.kaiden';
 
 let writer: SandboxConfigWriter;
 
@@ -701,8 +703,6 @@ describe('writeSandboxConfig', () => {
 });
 
 describe('updateSandboxConfig', () => {
-  const CONFIG_DIR = '/tmp/ws1/.kaiden';
-
   test('merges update into existing workspace.json', async () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/path/to/skill1'] }));
 
@@ -756,5 +756,77 @@ describe('updateSandboxConfig', () => {
     await writer.updateWorkspaceConfig('/custom/config/path', { ports: [8080] });
 
     expect(writeFile).toHaveBeenCalledWith(join('/custom/config/path', 'workspace.json'), expect.any(String), 'utf-8');
+  });
+});
+
+describe('readConfig', () => {
+  test('returns the parsed configuration', async () => {
+    vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/path/to/skill'] }));
+
+    const result = await writer.readConfig(CONFIG_DIR);
+
+    expect(readFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), 'utf-8');
+    expect(result).toEqual({ skills: ['/path/to/skill'] });
+  });
+
+  test('returns an empty configuration when the file does not exist', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await expect(writer.readConfig(CONFIG_DIR)).resolves.toEqual({});
+  });
+
+  test('propagates non-ENOENT read errors', async () => {
+    const permError: NodeJS.ErrnoException = new Error('EACCES');
+    permError.code = 'EACCES';
+    vi.mocked(readFile).mockRejectedValue(permError);
+
+    await expect(writer.readConfig(CONFIG_DIR)).rejects.toThrow('EACCES');
+  });
+
+  test('propagates malformed JSON', async () => {
+    vi.mocked(readFile).mockResolvedValue('{not json');
+
+    await expect(writer.readConfig(CONFIG_DIR)).rejects.toThrow(SyntaxError);
+  });
+});
+
+describe('configExists', () => {
+  test('returns true when the file is accessible', async () => {
+    vi.mocked(access).mockResolvedValue(undefined);
+
+    await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(true);
+    expect(access).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'));
+  });
+
+  test('returns false when the file is not accessible', async () => {
+    vi.mocked(access).mockRejectedValue(mockEnoent());
+
+    await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(false);
+  });
+
+  test('returns false and traces when access fails with a non-ENOENT error', async () => {
+    const traceSpy = vi.spyOn(console, 'trace').mockImplementation(() => {});
+    const permError: NodeJS.ErrnoException = new Error('EACCES');
+    permError.code = 'EACCES';
+    vi.mocked(access).mockRejectedValue(permError);
+
+    await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(false);
+    expect(traceSpy).toHaveBeenCalledWith(`cannot access sandbox configuration in ${CONFIG_DIR}`, permError);
+  });
+});
+
+describe('removeConfig', () => {
+  test('removes the configuration file', async () => {
+    await writer.removeConfig(CONFIG_DIR);
+
+    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
+  });
+
+  test('propagates removal errors', async () => {
+    const permError: NodeJS.ErrnoException = new Error('EACCES');
+    permError.code = 'EACCES';
+    vi.mocked(rm).mockRejectedValue(permError);
+
+    await expect(writer.removeConfig(CONFIG_DIR)).rejects.toThrow('EACCES');
   });
 });

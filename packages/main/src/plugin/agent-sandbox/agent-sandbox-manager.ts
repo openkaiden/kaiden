@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { access, lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, posix, resolve } from 'node:path';
 
@@ -255,9 +255,9 @@ export class AgentSandboxManager implements Disposable {
 
       if (options.replaceConfig) {
         if (options.sourcePath) {
-          await rm(join(options.sourcePath, '.kaiden', 'workspace.json'), { force: true });
+          await this.sandboxConfigWriter.removeConfig(join(options.sourcePath, '.kaiden'));
         } else if (options.name) {
-          await rm(join(this.getGlobalConfigDir(options.gateway, options.name), 'workspace.json'), { force: true });
+          await this.sandboxConfigWriter.removeConfig(this.getGlobalConfigDir(options.gateway, options.name));
         }
       }
 
@@ -491,22 +491,19 @@ export class AgentSandboxManager implements Disposable {
 
   async checkWorkspaceConfigExists(sourcePath: string): Promise<boolean> {
     if (!sourcePath) return false;
-    try {
-      await access(join(resolveHomePath(sourcePath), '.kaiden', 'workspace.json'));
-      return true;
-    } catch {
-      return false;
-    }
+    return this.sandboxConfigWriter.configExists(join(resolveHomePath(sourcePath), '.kaiden'));
   }
 
   async checkGlobalWorkspaceConfigExists(gateway: string, name: string): Promise<boolean> {
     if (!gateway || this.agentWorkspaceValidator.getSandboxNameValidationError(name)) return false;
+    let configDir: string;
     try {
-      await access(join(this.getGlobalConfigDir(gateway, name), 'workspace.json'));
-      return true;
-    } catch {
+      configDir = this.getGlobalConfigDir(gateway, name);
+    } catch (err: unknown) {
+      console.error(`invalid sandbox identifier "${gateway}/${name}"`, err);
       return false;
     }
+    return this.sandboxConfigWriter.configExists(configDir);
   }
 
   private async buildOpenshellSkillUploads(
@@ -779,16 +776,7 @@ export class AgentSandboxManager implements Disposable {
     if (!match) {
       throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
     }
-    const configPath = join(this.resolveConfigDir(match.sandbox, match.gatewayName), 'workspace.json');
-    try {
-      const content = await readFile(configPath, 'utf-8');
-      return JSON.parse(content) as AgentSandboxConfiguration;
-    } catch (error: unknown) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return {} as AgentSandboxConfiguration;
-      }
-      throw error;
-    }
+    return this.sandboxConfigWriter.readConfig(this.resolveConfigDir(match.sandbox, match.gatewayName));
   }
 
   async updateConfiguration(id: string, config: Partial<AgentSandboxConfiguration>): Promise<void> {
