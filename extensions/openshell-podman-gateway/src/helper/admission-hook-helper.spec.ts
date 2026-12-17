@@ -17,6 +17,7 @@
  ***********************************************************************/
 
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Container } from 'inversify';
@@ -27,6 +28,7 @@ import { ExtensionContextSymbol } from '/@/inject/symbol';
 import { AdmissionHookHelper } from './admission-hook-helper';
 
 vi.mock(import('node:fs'));
+vi.mock(import('node:fs/promises'));
 
 const EXTENSION_PATH = '/extensions/openshell-podman-gateway';
 const DEV_HOOK_DIR = join(EXTENSION_PATH, 'assets', `${process.platform}-${process.arch}`);
@@ -87,5 +89,65 @@ describe('getHookDirectory', () => {
     vi.mocked(existsSync).mockReturnValue(false);
 
     expect(admissionHookHelper.getHookDirectory()).toBeUndefined();
+  });
+});
+
+// a header field, without its trailing NUL bytes
+function tarField(header: Buffer, offset: number, length: number): string {
+  return header
+    .subarray(offset, offset + length)
+    .toString('utf-8')
+    .replace(/\0+$/, '');
+}
+
+function expectTarHeader(header: Buffer, entry: { name: string; type: string; size: number }): void {
+  expect(tarField(header, 0, 100)).toBe(entry.name);
+  expect(tarField(header, 100, 8)).toBe('0000755');
+  expect(tarField(header, 108, 8)).toBe('0000000');
+  expect(tarField(header, 116, 8)).toBe('0000000');
+  expect(parseInt(tarField(header, 124, 12), 8)).toBe(entry.size);
+  expect(tarField(header, 156, 1)).toBe(entry.type);
+  expect(tarField(header, 257, 6)).toBe('ustar');
+  expect(tarField(header, 263, 2)).toBe('00');
+  // the checksum is the sum of the header bytes, counting its own field as spaces
+  const withBlankChecksum = Buffer.from(header);
+  withBlankChecksum.fill(' ', 148, 156);
+  const expectedChecksum = withBlankChecksum.reduce((sum, byte) => sum + byte, 0);
+  expect(parseInt(tarField(header, 148, 8).trim(), 8)).toBe(expectedChecksum);
+}
+
+describe('createHookArchive', () => {
+  test('returns a tar archive of the hook binary in the container folder, marked executable', async () => {
+    const binary = Buffer.alloc(700, 'x');
+    vi.mocked(readFile).mockResolvedValue(binary);
+
+    const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
+
+    expect(readFile).toHaveBeenCalledWith(join('/hook', 'openshell-admission-hook'));
+    // folder header, file header, content padded to 1024 bytes, then two empty blocks
+    expect(archive).toHaveLength(512 + 512 + 1024 + 1024);
+    expectTarHeader(archive.subarray(0, 512), { name: 'kaiden-hook/', type: '5', size: 0 });
+    expectTarHeader(archive.subarray(512, 1024), {
+      name: 'kaiden-hook/openshell-admission-hook',
+      type: '0',
+      size: binary.length,
+    });
+    expect(archive.subarray(1024, 1024 + binary.length)).toEqual(binary);
+    expect(archive.subarray(1024 + binary.length).every(byte => byte === 0)).toBe(true);
+  });
+
+  test('does not pad a hook binary whose size is a multiple of the tar block size', async () => {
+    vi.mocked(readFile).mockResolvedValue(Buffer.alloc(1024, 'x'));
+
+    const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
+
+    expect(archive).toHaveLength(512 + 512 + 1024 + 1024);
+  });
+
+  test('rejects when the hook binary cannot be read', async () => {
+    const readError = new Error('ENOENT: no such file or directory');
+    vi.mocked(readFile).mockRejectedValue(readError);
+
+    await expect(admissionHookHelper.createHookArchive('/hook', '/kaiden-hook')).rejects.toBe(readError);
   });
 });

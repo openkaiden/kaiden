@@ -71,7 +71,9 @@ kid_path = "${CERTS_DIR}/jwt/kid"
 export class GatewayContainerManager implements Disposable {
   private static readonly GATEWAY_HOOK_LABEL = 'ai.openkaiden.openshell-podman-gateway.hook';
   private static readonly GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
-  private static readonly HOOK_MOUNT_DIR = '/kaiden-hook';
+  // The admission hook is copied to this folder of the container filesystem rather than bind mounted: host folders
+  // shared into Hyper-V machines (Plan 9) have no executable bit, so the runtime refuses to run the hook from there
+  private static readonly HOOK_DIR = '/kaiden-hook';
   // Readiness: the gateway is polled every second, for about a minute
   private static readonly READY_POLL_INTERVAL_MS = 1_000;
   private static readonly READY_MAX_ATTEMPTS = 60;
@@ -332,6 +334,7 @@ export class GatewayContainerManager implements Disposable {
 
     const gatewayDir = join(this.extensionContext.storagePath, 'gateway');
 
+    const hookArchive = await this.admissionHookHelper.createHookArchive(hookDir, GatewayContainerManager.HOOK_DIR);
     const certsArchive = await this.generateCerts(dockerode);
 
     // The bind-mount source must exist before the container is created
@@ -349,7 +352,7 @@ export class GatewayContainerManager implements Disposable {
       Image: GATEWAY_IMAGE,
       // The admission hook is the entrypoint: it serves the hook, registers it in a copy of the gateway config,
       // then launches the gateway command given after '--'
-      Entrypoint: [`${GatewayContainerManager.HOOK_MOUNT_DIR}/${this.admissionHookHelper.getAdmissionHookBinary()}`],
+      Entrypoint: [`${GatewayContainerManager.HOOK_DIR}/${this.admissionHookHelper.getAdmissionHookBinary()}`],
       Cmd: [
         'launch',
         '--',
@@ -403,12 +406,6 @@ export class GatewayContainerManager implements Disposable {
             Type: 'bind',
             Target: systemDriveMountPath,
           },
-          {
-            Source: hookDir,
-            Type: 'bind',
-            Target: GatewayContainerManager.HOOK_MOUNT_DIR,
-            ReadOnly: true,
-          },
         ],
       },
       User: '0',
@@ -422,6 +419,7 @@ export class GatewayContainerManager implements Disposable {
 
     try {
       await this.copyCerts(container, certsArchive);
+      await this.copyHook(container, hookArchive);
       await container.start();
     } catch (err: unknown) {
       await this.removeGatewayContainer(container);
@@ -536,6 +534,20 @@ export class GatewayContainerManager implements Disposable {
       throw new Error(`failed to copy the certificates to ${CERTS_DIR} in gateway container ${container.id}`, {
         cause: err,
       });
+    }
+  }
+
+  /**
+   * Extracts the admission hook archive into the gateway container, which creates {@link HOOK_DIR} there.
+   */
+  private async copyHook(container: Dockerode.Container, hookArchive: Buffer): Promise<void> {
+    try {
+      await container.putArchive(hookArchive, { path: '/' });
+    } catch (err: unknown) {
+      throw new Error(
+        `failed to copy the admission hook to ${GatewayContainerManager.HOOK_DIR} in gateway container ${container.id}`,
+        { cause: err },
+      );
     }
   }
 

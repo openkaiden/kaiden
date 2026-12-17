@@ -150,6 +150,8 @@ const fakeInfo: Info = {
 const HOOK_DIR = 'C:\\Program Files\\Kaiden\\resources\\openshell-admission-hook';
 // tar archive of the certificates folder, as read from the certificate container
 const CERTS_ARCHIVE = Buffer.from('kaiden-certs archive');
+// tar archive of the admission hook folder, as created by the admission hook helper
+const HOOK_ARCHIVE = Buffer.from('kaiden-hook archive');
 
 function containerInfo(info: Pick<Dockerode.ContainerInfo, 'Id' | 'State' | 'Labels'>): Dockerode.ContainerInfo {
   return {
@@ -303,6 +305,7 @@ beforeEach(async () => {
   vi.mocked(MachineHelper.prototype.getLocalDataDir).mockReturnValue('/home/user/.local');
   vi.mocked(AdmissionHookHelper.prototype.getHookDirectory).mockReturnValue(HOOK_DIR);
   vi.mocked(AdmissionHookHelper.prototype.getAdmissionHookBinary).mockReturnValue('openshell-admission-hook');
+  vi.mocked(AdmissionHookHelper.prototype.createHookArchive).mockResolvedValue(HOOK_ARCHIVE);
 });
 
 // a signal whose deadline has already passed
@@ -517,27 +520,70 @@ describe('GatewayContainerManager', () => {
     });
   });
 
-  test('should mount the admission hook folder read-only to /kaiden-hook', async () => {
+  test('should copy the admission hook to /kaiden-hook in the gateway container instead of bind mounting it', async () => {
     Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
     setupFollowProgress();
+    const { gateway } = certAndGatewayContainers();
 
     await gatewayContainerManager.init();
 
-    expect(Dockerode.prototype.createContainer).toHaveBeenCalledWith(
+    expect(AdmissionHookHelper.prototype.createHookArchive).toHaveBeenCalledWith(HOOK_DIR, '/kaiden-hook');
+    expect(Dockerode.Container.prototype.putArchive).toHaveBeenCalledWith(HOOK_ARCHIVE, { path: '/' });
+    expect(vi.mocked(Dockerode.Container.prototype.putArchive).mock.contexts).toContain(gateway);
+    const gatewayCreateCall = vi.mocked(Dockerode.prototype.createContainer).mock.calls[1]?.[0];
+    assert(gatewayCreateCall);
+    expect(gatewayCreateCall.Labels).toEqual(
+      expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
+    );
+    expect(gatewayCreateCall.HostConfig?.Mounts).not.toContainEqual(
+      expect.objectContaining({ Target: '/kaiden-hook' }),
+    );
+    expect(gatewayCreateCall.HostConfig?.Mounts).not.toContainEqual(expect.objectContaining({ Source: HOOK_DIR }));
+  });
+
+  test('should not create any container when the admission hook archive cannot be created', async () => {
+    Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
+    setupFollowProgress();
+    const readError = new Error('EACCES: permission denied');
+    vi.mocked(AdmissionHookHelper.prototype.createHookArchive).mockRejectedValue(readError);
+
+    await gatewayContainerManager.init();
+
+    expect(Dockerode.prototype.createContainer).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('failed to ensure gateway container'),
+      readError,
+    );
+  });
+
+  test('should remove the gateway container without starting it when the admission hook cannot be copied', async () => {
+    Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
+    setupFollowProgress();
+    const { cert, gateway } = certAndGatewayContainers();
+    const copyError = new Error('container storage unavailable');
+    vi.mocked(Dockerode.Container.prototype.putArchive).mockImplementation(async (file: unknown) => {
+      if (file === HOOK_ARCHIVE) {
+        throw copyError;
+      }
+      return new PassThrough();
+    });
+    const started: Dockerode.Container[] = [];
+    vi.mocked(Dockerode.Container.prototype.start).mockImplementation(async function (this: Dockerode.Container) {
+      started.push(this);
+    });
+
+    await gatewayContainerManager.init();
+
+    expect(started).toEqual([cert]);
+    expect(vi.mocked(Dockerode.Container.prototype.remove).mock.contexts).toEqual([cert, gateway]);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('failed to ensure gateway container'),
       expect.objectContaining({
-        Labels: expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
-        HostConfig: expect.objectContaining({
-          Mounts: expect.arrayContaining([
-            {
-              Source: HOOK_DIR,
-              Type: 'bind',
-              Target: '/kaiden-hook',
-              ReadOnly: true,
-            },
-          ]),
-        }),
+        message: expect.stringContaining('failed to copy the admission hook to /kaiden-hook in gateway container'),
+        cause: copyError,
       }),
     );
+    expect(writeFile).not.toHaveBeenCalledWith(expect.stringContaining('metadata.json'), expect.anything(), 'utf-8');
   });
 
   test('should not create the gateway container when the admission hook binary is missing', async () => {
@@ -1526,7 +1572,7 @@ describe('GatewayContainerManager', () => {
     expect(certCreateCall.HostConfig?.Mounts).toBeUndefined();
   });
 
-  test('should copy the generated certificates into the gateway container before starting it', async () => {
+  test('should copy the generated certificates and the admission hook into the gateway container before starting it', async () => {
     Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
     setupFollowProgress();
     const { cert, gateway } = certAndGatewayContainers();
@@ -1539,8 +1585,11 @@ describe('GatewayContainerManager', () => {
       calls.push(`getArchive:${names.get(this)}`);
       return Readable.from([CERTS_ARCHIVE]);
     });
-    vi.mocked(Dockerode.Container.prototype.putArchive).mockImplementation(async function (this: Dockerode.Container) {
-      calls.push(`putArchive:${names.get(this)}`);
+    vi.mocked(Dockerode.Container.prototype.putArchive).mockImplementation(async function (
+      this: Dockerode.Container,
+      file: unknown,
+    ) {
+      calls.push(`putArchive:${names.get(this)}:${String(file)}`);
       return new PassThrough();
     });
     vi.mocked(Dockerode.Container.prototype.start).mockImplementation(async function (this: Dockerode.Container) {
@@ -1551,7 +1600,14 @@ describe('GatewayContainerManager', () => {
 
     expect(Dockerode.Container.prototype.getArchive).toHaveBeenCalledWith({ path: '/kaiden-certs' });
     expect(Dockerode.Container.prototype.putArchive).toHaveBeenCalledWith(CERTS_ARCHIVE, { path: '/' });
-    expect(calls).toEqual(['start:cert', 'getArchive:cert', 'putArchive:gateway', 'start:gateway']);
+    expect(Dockerode.Container.prototype.putArchive).toHaveBeenCalledWith(HOOK_ARCHIVE, { path: '/' });
+    expect(calls).toEqual([
+      'start:cert',
+      'getArchive:cert',
+      'putArchive:gateway:kaiden-certs archive',
+      'putArchive:gateway:kaiden-hook archive',
+      'start:gateway',
+    ]);
     await expectGatewayMetadata(/^http:\/\/localhost:\d+$/);
   });
 
