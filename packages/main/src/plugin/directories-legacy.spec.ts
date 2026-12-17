@@ -60,6 +60,10 @@ describe('LegacyDirectories', () => {
       expect(provider.getDataDirectory()).toBe(expectedBaseDir);
     });
 
+    test('should use a state directory under the home folder', () => {
+      expect(provider.getStateDirectory()).toBe(path.resolve(os.homedir(), '.local', 'state', 'kaiden'));
+    });
+
     test('should place all directories under same base directory', () => {
       const baseDir = provider.getDataDirectory();
       const configDir = provider.getConfigurationDirectory();
@@ -104,6 +108,15 @@ describe('LegacyDirectories', () => {
 
       // Should use custom path exactly
       expect(dataDir).toBe(customPath);
+    });
+
+    test('should keep the state directory under the home folder when KAIDEN_HOME_DIR is set', () => {
+      // biome-ignore lint/complexity/useLiteralKeys: <KAIDEN_HOME_DIR comes from an index signature>
+      process.env['KAIDEN_HOME_DIR'] = '/custom/kaiden/directory';
+
+      provider = new LegacyDirectories();
+
+      expect(provider.getStateDirectory()).toBe(path.resolve(os.homedir(), '.local', 'state', 'kaiden'));
     });
   });
 
