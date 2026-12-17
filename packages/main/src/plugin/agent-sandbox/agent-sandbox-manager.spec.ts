@@ -18,7 +18,7 @@
 
 import { strict as assert } from 'node:assert';
 import type { Stats } from 'node:fs';
-import { access, lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -598,7 +598,7 @@ describe('create – OpenShell mode', () => {
       'a sandbox named "my-sandbox" already exists on gateway "kaiden"',
     );
 
-    expect(rm).not.toHaveBeenCalled();
+    expect(SandboxConfigWriter.prototype.removeConfig).not.toHaveBeenCalled();
   });
 
   test('reports the gateway when existing sandboxes cannot be listed', async () => {
@@ -1817,9 +1817,9 @@ describe('create – no-folder workspace', () => {
   test('replaceConfig removes config from global directory when sourcePath is absent', async () => {
     await manager.create({ ...noFolderOptions, replaceConfig: true });
 
-    expect(rm).toHaveBeenCalledWith(join('/mock/data/agent-workspaces', 'kaiden', 'empty-sandbox', 'workspace.json'), {
-      force: true,
-    });
+    expect(SandboxConfigWriter.prototype.removeConfig).toHaveBeenCalledWith(
+      join('/mock/data/agent-workspaces', 'kaiden', 'empty-sandbox'),
+    );
   });
 
   test('uploads mounts with absolute paths and warns about skipped $SOURCES mounts', async () => {
@@ -1885,37 +1885,61 @@ describe('getWorkspaceAddonImages', () => {
 });
 
 describe('checkWorkspaceConfigExists', () => {
-  test('returns true when workspace.json exists', async () => {
-    vi.mocked(access).mockResolvedValue(undefined);
+  test.each([true, false])('returns %s from the writer for the project .kaiden directory', async exists => {
+    vi.mocked(SandboxConfigWriter.prototype.configExists).mockResolvedValue(exists);
 
     const result = await manager.checkWorkspaceConfigExists('/tmp/my-project');
 
-    expect(result).toBe(true);
-    expect(access).toHaveBeenCalledWith(join('/tmp/my-project', '.kaiden', 'workspace.json'));
-  });
-
-  test('returns false when workspace.json does not exist', async () => {
-    vi.mocked(access).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
-
-    const result = await manager.checkWorkspaceConfigExists('/tmp/my-project');
-
-    expect(result).toBe(false);
+    expect(result).toBe(exists);
+    expect(SandboxConfigWriter.prototype.configExists).toHaveBeenCalledWith(join('/tmp/my-project', '.kaiden'));
   });
 
   test('returns false for empty sourcePath', async () => {
     const result = await manager.checkWorkspaceConfigExists('');
 
     expect(result).toBe(false);
-    expect(access).not.toHaveBeenCalled();
+    expect(SandboxConfigWriter.prototype.configExists).not.toHaveBeenCalled();
   });
 
   test('resolves tilde in sourcePath before checking', async () => {
-    vi.mocked(access).mockResolvedValue(undefined);
+    vi.mocked(SandboxConfigWriter.prototype.configExists).mockResolvedValue(true);
 
     const result = await manager.checkWorkspaceConfigExists('~/my-project');
 
     expect(result).toBe(true);
-    expect(access).toHaveBeenCalledWith(join('/home/testuser/my-project', '.kaiden', 'workspace.json'));
+    expect(SandboxConfigWriter.prototype.configExists).toHaveBeenCalledWith(
+      join('/home/testuser/my-project', '.kaiden'),
+    );
+  });
+});
+
+describe('checkGlobalWorkspaceConfigExists', () => {
+  test.each([true, false])('returns %s from the writer for the global sandbox directory', async exists => {
+    vi.mocked(SandboxConfigWriter.prototype.configExists).mockResolvedValue(exists);
+
+    const result = await manager.checkGlobalWorkspaceConfigExists('kaiden', 'my-sandbox');
+
+    expect(result).toBe(exists);
+    expect(SandboxConfigWriter.prototype.configExists).toHaveBeenCalledWith(
+      join('/mock/data/agent-workspaces', 'kaiden', 'my-sandbox'),
+    );
+  });
+
+  test('returns false without checking when the gateway is rejected as a path', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await manager.checkGlobalWorkspaceConfigExists('dev..local', 'my-sandbox');
+
+    expect(result).toBe(false);
+    expect(SandboxConfigWriter.prototype.configExists).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith('invalid sandbox identifier "dev..local/my-sandbox"', expect.any(Error));
+  });
+
+  test('returns false without checking when the gateway is empty', async () => {
+    const result = await manager.checkGlobalWorkspaceConfigExists('', 'my-sandbox');
+
+    expect(result).toBe(false);
+    expect(SandboxConfigWriter.prototype.configExists).not.toHaveBeenCalled();
   });
 });
 
@@ -2453,15 +2477,15 @@ describe('start and stop OpenShell sandbox', () => {
 });
 
 describe('getConfiguration', () => {
-  test('reads JSON configuration file from workspace directory', async () => {
+  test('reads the configuration from the project .kaiden directory', async () => {
     mockSdkListSandboxes();
-    vi.mocked(readFile).mockResolvedValue('{"mounts":{"dependencies":[]}}');
+    vi.mocked(SandboxConfigWriter.prototype.readConfig).mockResolvedValue({ skills: ['/path/to/skill'] });
 
     const result = await manager.getConfiguration('ws-1');
 
     expect(openshellGatewayStateManager.listGateways).toHaveBeenCalled();
-    expect(readFile).toHaveBeenCalledWith(join('/tmp/ws1/.kaiden', 'workspace.json'), 'utf-8');
-    expect(result).toEqual({ mounts: { dependencies: [] } });
+    expect(SandboxConfigWriter.prototype.readConfig).toHaveBeenCalledWith(join('/tmp/ws1', '.kaiden'));
+    expect(result).toEqual({ skills: ['/path/to/skill'] });
   });
 
   test('throws when workspace id is not found in list', async () => {
@@ -2472,44 +2496,23 @@ describe('getConfiguration', () => {
     );
   });
 
-  test('returns empty configuration when file does not exist', async () => {
+  test('rejects when reading the configuration fails', async () => {
     mockSdkListSandboxes();
-    const enoent = Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' });
-    vi.mocked(readFile).mockRejectedValue(enoent);
-
-    const result = await manager.getConfiguration('ws-1');
-
-    expect(result).toEqual({});
-  });
-
-  test('rejects when reading the configuration file fails with a non-ENOENT error', async () => {
-    mockSdkListSandboxes();
-    const eacces = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
-    vi.mocked(readFile).mockRejectedValue(eacces);
+    vi.mocked(SandboxConfigWriter.prototype.readConfig).mockRejectedValue(new Error('EACCES: permission denied'));
 
     await expect(manager.getConfiguration('ws-1')).rejects.toThrow('EACCES: permission denied');
   });
 
   test('reads from global directory for no-folder workspaces', async () => {
     mockSdkListSandboxes();
-    vi.mocked(readFile).mockResolvedValue('{"network":{"mode":"allow"}}');
+    vi.mocked(SandboxConfigWriter.prototype.readConfig).mockResolvedValue({ network: { mode: 'allow' } });
 
     const result = await manager.getConfiguration('ws-2');
 
-    expect(readFile).toHaveBeenCalledWith(
-      join('/mock/data/agent-workspaces', 'kaiden', 'test-workspace-2', 'workspace.json'),
-      'utf-8',
+    expect(SandboxConfigWriter.prototype.readConfig).toHaveBeenCalledWith(
+      join('/mock/data/agent-workspaces', 'kaiden', 'test-workspace-2'),
     );
     expect(result).toEqual({ network: { mode: 'allow' } });
-  });
-
-  test('returns empty config when global directory file does not exist for no-folder workspace', async () => {
-    mockSdkListSandboxes();
-    vi.mocked(readFile).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
-
-    const result = await manager.getConfiguration('ws-2');
-
-    expect(result).toEqual({});
   });
 });
 

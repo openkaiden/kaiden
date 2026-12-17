@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { components as workspaceComponents } from '@openkaiden/workspace-configuration';
@@ -31,6 +31,8 @@ export type WorkspaceConfiguration = workspaceComponents['schemas']['WorkspaceCo
 
 @injectable()
 export class SandboxConfigWriter {
+  private static readonly CONFIG_FILE = 'workspace.json';
+
   constructor(
     @inject(HostPresetRegistry)
     private readonly hostPresetRegistry: HostPresetRegistry,
@@ -51,18 +53,9 @@ export class SandboxConfigWriter {
       throw new Error('writeWorkspaceConfig requires either options.sourcePath or overrideConfigDir');
     }
     const configDir = overrideConfigDir ?? join(options.sourcePath!, '.kaiden');
-    const configPath = join(configDir, 'workspace.json');
     await mkdir(configDir, { recursive: true });
 
-    let existing: WorkspaceConfiguration = {};
-    try {
-      const content = await readFile(configPath, 'utf-8');
-      existing = JSON.parse(content) as WorkspaceConfiguration;
-    } catch (err: unknown) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw err;
-      }
-    }
+    const existing = await this.readConfig(configDir);
 
     if (hasWsConfig) {
       const wc = options.sandboxConfiguration!;
@@ -182,27 +175,51 @@ export class SandboxConfigWriter {
       }
     }
 
-    const output = JSON.stringify(existing, undefined, 2) + '\n';
-    await writeFile(configPath, output, 'utf-8');
-    console.log(`[KdnCli] wrote workspace.json to ${configPath}`);
+    const configPath = await this.save(configDir, existing);
+    console.log(`[KdnCli] wrote ${SandboxConfigWriter.CONFIG_FILE} to ${configPath}`);
     return existing;
   }
 
   async updateWorkspaceConfig(configurationPath: string, update: Partial<WorkspaceConfiguration>): Promise<void> {
-    const configPath = join(configurationPath, 'workspace.json');
+    const existing = await this.readConfig(configurationPath);
+    await this.save(configurationPath, { ...existing, ...update });
+  }
 
-    let existing: WorkspaceConfiguration = {};
+  async readConfig(configDir: string): Promise<WorkspaceConfiguration> {
     try {
-      const content = await readFile(configPath, 'utf-8');
-      existing = JSON.parse(content) as WorkspaceConfiguration;
+      const content = await readFile(join(configDir, SandboxConfigWriter.CONFIG_FILE), 'utf-8');
+      return JSON.parse(content) as WorkspaceConfiguration;
     } catch (err: unknown) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (!this.isNotFound(err)) {
         throw err;
       }
+      return {};
     }
+  }
 
-    const merged = { ...existing, ...update };
-    const output = JSON.stringify(merged, undefined, 2) + '\n';
-    await writeFile(configPath, output, 'utf-8');
+  async configExists(configDir: string): Promise<boolean> {
+    try {
+      await access(join(configDir, SandboxConfigWriter.CONFIG_FILE));
+      return true;
+    } catch (err: unknown) {
+      if (!this.isNotFound(err)) {
+        console.trace(`cannot access sandbox configuration in ${configDir}`, err);
+      }
+      return false;
+    }
+  }
+
+  async removeConfig(configDir: string): Promise<void> {
+    await rm(join(configDir, SandboxConfigWriter.CONFIG_FILE), { force: true });
+  }
+
+  private isNotFound(err: unknown): boolean {
+    return err instanceof Error && 'code' in err && err.code === 'ENOENT';
+  }
+
+  private async save(configDir: string, config: WorkspaceConfiguration): Promise<string> {
+    const configPath = join(configDir, SandboxConfigWriter.CONFIG_FILE);
+    await writeFile(configPath, JSON.stringify(config, undefined, 2) + '\n', 'utf-8');
+    return configPath;
   }
 }
