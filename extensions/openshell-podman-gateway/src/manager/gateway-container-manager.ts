@@ -20,6 +20,7 @@ import { randomInt } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Disposable, ExtensionContext } from '@openkaiden/api';
@@ -38,6 +39,10 @@ const GATEWAY_LABEL = 'ai.openkaiden.openshell-podman-gateway';
 const GATEWAY_PORT_LABEL = 'ai.openkaiden.openshell-podman-gateway.port';
 const GATEWAY_NAME = 'kaiden';
 const LOG_PREFIX = '[openshell-podman-gateway]';
+// Certificates are generated in, and copied to, this folder of the container filesystem rather than a host bind
+// mount: generate-certs sets permissions on its output folder, which host folders shared into Hyper-V machines
+// (Plan 9) do not support
+const CERTS_DIR = '/kaiden-certs';
 
 const GATEWAY_CONFIG = `[openshell]
 version = 2
@@ -57,9 +62,9 @@ resource_admission = { enabled = false }
 allow_unauthenticated_users = true
 
 [openshell.gateway.gateway_jwt]
-signing_key_path = "/kaiden/jwt/signing.pem"
-public_key_path = "/kaiden/jwt/public.pem"
-kid_path = "/kaiden/jwt/kid"
+signing_key_path = "${CERTS_DIR}/jwt/signing.pem"
+public_key_path = "${CERTS_DIR}/jwt/public.pem"
+kid_path = "${CERTS_DIR}/jwt/kid"
 `;
 
 @injectable()
@@ -327,7 +332,11 @@ export class GatewayContainerManager implements Disposable {
 
     const gatewayDir = join(this.extensionContext.storagePath, 'gateway');
 
-    await this.generateCerts(dockerode, gatewayDir);
+    const certsArchive = await this.generateCerts(dockerode);
+
+    // The bind-mount source must exist before the container is created
+    await rm(gatewayDir, { recursive: true, force: true });
+    await mkdir(gatewayDir, { recursive: true });
     await this.writeGatewayConfig(gatewayDir);
 
     const port = randomInt(1024, 65536);
@@ -412,6 +421,7 @@ export class GatewayContainerManager implements Disposable {
     });
 
     try {
+      await this.copyCerts(container, certsArchive);
       await container.start();
     } catch (err: unknown) {
       await this.removeGatewayContainer(container);
@@ -467,12 +477,11 @@ export class GatewayContainerManager implements Disposable {
       .catch((err: unknown) => console.error(`${LOG_PREFIX} failed to remove gateway container ${container.id}`, err));
   }
 
-  private async generateCerts(dockerode: Dockerode, gatewayDir: string): Promise<void> {
+  /**
+   * Generates the certificates in a container and returns them as a tar archive of {@link CERTS_DIR}.
+   */
+  private async generateCerts(dockerode: Dockerode): Promise<Buffer> {
     console.log(`${LOG_PREFIX} generating certificates`);
-
-    // The bind-mount source must exist before the container is created
-    await rm(gatewayDir, { recursive: true, force: true });
-    await mkdir(gatewayDir, { recursive: true });
 
     const certContainer = await dockerode.createContainer({
       Image: GATEWAY_IMAGE,
@@ -485,35 +494,49 @@ export class GatewayContainerManager implements Disposable {
         '--server-san',
         'host.openshell.internal',
         '--output-dir',
-        '/kaiden',
+        CERTS_DIR,
       ],
       User: '0',
       HostConfig: {
         SecurityOpt: ['label=disable'],
-        Mounts: [
-          {
-            Source: gatewayDir,
-            Type: 'bind',
-            Target: '/kaiden',
-          },
-        ],
       },
     });
 
     // No AutoRemove: an auto-removed container can disappear before wait() is registered and its exit code is lost.
     // An exited container that still exists returns its exit code right away, so waiting after start is always safe.
+    // The exited container is also needed to read the generated certificates.
+    let certsArchive: Buffer;
     try {
       await certContainer.start();
       const { StatusCode } = await certContainer.wait();
       if (StatusCode !== 0) {
         throw new Error(`certificate generation failed with exit code ${StatusCode}`);
       }
+      try {
+        certsArchive = await buffer(await certContainer.getArchive({ path: CERTS_DIR }));
+      } catch (err: unknown) {
+        throw new Error(`failed to read the generated certificates from ${CERTS_DIR}`, { cause: err });
+      }
     } finally {
       await certContainer
         .remove({ force: true })
         .catch((err: unknown) => console.error(`${LOG_PREFIX} failed to remove certificate container`, err));
     }
-    console.log(`${LOG_PREFIX} certificates generated in ${gatewayDir}`);
+    console.log(`${LOG_PREFIX} certificates generated`);
+    return certsArchive;
+  }
+
+  /**
+   * Extracts the certificates archive into the gateway container, which recreates {@link CERTS_DIR} there.
+   */
+  private async copyCerts(container: Dockerode.Container, certsArchive: Buffer): Promise<void> {
+    try {
+      await container.putArchive(certsArchive, { path: '/' });
+    } catch (err: unknown) {
+      throw new Error(`failed to copy the certificates to ${CERTS_DIR} in gateway container ${container.id}`, {
+        cause: err,
+      });
+    }
   }
 
   private async writeGatewayConfig(gatewayDir: string): Promise<void> {
