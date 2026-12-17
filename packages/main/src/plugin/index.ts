@@ -60,6 +60,7 @@ import { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { AgentSandboxManager } from '/@/plugin/agent-sandbox/agent-sandbox-manager.js';
 import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { SandboxImageBuilder } from '/@/plugin/agent-sandbox/sandbox-image-builder.js';
 import { SandboxMcpCredentials } from '/@/plugin/agent-sandbox/sandbox-mcp-credentials.js';
 import { IPCHandle, IPCMainOn, WebContentsType } from '/@/plugin/api.js';
 import { ApiServer } from '/@/plugin/api-server/api-server.js';
@@ -640,6 +641,7 @@ export class PluginSystem {
     container.bind<OpenshellProfileOwnership>(OpenshellProfileOwnership).toSelf().inSingletonScope();
     container.bind<OpenshellProfileSynchronizer>(OpenshellProfileSynchronizer).toSelf().inSingletonScope();
     container.bind<OpenshellImageBuilder>(OpenshellImageBuilder).toSelf().inSingletonScope();
+    container.bind<SandboxImageBuilder>(SandboxImageBuilder).toSelf().inSingletonScope();
     container.bind<AgentSandboxValidator>(AgentSandboxValidator).toSelf().inSingletonScope();
     container.bind<AgentSandboxManager>(AgentSandboxManager).toSelf().inSingletonScope();
     container.bind<HostPresetRegistry>(HostPresetRegistry).toSelf().inSingletonScope();
