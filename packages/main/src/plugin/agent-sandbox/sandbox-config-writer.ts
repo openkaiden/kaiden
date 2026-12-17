@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { components as workspaceComponents } from '@openkaiden/workspace-configuration';
@@ -31,7 +31,10 @@ export type WorkspaceConfiguration = workspaceComponents['schemas']['WorkspaceCo
 
 @injectable()
 export class SandboxConfigWriter {
-  private static readonly CONFIG_FILE = 'workspace.json';
+  private static readonly CONFIG_FILE = 'sandbox.json';
+  // previous name: still read, and removed on the next save
+  private static readonly LEGACY_CONFIG_FILE = 'workspace.json';
+  private static readonly CONFIG_FILES = [SandboxConfigWriter.CONFIG_FILE, SandboxConfigWriter.LEGACY_CONFIG_FILE];
 
   constructor(
     @inject(HostPresetRegistry)
@@ -185,41 +188,76 @@ export class SandboxConfigWriter {
     await this.save(configurationPath, { ...existing, ...update });
   }
 
+  /** Reads `sandbox.json`, falling back to the legacy `workspace.json`; `{}` when neither exists. */
   async readConfig(configDir: string): Promise<WorkspaceConfiguration> {
-    try {
-      const content = await readFile(join(configDir, SandboxConfigWriter.CONFIG_FILE), 'utf-8');
-      return JSON.parse(content) as WorkspaceConfiguration;
-    } catch (err: unknown) {
-      if (!this.isNotFound(err)) {
-        throw err;
+    // sandbox.json is read again last: a concurrent save may have migrated the legacy file meanwhile
+    for (const file of [...SandboxConfigWriter.CONFIG_FILES, SandboxConfigWriter.CONFIG_FILE]) {
+      try {
+        const content = await readFile(join(configDir, file), 'utf-8');
+        return JSON.parse(content) as WorkspaceConfiguration;
+      } catch (err: unknown) {
+        if (!this.isNotFound(err)) {
+          throw err;
+        }
       }
-      return {};
     }
+    return {};
   }
 
   async configExists(configDir: string): Promise<boolean> {
-    try {
-      await access(join(configDir, SandboxConfigWriter.CONFIG_FILE));
-      return true;
-    } catch (err: unknown) {
-      if (!this.isNotFound(err)) {
-        console.trace(`cannot access sandbox configuration in ${configDir}`, err);
+    for (const file of SandboxConfigWriter.CONFIG_FILES) {
+      try {
+        await access(join(configDir, file));
+        return true;
+      } catch (err: unknown) {
+        if (!this.isNotFound(err)) {
+          console.trace(`cannot access ${file} in ${configDir}`, err);
+          return false;
+        }
       }
-      return false;
     }
+    return false;
   }
 
   async removeConfig(configDir: string): Promise<void> {
     await rm(join(configDir, SandboxConfigWriter.CONFIG_FILE), { force: true });
+    await rm(join(configDir, SandboxConfigWriter.LEGACY_CONFIG_FILE), { force: true });
   }
 
   private isNotFound(err: unknown): boolean {
     return err instanceof Error && 'code' in err && err.code === 'ENOENT';
   }
 
+  /** Writes `sandbox.json` and removes the legacy `workspace.json` so the two never coexist. */
   private async save(configDir: string, config: WorkspaceConfiguration): Promise<string> {
     const configPath = join(configDir, SandboxConfigWriter.CONFIG_FILE);
+    const legacyPath = join(configDir, SandboxConfigWriter.LEGACY_CONFIG_FILE);
+    await this.migrateLegacyFile(configPath, legacyPath);
+    // overwriting an existing file keeps its permissions
     await writeFile(configPath, JSON.stringify(config, undefined, 2) + '\n', 'utf-8');
+    await rm(legacyPath, { force: true });
     return configPath;
+  }
+
+  /**
+   * When only the legacy file exists, copies it to `sandbox.json` so the new file keeps its permissions.
+   * The legacy file itself stays until `sandbox.json` is written.
+   */
+  private async migrateLegacyFile(configPath: string, legacyPath: string): Promise<void> {
+    try {
+      await access(configPath);
+      return;
+    } catch (err: unknown) {
+      if (!this.isNotFound(err)) {
+        throw err;
+      }
+    }
+    try {
+      await copyFile(legacyPath, configPath);
+    } catch (err: unknown) {
+      if (!this.isNotFound(err)) {
+        throw err;
+      }
+    }
   }
 }

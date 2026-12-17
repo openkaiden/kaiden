@@ -278,7 +278,7 @@ export class AgentSandboxManager implements Disposable {
       let mcpCredentials: SandboxMcpCredential[] = [];
       try {
         // tokens of remote MCP servers stay on the gateway: the agent configuration gets a placeholder instead.
-        // Only for the servers selected by the user: the project workspace.json must not obtain host tokens
+        // Only for the servers selected by the user: the project sandbox.json must not obtain host tokens
         mcpCredentials = await this.sandboxMcpCredentials.create(
           options.gateway,
           sandboxName,
@@ -457,7 +457,7 @@ export class AgentSandboxManager implements Disposable {
       const networkPolicy = this.openshellNetworkPolicy.buildPolicyObject(
         workspace.network,
         secretResult?.clonedProfile ? undefined : endpoint,
-        // only the servers selected by the user: the project workspace.json must not open the network
+        // only the servers selected by the user: the project sandbox.json must not open the network
         options.mcp?.servers && { servers: options.mcp.servers, agentCommand: agent.command },
       );
       if (networkPolicy) {
