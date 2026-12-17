@@ -28,6 +28,7 @@ import {
   getChunkProviderName,
   getChunkProviderSupportedExtensions,
   getDatabaseName,
+  hasKnowledgeProviders,
 } from './rag-environment-utils';
 
 function createMockChunkProviderConnection(
@@ -56,6 +57,30 @@ const mockProviderInfos = [
     chunkConnections: [{ id: 'chunker-3', name: 'Milvus Chunker' }],
   },
 ] as unknown as ProviderInfo[];
+
+// --- hasKnowledgeProviders tests ---
+
+test.each([
+  { scenario: 'no provider', capabilities: [], expected: false },
+  { scenario: 'only a chunk provider', capabilities: [{ rag: false, chunk: true }], expected: false },
+  { scenario: 'only a rag provider', capabilities: [{ rag: true, chunk: false }], expected: false },
+  { scenario: 'a provider with both', capabilities: [{ rag: true, chunk: true }], expected: true },
+  {
+    scenario: 'rag and chunk on different providers',
+    capabilities: [
+      { rag: true, chunk: false },
+      { rag: false, chunk: true },
+    ],
+    expected: true,
+  },
+])('hasKnowledgeProviders returns $expected with $scenario', ({ capabilities, expected }) => {
+  const providers = capabilities.map(({ rag, chunk }) => ({
+    ragProviderConnectionCreation: rag,
+    chunkProviderConnectionCreation: chunk,
+  }));
+
+  expect(hasKnowledgeProviders(providers)).toBe(expected);
+});
 
 // --- getDatabaseName tests ---
 

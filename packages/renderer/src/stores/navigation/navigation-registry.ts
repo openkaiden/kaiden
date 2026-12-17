@@ -24,7 +24,6 @@ import type { IconSize } from 'svelte-fa';
 import { createNavigationAcpSessionsEntry } from '/@/kaiden/stores/navigation/navigation-registry-acp-sessions.svelte';
 import { createNavigationAgentWorkspacesEntry } from '/@/kaiden/stores/navigation/navigation-registry-agent-workspaces.svelte';
 import { createNavigationProjectsEntry } from '/@/kaiden/stores/navigation/navigation-registry-projects.svelte';
-import { createNavigationRagEntry } from '/@/kaiden/stores/navigation/navigation-registry-rag.svelte';
 import { configurationProperties } from '/@/stores/configurationProperties';
 import { EventStore } from '/@/stores/event-store';
 
@@ -64,7 +63,6 @@ const init = (): void => {
   values.push(createNavigationAcpSessionsEntry());
   values.push(createNavigationAgentWorkspacesEntry());
   values.push(createNavigationProjectsEntry());
-  values.push(createNavigationRagEntry());
   values.push(createNavigationExtensionEntry());
   values.push(createNavigationExtensionGroup());
   hideItems().catch((err: unknown) => console.error('Error hiding navigation items', err));

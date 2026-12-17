@@ -47,19 +47,15 @@ test('check navigation registry items', async () => {
   const registries = get(navigationRegistry);
   // expect 4+ items in the registry
   expect(registries.length).greaterThanOrEqual(4);
+  // Knowledges lives in the settings navigation
+  expect(registries.map(item => item.name)).not.toContain('Knowledges');
 });
 
 test('check update properties', async () => {
-  // Items that are hidden based on provider state rather than config
-  // (e.g. Knowledges is hidden when no RAG/chunk providers exist)
-  const providerHiddenItems = ['Knowledges'];
-
-  // first, check that all items (except provider-hidden ones) are visible
+  // first, check that all items are visible
   const items = get(navigationRegistry);
   items.forEach(item => {
-    if (!providerHiddenItems.includes(item.name)) {
-      expect(item.hidden).toBeFalsy();
-    }
+    expect(item.hidden).toBeFalsy();
   });
 
   // Say that Containers and Pods are hidden by the configuration
@@ -76,9 +72,7 @@ test('check update properties', async () => {
 
   const allItemsExceptContainersAndPods = hidden.filter(item => item.name !== 'Containers' && item.name !== 'Pods');
   allItemsExceptContainersAndPods.forEach(item => {
-    if (!providerHiddenItems.includes(item.name)) {
-      expect(item.hidden).toBeFalsy();
-    }
+    expect(item.hidden).toBeFalsy();
   });
 
   const containersAndPods = hidden.filter(item => item.name === 'Containers' || item.name === 'Pods');

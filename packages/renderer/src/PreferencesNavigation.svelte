@@ -9,6 +9,7 @@ import { CONFIGURATION_DEFAULT_SCOPE } from '/@api/configuration/constants';
 import { DockerCompatibilitySettings } from '/@api/docker-compatibility-info';
 
 import { configurationProperties } from './stores/configurationProperties';
+import { providerInfos } from './stores/providers';
 
 interface Props {
   meta: TinroRouteMeta;
@@ -96,7 +97,7 @@ onMount(() => {
   <div class="h-full overflow-y-auto" style="margin-bottom:auto">
     {#each settingsNavigationItems as navItem, index (index)}
       {#if navItem.visible}
-        {@const visibleChildren = navItem.children?.filter(c => c.visible) ?? []}
+        {@const visibleChildren = navItem.children?.filter(c => c.visible && (c.isSupported?.($providerInfos) ?? true)) ?? []}
         <SettingsNavItem
           title={navItem.title}
           href={navItem.href}

@@ -14,8 +14,6 @@ import AgentSandboxList from '/@/kaiden/lib/agent-sandboxes/AgentSandboxList.sve
 import ProjectCreate from '/@/kaiden/lib/projects/ProjectCreate.svelte';
 import ProjectDetails from '/@/kaiden/lib/projects/ProjectDetails.svelte';
 import ProjectList from '/@/kaiden/lib/projects/ProjectList.svelte';
-import RAGEnvironmentDetails from '/@/kaiden/lib/rag/RAGEnvironmentDetails.svelte';
-import RAGEnvironmentList from '/@/kaiden/lib/rag/RAGEnvironmentList.svelte';
 import { parseExtensionListRequest } from '/@/lib/extensions/extension-list';
 import KubernetesRoot from '/@/lib/kube/KubernetesRoot.svelte';
 import PinActions from '/@/lib/statusbar/PinActions.svelte';
@@ -262,16 +260,6 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
         <!-- MCP install from registry (top-level route for deep-link compatibility) -->
         <Route path="/mcp-install-from-registry/:serverId/*" breadcrumb="Install MCP Server from Registry" let:meta>
           <McpRegistryCreateFromRegistryForm serverId={decodeURIComponent(meta.params.serverId)} />
-        </Route>
-
-        <!-- Knowledge Databases -->
-        <Route path="/rag-environments/*" breadcrumb="Knowledge Databases" navigationHint="root" firstmatch>
-          <Route path="/" breadcrumb="Knowledge Databases" navigationHint="root">
-            <RAGEnvironmentList />
-          </Route>
-          <Route path="/:name/*" let:meta breadcrumb="Knowledge Database Details" navigationHint="details">
-            <RAGEnvironmentDetails name={decodeURIComponent(meta.params.name)} />
-          </Route>
         </Route>
 
         <Route path="/containers" breadcrumb="Containers" navigationHint="root">
