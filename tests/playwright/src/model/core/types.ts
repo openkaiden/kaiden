@@ -26,6 +26,7 @@ export const builtInExtensions = [
   { name: 'Gemini', locator: 'kaiden.gemini' },
   { name: 'GitHub Copilot', locator: 'kaiden.copilot' },
   { name: 'Goose', locator: 'kaiden.goose' },
+  { name: 'Default Host Presets', locator: 'kaiden.host-presets' },
   { name: 'Milvus Knowledges Provider', locator: 'kaiden.milvus' },
   { name: 'Mistral', locator: 'kaiden.mistral' },
   { name: 'Ollama', locator: 'kaiden.ollama' },
