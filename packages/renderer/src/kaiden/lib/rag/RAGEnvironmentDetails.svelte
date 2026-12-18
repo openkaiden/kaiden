@@ -66,7 +66,7 @@ async function handleAddFile(): Promise<void> {
 }
 
 function handleDeleteRedirect(): void {
-  router.goto('/rag-environments');
+  router.goto('/preferences/rag-environments');
 }
 
 async function handleRemoveFile(filePath: string): Promise<void> {

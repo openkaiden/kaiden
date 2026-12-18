@@ -38,4 +38,15 @@ describe('PreferencesPage routing', () => {
       expect(current?.name).toBe('Experimental Features');
     });
   });
+
+  test.each([
+    { path: '/rag-environments', breadcrumb: 'Knowledge Databases' },
+    { path: '/rag-environments/my%20docs/summary', breadcrumb: 'Knowledge Database Details' },
+  ])('should set breadcrumb to "$breadcrumb" when on $path', async ({ path, breadcrumb }) => {
+    render(PreferencesPage);
+    router.goto(path);
+    await waitFor(() => {
+      expect(get(currentPage)?.name).toBe(breadcrumb);
+    });
+  });
 });

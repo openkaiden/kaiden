@@ -24,10 +24,12 @@ import type { TinroRouteMeta } from 'tinro';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IConfigurationPropertyRecordedSchema } from '/@api/configuration/models';
+import type { ProviderInfo } from '/@api/provider-info';
 
 import { settingsNavigationEntries } from './PreferencesNavigation';
 import PreferencesNavigation from './PreferencesNavigation.svelte';
 import { configurationProperties } from './stores/configurationProperties';
+import { providerInfos } from './stores/providers';
 
 // fake the window.events object
 beforeEach(() => {
@@ -238,6 +240,69 @@ test('Gateways nav entry is always visible', () => {
   const gatewaysLink = screen.getByRole('link', { name: 'Gateways' });
   expect(gatewaysLink).toBeVisible();
   expect(gatewaysLink).toHaveAttribute('href', '/preferences/openshell/gateways');
+});
+
+describe('Knowledges nav entry', () => {
+  const knowledgeProvider: ProviderInfo = {
+    internalId: 'internal',
+    id: 'provider',
+    extensionId: 'extension',
+    name: 'Provider',
+    containerConnections: [],
+    kubernetesConnections: [],
+    vmConnections: [],
+    inferenceConnections: [],
+    ragConnections: [],
+    chunkConnections: [],
+    status: 'started',
+    containerProviderConnectionCreation: false,
+    containerProviderConnectionInitialization: false,
+    kubernetesProviderConnectionCreation: false,
+    kubernetesProviderConnectionInitialization: false,
+    vmProviderConnectionCreation: false,
+    vmProviderConnectionInitialization: false,
+    inferenceProviderConnectionCreation: false,
+    inferenceProviderConnectionInitialization: false,
+    ragProviderConnectionCreation: true,
+    ragProviderConnectionInitialization: false,
+    chunkProviderConnectionCreation: true,
+    chunkProviderConnectionInitialization: false,
+    links: [],
+    detectionChecks: [],
+    warnings: [],
+    images: {},
+    installationSupport: false,
+    cleanupSupport: false,
+  };
+
+  function buildMeta(url: string): TinroRouteMeta {
+    return { url, match: url, pattern: url, query: {}, params: {}, subscribe: vi.fn() };
+  }
+
+  beforeEach(() => {
+    providerInfos.set([]);
+  });
+
+  test('is hidden until rag and chunk providers are available', async () => {
+    render(PreferencesNavigation, { meta: buildMeta('/') });
+    expect(screen.queryByRole('link', { name: 'Knowledges' })).toBeNull();
+
+    providerInfos.set([knowledgeProvider]);
+
+    const knowledgesLink = await screen.findByRole('link', { name: 'Knowledges' });
+    expect(knowledgesLink).toBeVisible();
+    expect(knowledgesLink).toHaveAttribute('href', '/preferences/rag-environments');
+  });
+
+  test('is selected on the knowledge databases page', () => {
+    providerInfos.set([knowledgeProvider]);
+
+    render(PreferencesNavigation, { meta: buildMeta('/preferences/rag-environments') });
+
+    expect(screen.getByRole('link', { name: 'Knowledges' }).firstElementChild).toHaveClass(
+      'bg-[var(--pd-secondary-nav-selected-bg)]',
+    );
+  });
 });
 
 describe('Static navigation entry children', () => {

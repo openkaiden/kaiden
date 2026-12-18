@@ -30,6 +30,19 @@ export function formatSupportedExtensionsLabel(extensions: string[]): string {
   return extensions.length > 4 ? `${label}, and more` : label;
 }
 
+/**
+ * Knowledge databases need both a vector store and a chunker: they are only usable when
+ * installed providers are able to create these two kinds of connections.
+ */
+export function hasKnowledgeProviders(
+  providerInfos: Pick<ProviderInfo, 'ragProviderConnectionCreation' | 'chunkProviderConnectionCreation'>[],
+): boolean {
+  return (
+    providerInfos.some(provider => provider.ragProviderConnectionCreation) &&
+    providerInfos.some(provider => provider.chunkProviderConnectionCreation)
+  );
+}
+
 export function getDatabaseName(providerInfos: ProviderInfo[], ragEnvironment: RagEnvironment | undefined): string {
   const ragProvider = providerInfos.find(provider => provider.id === ragEnvironment?.ragConnection?.providerId);
   const ragConnection = ragProvider?.ragConnections.find(

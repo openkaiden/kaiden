@@ -11,7 +11,7 @@ This extension provides Milvus vector database integration to create a Knowledge
 
 ## Usage
 
-1. Navigate to the Knowledges section in Kaiden
+1. Navigate to **Settings > Knowledges** in Kaiden
 2. Click "Create Milvus Connection"
 3. Provide a name for your connection
 4. The extension will:
