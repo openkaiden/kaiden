@@ -48,6 +48,7 @@ Available built-in extensions:
 
 - `gemini`: Google Gemini AI provider integration
 - `goose`: Goose agent provider
+- `host-presets`: Default host presets for agent sandboxes
 - `mcp-registries`: MCP server registries
 - `openai-compatible`: OpenAI-compatible API support
 - `openshift-ai`: OpenShift AI platform integration
