@@ -17,7 +17,7 @@
  ***********************************************************************/
 
 import { strict as assert } from 'node:assert';
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('writeSandboxConfig', () => {
-  test('writes workspace.json with skills', async () => {
+  test('writes sandbox.json with skills', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -70,7 +70,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.skills).toEqual(['/home/user/.kaiden/skills/kubernetes', '/home/user/.kaiden/skills/code-review']);
   });
 
-  test('merges skills into existing workspace.json', async () => {
+  test('merges skills into existing sandbox.json', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] } }));
 
@@ -87,7 +87,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.skills).toEqual(['/home/user/.kaiden/skills/kubernetes']);
   });
 
-  test('writes workspace.json with network', async () => {
+  test('writes sandbox.json with network', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -104,14 +104,14 @@ describe('writeSandboxConfig', () => {
     expect(parsed.network).toEqual({ mode: 'deny', hosts: ['registry.npmjs.org', 'pypi.org'] });
   });
 
-  test('write empty workspace.json when no skills, network, secrets, mcp, mounts or workspaceConfiguration provided', async () => {
+  test('write empty sandbox.json when no skills, network, secrets, mcp, mounts or workspaceConfiguration provided', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
     await writer.writeWorkspaceConfig(defaultOptions);
 
     expect(writeFile).toHaveBeenCalled();
   });
 
-  test('writes workspace.json with mounts', async () => {
+  test('writes sandbox.json with mounts', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -134,7 +134,7 @@ describe('writeSandboxConfig', () => {
     ]);
   });
 
-  test('merges mounts into existing workspace.json preserving other fields', async () => {
+  test('merges mounts into existing sandbox.json preserving other fields', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] }, network: { mode: 'allow' } }));
 
@@ -152,7 +152,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.mounts).toEqual([{ host: '$HOME', target: '$HOME', ro: false }]);
   });
 
-  test('merges network into existing workspace.json', async () => {
+  test('merges network into existing sandbox.json', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] } }));
 
@@ -191,7 +191,7 @@ describe('writeSandboxConfig', () => {
         expected: { mode: 'deny', hosts: ['github.com', '*.github.com'] },
       },
       {
-        scenario: 'added to the hosts of the existing workspace.json when no network is selected',
+        scenario: 'added to the hosts of the existing sandbox.json when no network is selected',
         existing: { mode: 'deny', hosts: ['example.com'] },
         expected: { mode: 'deny', hosts: ['example.com', 'github.com', '*.github.com'] },
       },
@@ -228,7 +228,7 @@ describe('writeSandboxConfig', () => {
       expect(result.network).toEqual({ mode: 'allow' });
     });
 
-    test('does not write workspace.json when a preset is not registered', async () => {
+    test('does not write sandbox.json when a preset is not registered', async () => {
       vi.mocked(HostPresetRegistry.prototype.getHostnames).mockImplementation(() => {
         throw new Error(`Host preset with id 'unknown' is not registered`);
       });
@@ -242,7 +242,7 @@ describe('writeSandboxConfig', () => {
     });
   });
 
-  test('writes workspace.json with both skills and network', async () => {
+  test('writes sandbox.json with both skills and network', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -260,7 +260,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.network).toEqual({ mode: 'deny', hosts: ['registry.npmjs.org'] });
   });
 
-  test('writes workspace.json with secrets', async () => {
+  test('writes sandbox.json with secrets', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -277,7 +277,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.secrets).toEqual(['github-token', 'anthropic-key']);
   });
 
-  test('merges secrets into existing workspace.json preserving other fields', async () => {
+  test('merges secrets into existing sandbox.json preserving other fields', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ mcp: { servers: [] } }));
 
@@ -294,7 +294,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.secrets).toEqual(['github-token']);
   });
 
-  test('writes workspace.json with both skills and secrets', async () => {
+  test('writes sandbox.json with both skills and secrets', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -312,7 +312,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.secrets).toEqual(['github-token', 'anthropic-key']);
   });
 
-  test('writes workspace.json with command-based MCP servers and adds Python feature for uvx', async () => {
+  test('writes sandbox.json with command-based MCP servers and adds Python feature for uvx', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -324,8 +324,8 @@ describe('writeSandboxConfig', () => {
     });
 
     const calls = vi.mocked(writeFile).mock.calls;
-    const configCall = calls.find(c => String(c[0]).endsWith('workspace.json'));
-    assert(configCall !== undefined, 'writeFile was not called with workspace.json');
+    const configCall = calls.find(c => String(c[0]).endsWith('sandbox.json'));
+    assert(configCall !== undefined, 'writeFile was not called with sandbox.json');
     assert(typeof configCall[1] === 'string', 'writeFile second argument is not a string');
     const parsed = JSON.parse(configCall[1]);
     expect(parsed.mcp.commands).toEqual([
@@ -340,7 +340,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.network).toBeUndefined();
   });
 
-  test('writes workspace.json with both remote and command-based MCP servers', async () => {
+  test('writes sandbox.json with both remote and command-based MCP servers', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -377,14 +377,14 @@ describe('writeSandboxConfig', () => {
     });
 
     const calls = vi.mocked(writeFile).mock.calls;
-    const configCall = calls.find(c => String(c[0]).endsWith('workspace.json'));
-    assert(configCall !== undefined, 'writeFile was not called with workspace.json');
+    const configCall = calls.find(c => String(c[0]).endsWith('sandbox.json'));
+    assert(configCall !== undefined, 'writeFile was not called with sandbox.json');
     assert(typeof configCall[1] === 'string', 'writeFile second argument is not a string');
     const parsed = JSON.parse(configCall[1]);
     expect(parsed.features).toEqual({ './uv-feature': { version: '3.12' } });
   });
 
-  test('writes workspace.json with environment and mounts from workspaceConfiguration', async () => {
+  test('writes sandbox.json with environment and mounts from workspaceConfiguration', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -423,7 +423,7 @@ describe('writeSandboxConfig', () => {
     ]);
   });
 
-  test('merges workspaceConfiguration environment into existing workspace.json', async () => {
+  test('merges workspaceConfiguration environment into existing sandbox.json', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ environment: [{ name: 'EXISTING_VAR', value: 'keep' }] }));
 
@@ -517,7 +517,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.secrets).toEqual(['github-token', 'shared-secret', 'vertex-creds']);
   });
 
-  test('writes workspace.json with sandboxConfiguration alone when no other options set', async () => {
+  test('writes sandbox.json with sandboxConfiguration alone when no other options set', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -536,7 +536,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.environment).toEqual([{ name: 'FOO', value: 'bar' }]);
   });
 
-  test('writes workspace.json combining sandboxConfiguration with explicit skills and network', async () => {
+  test('writes sandbox.json combining sandboxConfiguration with explicit skills and network', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -562,7 +562,7 @@ describe('writeSandboxConfig', () => {
     ]);
   });
 
-  test('writes workspace.json to overrideConfigDir when provided', async () => {
+  test('writes sandbox.json to overrideConfigDir when provided', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -573,7 +573,7 @@ describe('writeSandboxConfig', () => {
 
     expect(mkdir).toHaveBeenCalledWith('/global/agent-workspaces/gw/my-sandbox', { recursive: true });
     expect(writeFile).toHaveBeenCalledWith(
-      join('/global/agent-workspaces/gw/my-sandbox', 'workspace.json'),
+      join('/global/agent-workspaces/gw/my-sandbox', 'sandbox.json'),
       expect.any(String),
       'utf-8',
     );
@@ -592,7 +592,7 @@ describe('writeSandboxConfig', () => {
 
     expect(mkdir).toHaveBeenCalledWith(join('/tmp/my-project', '.kaiden'), { recursive: true });
     expect(writeFile).toHaveBeenCalledWith(
-      join('/tmp/my-project', '.kaiden', 'workspace.json'),
+      join('/tmp/my-project', '.kaiden', 'sandbox.json'),
       expect.any(String),
       'utf-8',
     );
@@ -615,7 +615,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.network).toEqual({ mode: 'allow' });
   });
 
-  test('preserves existing workspace.json secrets when no secrets provided', async () => {
+  test('preserves existing sandbox.json secrets when no secrets provided', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockResolvedValue(
       JSON.stringify({ secrets: ['existing-secret'], skills: ['/home/user/.kaiden/skills/k8s'] }),
@@ -633,7 +633,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.secrets).toEqual(['existing-secret']);
   });
 
-  test('writes description to workspace.json when provided', async () => {
+  test('writes description to sandbox.json when provided', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -649,7 +649,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.description).toBe('My workspace description');
   });
 
-  test('omits description from workspace.json when not provided', async () => {
+  test('omits description from sandbox.json when not provided', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
@@ -662,7 +662,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.description).toBeUndefined();
   });
 
-  test('writes image to workspace.json when provided', async () => {
+  test('writes image to sandbox.json when provided', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
     await writer.writeWorkspaceConfig({
@@ -677,7 +677,7 @@ describe('writeSandboxConfig', () => {
     expect(parsed.image).toBe('ghcr.io/my-org/my-custom-agent:1.0.0');
   });
 
-  test('omits image from workspace.json when not provided', async () => {
+  test('omits image from sandbox.json when not provided', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
     await writer.writeWorkspaceConfig(defaultOptions);
@@ -703,7 +703,7 @@ describe('writeSandboxConfig', () => {
 });
 
 describe('updateSandboxConfig', () => {
-  test('merges update into existing workspace.json', async () => {
+  test('merges update into existing sandbox.json', async () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/path/to/skill1'] }));
 
     await writer.updateWorkspaceConfig(CONFIG_DIR, { network: { mode: 'deny', hosts: ['api.example.com'] } });
@@ -716,12 +716,12 @@ describe('updateSandboxConfig', () => {
     expect(parsed.network).toEqual({ mode: 'deny', hosts: ['api.example.com'] });
   });
 
-  test('creates new workspace.json when file does not exist', async () => {
+  test('creates new sandbox.json when file does not exist', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
     await writer.updateWorkspaceConfig(CONFIG_DIR, { skills: ['/path/to/skill1'] });
 
-    expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), expect.any(String), 'utf-8');
+    expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), expect.any(String), 'utf-8');
     const call = vi.mocked(writeFile).mock.calls[0];
     assert(call !== undefined, 'writeFile was not called');
     assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
@@ -755,70 +755,234 @@ describe('updateSandboxConfig', () => {
 
     await writer.updateWorkspaceConfig('/custom/config/path', { ports: [8080] });
 
-    expect(writeFile).toHaveBeenCalledWith(join('/custom/config/path', 'workspace.json'), expect.any(String), 'utf-8');
+    expect(writeFile).toHaveBeenCalledWith(join('/custom/config/path', 'sandbox.json'), expect.any(String), 'utf-8');
   });
 });
 
 describe('readConfig', () => {
-  test('returns the parsed configuration', async () => {
+  test('returns the parsed sandbox.json', async () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify({ skills: ['/path/to/skill'] }));
 
     const result = await writer.readConfig(CONFIG_DIR);
 
-    expect(readFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), 'utf-8');
+    expect(readFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), 'utf-8');
+    expect(readFile).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ skills: ['/path/to/skill'] });
   });
 
-  test('returns an empty configuration when the file does not exist', async () => {
+  test('falls back to the legacy workspace.json when sandbox.json does not exist', async () => {
+    vi.mocked(readFile)
+      .mockRejectedValueOnce(mockEnoent())
+      .mockResolvedValueOnce(JSON.stringify({ ports: [8080] }));
+
+    const result = await writer.readConfig(CONFIG_DIR);
+
+    expect(readFile).toHaveBeenLastCalledWith(join(CONFIG_DIR, 'workspace.json'), 'utf-8');
+    expect(result).toEqual({ ports: [8080] });
+  });
+
+  test('returns an empty configuration when neither file exists', async () => {
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
 
     await expect(writer.readConfig(CONFIG_DIR)).resolves.toEqual({});
   });
 
-  test('propagates non-ENOENT read errors', async () => {
+  test('reads sandbox.json again when the legacy file was migrated by a concurrent save', async () => {
+    vi.mocked(readFile)
+      .mockRejectedValueOnce(mockEnoent())
+      .mockRejectedValueOnce(mockEnoent())
+      .mockResolvedValueOnce(JSON.stringify({ ports: [8080] }));
+
+    await expect(writer.readConfig(CONFIG_DIR)).resolves.toEqual({ ports: [8080] });
+    expect(readFile).toHaveBeenLastCalledWith(join(CONFIG_DIR, 'sandbox.json'), 'utf-8');
+  });
+
+  test.each(['sandbox.json', 'workspace.json'])('propagates non-ENOENT errors when reading %s', async file => {
     const permError: NodeJS.ErrnoException = new Error('EACCES');
     permError.code = 'EACCES';
-    vi.mocked(readFile).mockRejectedValue(permError);
+    vi.mocked(readFile).mockImplementation(async path => {
+      if (path === join(CONFIG_DIR, file)) throw permError;
+      throw mockEnoent();
+    });
 
     await expect(writer.readConfig(CONFIG_DIR)).rejects.toThrow('EACCES');
   });
 
-  test('propagates malformed JSON', async () => {
-    vi.mocked(readFile).mockResolvedValue('{not json');
+  test.each([
+    'sandbox.json',
+    'workspace.json',
+  ])('propagates malformed JSON in %s instead of replacing it', async file => {
+    vi.mocked(readFile).mockImplementation(async path => {
+      if (path === join(CONFIG_DIR, file)) return '{not json';
+      throw mockEnoent();
+    });
 
     await expect(writer.readConfig(CONFIG_DIR)).rejects.toThrow(SyntaxError);
   });
 });
 
-describe('configExists', () => {
-  test('returns true when the file is accessible', async () => {
-    vi.mocked(access).mockResolvedValue(undefined);
+describe('legacy workspace.json migration on save', () => {
+  test('updateWorkspaceConfig merges the legacy file into sandbox.json and removes it', async () => {
+    vi.mocked(readFile)
+      .mockRejectedValueOnce(mockEnoent())
+      .mockResolvedValueOnce(JSON.stringify({ network: { mode: 'allow' } }));
 
-    await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(true);
-    expect(access).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'));
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { skills: ['/new/skill'] });
+
+    const call = vi.mocked(writeFile).mock.calls[0];
+    assert(call !== undefined, 'writeFile was not called');
+    expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), expect.any(String), 'utf-8');
+    assert(typeof call[1] === 'string', 'writeFile second argument is not a string');
+    expect(JSON.parse(call[1])).toEqual({ network: { mode: 'allow' }, skills: ['/new/skill'] });
+    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
   });
 
-  test('returns false when the file is not accessible', async () => {
+  test('writeWorkspaceConfig removes the legacy file after writing sandbox.json', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+
+    await writer.writeWorkspaceConfig(defaultOptions);
+
+    const configDir = join('/tmp/my-project', '.kaiden');
+    expect(writeFile).toHaveBeenCalledWith(join(configDir, 'sandbox.json'), expect.any(String), 'utf-8');
+    expect(rm).toHaveBeenCalledWith(join(configDir, 'workspace.json'), { force: true });
+    const [writeOrder] = vi.mocked(writeFile).mock.invocationCallOrder;
+    const [rmOrder] = vi.mocked(rm).mock.invocationCallOrder;
+    assert(writeOrder !== undefined && rmOrder !== undefined);
+    expect(writeOrder).toBeLessThan(rmOrder);
+  });
+
+  test('copies the legacy file to sandbox.json before writing when only the legacy file exists', async () => {
+    vi.mocked(readFile).mockRejectedValueOnce(mockEnoent()).mockResolvedValueOnce('{}');
+    vi.mocked(access).mockRejectedValue(mockEnoent());
+
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { ports: [8080] });
+
+    expect(access).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'));
+    expect(copyFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), join(CONFIG_DIR, 'sandbox.json'));
+    expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), expect.any(String), 'utf-8');
+    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
+    const [copyOrder] = vi.mocked(copyFile).mock.invocationCallOrder;
+    const [writeOrder] = vi.mocked(writeFile).mock.invocationCallOrder;
+    const [rmOrder] = vi.mocked(rm).mock.invocationCallOrder;
+    assert(copyOrder !== undefined && writeOrder !== undefined && rmOrder !== undefined);
+    expect(copyOrder).toBeLessThan(writeOrder);
+    expect(writeOrder).toBeLessThan(rmOrder);
+  });
+
+  test('writes sandbox.json when neither file exists', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+    vi.mocked(access).mockRejectedValue(mockEnoent());
+    vi.mocked(copyFile).mockRejectedValue(mockEnoent());
+
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { ports: [8080] });
+
+    expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), expect.any(String), 'utf-8');
+  });
+
+  test.each([
+    'access',
+    'copyFile',
+  ] as const)('does not write or remove anything when %s fails with a non-ENOENT error', async step => {
+    const permError: NodeJS.ErrnoException = new Error('EACCES');
+    permError.code = 'EACCES';
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+    vi.mocked(access).mockRejectedValue(step === 'access' ? permError : mockEnoent());
+    vi.mocked(copyFile).mockRejectedValue(permError);
+
+    await expect(writer.updateWorkspaceConfig(CONFIG_DIR, { ports: [8080] })).rejects.toThrow('EACCES');
+
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(rm).not.toHaveBeenCalled();
+  });
+
+  test('rejects when removing the legacy file fails after sandbox.json is written', async () => {
+    const permError: NodeJS.ErrnoException = new Error('EACCES');
+    permError.code = 'EACCES';
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+    vi.mocked(rm).mockImplementation(async path => {
+      if (path === join(CONFIG_DIR, 'workspace.json')) throw permError;
+    });
+
+    await expect(writer.updateWorkspaceConfig(CONFIG_DIR, { ports: [8080] })).rejects.toThrow('EACCES');
+
+    expect(writeFile).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), expect.any(String), 'utf-8');
+    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
+  });
+
+  test('uses sandbox.json when both files exist and removes the legacy file on save', async () => {
+    vi.mocked(readFile).mockImplementation(async path =>
+      path === join(CONFIG_DIR, 'sandbox.json') ? JSON.stringify({ ports: [1] }) : JSON.stringify({ ports: [2] }),
+    );
+
+    await expect(writer.readConfig(CONFIG_DIR)).resolves.toEqual({ ports: [1] });
+    await writer.updateWorkspaceConfig(CONFIG_DIR, { skills: [] });
+
+    const content = vi.mocked(writeFile).mock.calls[0]?.[1];
+    assert(typeof content === 'string', 'writeFile second argument is not a string');
+    expect(JSON.parse(content)).toEqual({ ports: [1], skills: [] });
+    expect(copyFile).not.toHaveBeenCalled();
+    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
+  });
+
+  test('keeps the legacy file when writing sandbox.json fails', async () => {
+    vi.mocked(readFile).mockRejectedValue(mockEnoent());
+    vi.mocked(writeFile).mockRejectedValue(new Error('ENOSPC'));
+
+    await expect(writer.updateWorkspaceConfig(CONFIG_DIR, { ports: [8080] })).rejects.toThrow('ENOSPC');
+
+    expect(rm).not.toHaveBeenCalled();
+  });
+});
+
+describe('configExists', () => {
+  test.each(['sandbox.json', 'workspace.json'])('returns true when only %s exists', async file => {
+    vi.mocked(access).mockImplementation(async path => {
+      if (path !== join(CONFIG_DIR, file)) throw mockEnoent();
+    });
+
+    await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(true);
+  });
+
+  test('returns false when neither file exists', async () => {
     vi.mocked(access).mockRejectedValue(mockEnoent());
 
     await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(false);
+    expect(access).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'));
+    expect(access).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'));
   });
 
-  test('returns false and traces when access fails with a non-ENOENT error', async () => {
-    const traceSpy = vi.spyOn(console, 'trace').mockImplementation(() => {});
+  test.each([
+    'sandbox.json',
+    'workspace.json',
+  ])('returns false and traces when %s fails with a non-ENOENT error', async file => {
+    const traceSpy = vi.spyOn(console, 'trace').mockImplementation(() => undefined);
     const permError: NodeJS.ErrnoException = new Error('EACCES');
     permError.code = 'EACCES';
-    vi.mocked(access).mockRejectedValue(permError);
+    vi.mocked(access).mockImplementation(async path => {
+      if (path === join(CONFIG_DIR, file)) throw permError;
+      throw mockEnoent();
+    });
 
     await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(false);
-    expect(traceSpy).toHaveBeenCalledWith(`cannot access sandbox configuration in ${CONFIG_DIR}`, permError);
+    expect(traceSpy).toHaveBeenCalledWith(`cannot access ${file} in ${CONFIG_DIR}`, permError);
+  });
+
+  test('stops at a non-ENOENT error on sandbox.json without checking the legacy file', async () => {
+    vi.spyOn(console, 'trace').mockImplementation(() => undefined);
+    const permError: NodeJS.ErrnoException = new Error('EACCES');
+    permError.code = 'EACCES';
+    vi.mocked(access).mockRejectedValueOnce(permError).mockResolvedValue(undefined);
+
+    await expect(writer.configExists(CONFIG_DIR)).resolves.toBe(false);
+    expect(access).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('removeConfig', () => {
-  test('removes the configuration file', async () => {
+  test('removes both sandbox.json and the legacy workspace.json', async () => {
     await writer.removeConfig(CONFIG_DIR);
 
+    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), { force: true });
     expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
   });
 
