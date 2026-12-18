@@ -21,6 +21,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Container } from 'inversify';
+import { Parser, type ReadEntry } from 'tar';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ExtensionContextSymbol } from '/@/inject/symbol';
@@ -92,57 +93,63 @@ describe('getHookDirectory', () => {
   });
 });
 
-// a header field, without its trailing NUL bytes
-function tarField(header: Buffer, offset: number, length: number): string {
-  return header
-    .subarray(offset, offset + length)
-    .toString('utf-8')
-    .replace(/\0+$/, '');
+interface ArchiveEntry {
+  path: string;
+  type: string;
+  mode: number | undefined;
+  uid: number | undefined;
+  gid: number | undefined;
+  content: Buffer;
 }
 
-function expectTarHeader(header: Buffer, entry: { name: string; type: string; size: number }): void {
-  expect(tarField(header, 0, 100)).toBe(entry.name);
-  expect(tarField(header, 100, 8)).toBe('0000755');
-  expect(tarField(header, 108, 8)).toBe('0000000');
-  expect(tarField(header, 116, 8)).toBe('0000000');
-  expect(parseInt(tarField(header, 124, 12), 8)).toBe(entry.size);
-  expect(tarField(header, 156, 1)).toBe(entry.type);
-  expect(tarField(header, 257, 6)).toBe('ustar');
-  expect(tarField(header, 263, 2)).toBe('00');
-  // the checksum is the sum of the header bytes, counting its own field as spaces
-  const withBlankChecksum = Buffer.from(header);
-  withBlankChecksum.fill(' ', 148, 156);
-  const expectedChecksum = withBlankChecksum.reduce((sum, byte) => sum + byte, 0);
-  expect(parseInt(tarField(header, 148, 8).trim(), 8)).toBe(expectedChecksum);
+async function toArchiveEntry(entry: ReadEntry): Promise<ArchiveEntry> {
+  const content = await entry.concat();
+  return { path: entry.path, type: entry.type, mode: entry.mode, uid: entry.uid, gid: entry.gid, content };
+}
+
+// Reads the archive with node-tar in strict mode, which rejects malformed headers, checksums and truncated data
+async function readArchive(archive: Buffer): Promise<ArchiveEntry[]> {
+  const entries: Promise<ArchiveEntry>[] = [];
+  const parser = new Parser({
+    strict: true,
+    onReadEntry: entry => {
+      entries.push(toArchiveEntry(entry));
+    },
+  });
+  await new Promise<void>((resolve, reject) => {
+    parser.on('error', reject);
+    parser.on('end', resolve);
+    parser.end(archive);
+  });
+  return Promise.all(entries);
 }
 
 describe('createHookArchive', () => {
-  test('returns a tar archive of the hook binary in the container folder, marked executable', async () => {
-    const binary = Buffer.alloc(700, 'x');
-    vi.mocked(readFile).mockResolvedValue(binary);
+  test.each([
+    { case: 'not a multiple of', size: 700 },
+    { case: 'a multiple of', size: 1024 },
+  ])(
+    'returns a tar archive of the hook binary in the container folder, marked executable, when its size is $case the tar block size',
+    async ({ size }) => {
+      const binary = Buffer.alloc(size, 'x');
+      vi.mocked(readFile).mockResolvedValue(binary);
 
-    const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
+      const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
 
-    expect(readFile).toHaveBeenCalledWith(join('/hook', 'openshell-admission-hook'));
-    // folder header, file header, content padded to 1024 bytes, then two empty blocks
-    expect(archive).toHaveLength(512 + 512 + 1024 + 1024);
-    expectTarHeader(archive.subarray(0, 512), { name: 'kaiden-hook/', type: '5', size: 0 });
-    expectTarHeader(archive.subarray(512, 1024), {
-      name: 'kaiden-hook/openshell-admission-hook',
-      type: '0',
-      size: binary.length,
-    });
-    expect(archive.subarray(1024, 1024 + binary.length)).toEqual(binary);
-    expect(archive.subarray(1024 + binary.length).every(byte => byte === 0)).toBe(true);
-  });
-
-  test('does not pad a hook binary whose size is a multiple of the tar block size', async () => {
-    vi.mocked(readFile).mockResolvedValue(Buffer.alloc(1024, 'x'));
-
-    const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
-
-    expect(archive).toHaveLength(512 + 512 + 1024 + 1024);
-  });
+      expect(readFile).toHaveBeenCalledWith(join('/hook', 'openshell-admission-hook'));
+      expect(await readArchive(archive)).toEqual([
+        { path: 'kaiden-hook/', type: 'Directory', mode: 0o755, uid: 0, gid: 0, content: Buffer.alloc(0) },
+        {
+          path: 'kaiden-hook/openshell-admission-hook',
+          type: 'File',
+          mode: 0o755,
+          uid: 0,
+          gid: 0,
+          content: binary,
+        },
+      ]);
+    },
+  );
 
   test('rejects when the hook binary cannot be read', async () => {
     const readError = new Error('ENOENT: no such file or directory');

@@ -39,12 +39,19 @@ const GATEWAY_LABEL = 'ai.openkaiden.openshell-podman-gateway';
 const GATEWAY_PORT_LABEL = 'ai.openkaiden.openshell-podman-gateway.port';
 const GATEWAY_NAME = 'kaiden';
 const LOG_PREFIX = '[openshell-podman-gateway]';
-// Certificates are generated in, and copied to, this folder of the container filesystem rather than a host bind
-// mount: generate-certs sets permissions on its output folder, which host folders shared into Hyper-V machines
-// (Plan 9) do not support
-const CERTS_DIR = '/kaiden-certs';
 
-const GATEWAY_CONFIG = `[openshell]
+@injectable()
+export class GatewayContainerManager implements Disposable {
+  private static readonly GATEWAY_HOOK_LABEL = 'ai.openkaiden.openshell-podman-gateway.hook';
+  private static readonly GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
+  // The admission hook is copied to this folder of the container filesystem rather than bind mounted: host folders
+  // shared into Hyper-V machines (Plan 9) have no executable bit, so the runtime refuses to run the hook from there
+  private static readonly HOOK_DIR = '/kaiden-hook';
+  // Certificates are generated in, and copied to, this folder of the container filesystem rather than a host bind
+  // mount: generate-certs sets permissions on its output folder, which host folders shared into Hyper-V machines
+  // (Plan 9) do not support
+  private static readonly CERTS_DIR = '/kaiden-certs';
+  private static readonly GATEWAY_CONFIG = `[openshell]
 version = 2
 
 [openshell.gateway]
@@ -62,18 +69,10 @@ resource_admission = { enabled = false }
 allow_unauthenticated_users = true
 
 [openshell.gateway.gateway_jwt]
-signing_key_path = "${CERTS_DIR}/jwt/signing.pem"
-public_key_path = "${CERTS_DIR}/jwt/public.pem"
-kid_path = "${CERTS_DIR}/jwt/kid"
+signing_key_path = "${GatewayContainerManager.CERTS_DIR}/jwt/signing.pem"
+public_key_path = "${GatewayContainerManager.CERTS_DIR}/jwt/public.pem"
+kid_path = "${GatewayContainerManager.CERTS_DIR}/jwt/kid"
 `;
-
-@injectable()
-export class GatewayContainerManager implements Disposable {
-  private static readonly GATEWAY_HOOK_LABEL = 'ai.openkaiden.openshell-podman-gateway.hook';
-  private static readonly GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
-  // The admission hook is copied to this folder of the container filesystem rather than bind mounted: host folders
-  // shared into Hyper-V machines (Plan 9) have no executable bit, so the runtime refuses to run the hook from there
-  private static readonly HOOK_DIR = '/kaiden-hook';
   // Readiness: the gateway is polled every second, for about a minute
   private static readonly READY_POLL_INTERVAL_MS = 1_000;
   private static readonly READY_MAX_ATTEMPTS = 60;
@@ -476,7 +475,8 @@ export class GatewayContainerManager implements Disposable {
   }
 
   /**
-   * Generates the certificates in a container and returns them as a tar archive of {@link CERTS_DIR}.
+   * Generates the certificates in a container and returns them as a tar archive of
+   * {@link GatewayContainerManager.CERTS_DIR}.
    */
   private async generateCerts(dockerode: Dockerode): Promise<Buffer> {
     console.log(`${LOG_PREFIX} generating certificates`);
@@ -492,7 +492,7 @@ export class GatewayContainerManager implements Disposable {
         '--server-san',
         'host.openshell.internal',
         '--output-dir',
-        CERTS_DIR,
+        GatewayContainerManager.CERTS_DIR,
       ],
       User: '0',
       HostConfig: {
@@ -511,9 +511,11 @@ export class GatewayContainerManager implements Disposable {
         throw new Error(`certificate generation failed with exit code ${StatusCode}`);
       }
       try {
-        certsArchive = await buffer(await certContainer.getArchive({ path: CERTS_DIR }));
+        certsArchive = await buffer(await certContainer.getArchive({ path: GatewayContainerManager.CERTS_DIR }));
       } catch (err: unknown) {
-        throw new Error(`failed to read the generated certificates from ${CERTS_DIR}`, { cause: err });
+        throw new Error(`failed to read the generated certificates from ${GatewayContainerManager.CERTS_DIR}`, {
+          cause: err,
+        });
       }
     } finally {
       await certContainer
@@ -525,15 +527,17 @@ export class GatewayContainerManager implements Disposable {
   }
 
   /**
-   * Extracts the certificates archive into the gateway container, which recreates {@link CERTS_DIR} there.
+   * Extracts the certificates archive into the gateway container, which recreates
+   * {@link GatewayContainerManager.CERTS_DIR} there.
    */
   private async copyCerts(container: Dockerode.Container, certsArchive: Buffer): Promise<void> {
     try {
       await container.putArchive(certsArchive, { path: '/' });
     } catch (err: unknown) {
-      throw new Error(`failed to copy the certificates to ${CERTS_DIR} in gateway container ${container.id}`, {
-        cause: err,
-      });
+      throw new Error(
+        `failed to copy the certificates to ${GatewayContainerManager.CERTS_DIR} in gateway container ${container.id}`,
+        { cause: err },
+      );
     }
   }
 
@@ -553,7 +557,7 @@ export class GatewayContainerManager implements Disposable {
 
   private async writeGatewayConfig(gatewayDir: string): Promise<void> {
     const configPath = join(gatewayDir, 'gateway.toml');
-    await writeFile(configPath, GATEWAY_CONFIG);
+    await writeFile(configPath, GatewayContainerManager.GATEWAY_CONFIG);
     console.log(`${LOG_PREFIX} gateway config written to ${configPath}`);
   }
 

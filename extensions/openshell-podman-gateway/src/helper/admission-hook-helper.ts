@@ -19,16 +19,17 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 
 import type { ExtensionContext } from '@openkaiden/api';
 import { inject, injectable } from 'inversify';
+import { pack } from 'tar-stream';
 
 import { ExtensionContextSymbol } from '/@/inject/symbol';
 
 @injectable()
 export class AdmissionHookHelper {
   private static readonly ADMISSION_HOOK_BINARY = 'openshell-admission-hook';
-  private static readonly TAR_BLOCK_SIZE = 512;
   // Owner, group and others can read and run the hook, only the owner can write it
   private static readonly EXECUTABLE_MODE = 0o755;
 
@@ -68,45 +69,19 @@ export class AdmissionHookHelper {
   async createHookArchive(hookDir: string, containerDir: string): Promise<Buffer> {
     const binary = await readFile(join(hookDir, AdmissionHookHelper.ADMISSION_HOOK_BINARY));
     const dir = posix.relative('/', containerDir);
-    const padding =
-      (AdmissionHookHelper.TAR_BLOCK_SIZE - (binary.length % AdmissionHookHelper.TAR_BLOCK_SIZE)) %
-      AdmissionHookHelper.TAR_BLOCK_SIZE;
-    return Buffer.concat([
-      this.createTarHeader(`${dir}/`, '5', 0),
-      this.createTarHeader(posix.join(dir, AdmissionHookHelper.ADMISSION_HOOK_BINARY), '0', binary.length),
+    const archive = pack();
+    archive.entry({ name: `${dir}/`, type: 'directory', mode: AdmissionHookHelper.EXECUTABLE_MODE, uid: 0, gid: 0 });
+    archive.entry(
+      {
+        name: posix.join(dir, AdmissionHookHelper.ADMISSION_HOOK_BINARY),
+        type: 'file',
+        mode: AdmissionHookHelper.EXECUTABLE_MODE,
+        uid: 0,
+        gid: 0,
+      },
       binary,
-      Buffer.alloc(padding),
-      // the archive ends with two empty blocks
-      Buffer.alloc(2 * AdmissionHookHelper.TAR_BLOCK_SIZE),
-    ]);
-  }
-
-  /**
-   * Header of a ustar entry owned by root, for a regular file (type '0') or a folder (type '5').
-   */
-  private createTarHeader(name: string, type: '0' | '5', size: number): Buffer {
-    const header = Buffer.alloc(AdmissionHookHelper.TAR_BLOCK_SIZE);
-    header.write(name, 0, 100, 'utf-8');
-    header.write(this.toTarNumber(AdmissionHookHelper.EXECUTABLE_MODE, 8), 100);
-    // uid and gid
-    header.write(this.toTarNumber(0, 8), 108);
-    header.write(this.toTarNumber(0, 8), 116);
-    header.write(this.toTarNumber(size, 12), 124);
-    header.write(this.toTarNumber(Math.floor(Date.now() / 1000), 12), 136);
-    header.write(type, 156);
-    header.write('ustar\0', 257);
-    header.write('00', 263);
-    // The checksum is computed with its own field filled with spaces
-    header.fill(' ', 148, 156);
-    const checksum = header.reduce((sum, byte) => sum + byte, 0);
-    header.write(`${checksum.toString(8).padStart(6, '0')}\0 `, 148);
-    return header;
-  }
-
-  /**
-   * Octal number of a tar header field, ended by a NUL byte.
-   */
-  private toTarNumber(value: number, fieldLength: number): string {
-    return `${value.toString(8).padStart(fieldLength - 1, '0')}\0`;
+    );
+    archive.finalize();
+    return buffer(archive);
   }
 }
