@@ -26,6 +26,7 @@ import type {
   ConnectionFactory,
   ConnectionFactoryDetails,
   ContainerProviderConnection,
+  InferenceProviderConnection,
   InstallCheck,
   KubernetesProviderConnection,
   Logger,
@@ -2969,6 +2970,112 @@ describe('getInferenceConnectionCredentials', () => {
     const result = providerRegistry.getInferenceConnectionCredentials('openai::gpt-4o::https://other.api.com');
 
     expect(result).toBeUndefined();
+  });
+});
+
+describe('inference connection lookup', () => {
+  let byIdSdk: InferenceProviderConnection['sdk'];
+  let byNameSdk: InferenceProviderConnection['sdk'];
+
+  function registerConnection(
+    provider: Provider,
+    id: string,
+    name: string,
+    endpoint?: string,
+  ): InferenceProviderConnection['sdk'] {
+    const sdk = {} as unknown as InferenceProviderConnection['sdk'];
+    provider.registerInferenceProviderConnection({
+      id,
+      name,
+      type: 'self-hosted',
+      endpoint,
+      llmMetadata: { name: 'openai' },
+      sdk,
+      credentials: (): Record<string, string> => ({}),
+      status: (): ProviderConnectionStatus => 'started',
+      models: [{ label: 'gpt-4o' }],
+    });
+    return sdk;
+  }
+
+  beforeEach(() => {
+    const provider = providerRegistry.createProvider('id', 'name', {
+      id: 'provider-a',
+      name: 'Provider A',
+      status: 'installed',
+    });
+    // Registered first, so its name would win if the lookup only checked the array order
+    byNameSdk = registerConnection(provider, 'conn-2', 'conn-1', 'https://by-name.example.com');
+    byIdSdk = registerConnection(provider, 'conn-1', 'Connection One', 'https://by-id.example.com');
+  });
+
+  test('getInferenceSDK returns the sdk of the connection matching the id', () => {
+    const internalId = providerRegistry.getMatchingProviderInternalId('provider-a');
+
+    const sdk = providerRegistry.getInferenceSDK(internalId, 'conn-1');
+
+    expect(sdk).toBe(byIdSdk);
+    expect(sdk).not.toBe(byNameSdk);
+  });
+
+  test('getInferenceSDK falls back to matching the connection name', () => {
+    const internalId = providerRegistry.getMatchingProviderInternalId('provider-a');
+
+    expect(providerRegistry.getInferenceSDK(internalId, 'Connection One')).toBe(byIdSdk);
+  });
+
+  test('getInferenceSDK throws when the internal provider id is unknown', () => {
+    expect(() => providerRegistry.getInferenceSDK('unknown', 'conn-1')).toThrow('Provider not found');
+  });
+
+  test('getInferenceSDK throws when the connection does not exist', () => {
+    const internalId = providerRegistry.getMatchingProviderInternalId('provider-a');
+
+    expect(() => providerRegistry.getInferenceSDK(internalId, 'unknown')).toThrow('Connection not found');
+  });
+
+  test('returns the connection matching the id', () => {
+    const connection = providerRegistry.getInferenceConnection('provider-a', 'conn-1');
+
+    expect(connection).toEqual(expect.objectContaining({ id: 'conn-1', name: 'Connection One' }));
+  });
+
+  test('falls back to matching the connection name', () => {
+    const connection = providerRegistry.getInferenceConnection('provider-a', 'Connection One');
+
+    expect(connection.id).toBe('conn-1');
+  });
+
+  test('prefers an id match over a name match', () => {
+    const connection = providerRegistry.getInferenceConnection('provider-a', 'conn-1');
+
+    expect(connection.endpoint).toBe('https://by-id.example.com');
+  });
+
+  test('throws when the connection does not exist', () => {
+    expect(() => providerRegistry.getInferenceConnection('provider-a', 'unknown')).toThrow('Connection not found');
+  });
+
+  test('throws when the provider does not exist', () => {
+    expect(() => providerRegistry.getInferenceConnection('unknown', 'conn-1')).toThrow(
+      'no provider matching provider id unknown',
+    );
+  });
+
+  test.each([
+    { method: 'getInferenceConnectionType', expected: 'self-hosted' },
+    { method: 'getInferenceConnectionEndpoint', expected: 'https://by-id.example.com' },
+    { method: 'getInferenceConnectionName', expected: 'Connection One' },
+  ] as const)('$method returns the field of the resolved connection', ({ method, expected }) => {
+    expect(providerRegistry[method]('provider-a', 'conn-1')).toBe(expected);
+  });
+
+  test.each([
+    'getInferenceConnectionType',
+    'getInferenceConnectionEndpoint',
+    'getInferenceConnectionName',
+  ] as const)('%s throws when the connection does not exist', method => {
+    expect(() => providerRegistry[method]('provider-a', 'unknown')).toThrow('Connection not found');
   });
 });
 
