@@ -17,7 +17,7 @@ const MAX_RECONNECT_ATTEMPTS = 30;
 
 interface Props {
   workspaceId: string;
-  // agent: the agent session of the workspace, shell: a plain shell of the workspace (both kept when the terminal closes)
+  // agent: the agent session of the sandbox, shell: a plain shell of the sandbox (both kept when the terminal closes)
   kind?: 'agent' | 'shell';
   screenReaderMode?: boolean;
   reconnectExhausted?: boolean;
@@ -79,7 +79,7 @@ function scheduleReconnect(): void {
     }
     if (isRunning) {
       restartTerminal().catch((err: unknown) => {
-        console.error(`Error reopening terminal for workspace ${workspaceId}`, err);
+        console.error(`Error reopening terminal for sandbox ${workspaceId}`, err);
         scheduleReconnect();
       });
     }
@@ -107,7 +107,7 @@ function manualReconnect(): void {
   reconnectCount = 0;
   reconnectExhausted = false;
   restartTerminal().catch((err: unknown) => {
-    console.error(`Error reconnecting terminal for workspace ${workspaceId}`, err);
+    console.error(`Error reconnecting terminal for sandbox ${workspaceId}`, err);
     scheduleReconnect();
   });
 }
@@ -117,7 +117,7 @@ $effect(() => {
     reconnectCount = 0;
     reconnectExhausted = false;
     restartTerminal().catch((err: unknown) => {
-      console.error(`Error starting terminal for workspace ${workspaceId}`, err);
+      console.error(`Error starting terminal for sandbox ${workspaceId}`, err);
       scheduleReconnect();
     });
   }
@@ -134,7 +134,7 @@ function handleResize(): void {
     if (sendCallbackId) {
       window
         .shellInAgentSandboxResize(sendCallbackId, shellTerminal.cols, shellTerminal.rows)
-        ?.catch((err: unknown) => console.error(`Error resizing terminal for workspace ${workspaceId}`, err));
+        ?.catch((err: unknown) => console.error(`Error resizing terminal for sandbox ${workspaceId}`, err));
     }
   }
 }
@@ -159,7 +159,7 @@ function receiveEndCallback(): void {
 
   if (isRunning) {
     restartTerminal().catch((err: unknown) => {
-      console.error(`Error reopening terminal for workspace ${workspaceId}`, err);
+      console.error(`Error reopening terminal for sandbox ${workspaceId}`, err);
       scheduleReconnect();
     });
   } else {
@@ -216,12 +216,12 @@ async function executeShellInWorkspace(): Promise<void> {
   needsFreshTerminal = true;
 }
 
-// only detaches: the agent keeps running in the workspace
+// only detaches: the agent keeps running in the sandbox
 async function detach(callbackId: number): Promise<void> {
   try {
     await window.shellInAgentSandboxClose(callbackId);
   } catch (err: unknown) {
-    console.error(`Error detaching terminal for workspace ${workspaceId}`, err);
+    console.error(`Error detaching terminal for sandbox ${workspaceId}`, err);
   }
 }
 
@@ -290,7 +290,7 @@ onMount(async () => {
       shellTerminal?.focus();
     }
   } catch (err: unknown) {
-    console.error(`Error starting terminal for workspace ${workspaceId}`, err);
+    console.error(`Error starting terminal for sandbox ${workspaceId}`, err);
     scheduleReconnect();
   } finally {
     reconnecting = false;

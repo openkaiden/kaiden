@@ -68,7 +68,7 @@ beforeEach(() => {
   openshellSandboxes.set([{ ...workspaceSummary }]);
 });
 
-test('Expect page title to use workspace overview name', async () => {
+test('Expect page title to use sandbox overview name', async () => {
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   await waitFor(() => {
@@ -76,7 +76,7 @@ test('Expect page title to use workspace overview name', async () => {
   });
 });
 
-test('Expect getAgentSandboxConfiguration called with workspace id', () => {
+test('Expect getAgentSandboxConfiguration called with sandbox id', () => {
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   expect(window.getAgentSandboxConfiguration).toHaveBeenCalledWith('ws-1');
@@ -99,7 +99,7 @@ test(`Expect Agent's Terminal and Shell Terminal tabs are present`, async () => 
   });
 });
 
-test('Expect workspace summary with project is resolved from the store', () => {
+test('Expect sandbox summary with project is resolved from the store', () => {
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
 
   const storeValue = [workspaceSummary];
@@ -141,7 +141,7 @@ test('Expect confirmation dialog shown when remove button clicked', async () => 
   expect(window.showMessageBox).toHaveBeenCalledOnce();
 });
 
-test('Expect workspace removed and navigated to list when user confirms', async () => {
+test('Expect sandbox removed and navigated to list when user confirms', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });
@@ -160,7 +160,7 @@ test('Expect workspace removed and navigated to list when user confirms', async 
   expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');
 });
 
-test('Expect workspace not removed when user cancels', async () => {
+test('Expect sandbox not removed when user cancels', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
 
   render(AgentSandboxDetails, { workspaceId: 'ws-1' });

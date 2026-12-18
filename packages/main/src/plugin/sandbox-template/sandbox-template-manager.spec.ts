@@ -255,7 +255,7 @@ test('get throws when project not found in cache', async () => {
   const manager = createManager();
   await manager.init();
 
-  expect(() => manager.get('missing')).toThrow('Workspace project "missing" not found');
+  expect(() => manager.get('missing')).toThrow('Sandbox template "missing" not found');
 });
 
 test('create generates id, writes file, updates cache, and sends event', async () => {
@@ -347,7 +347,7 @@ test('remove throws when project not found in cache', async () => {
   const manager = createManager();
   await manager.init();
 
-  await expect(manager.remove('missing')).rejects.toThrow('Workspace project "missing" not found');
+  await expect(manager.remove('missing')).rejects.toThrow('Sandbox template "missing" not found');
 });
 
 test('update merges options, writes file, updates cache, and sends event', async () => {

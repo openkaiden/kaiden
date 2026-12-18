@@ -75,13 +75,13 @@ beforeEach(() => {
   vi.mocked(mcpStore).mcpRemoteServerInfos = writable<readonly MCPRemoteServerInfo[]>([]);
 });
 
-test('Expect General section is active by default with workspace info', () => {
+test('Expect General section is active by default with sandbox info', () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   expect(screen.getByText('Sandbox Information')).toBeInTheDocument();
 });
 
-test('Expect workspace name is displayed in input', () => {
+test('Expect sandbox name is displayed in input', () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
@@ -91,7 +91,7 @@ test('Expect workspace name is displayed in input', () => {
 test('Expect description is displayed in input when present in configuration', () => {
   const configWithDescription = {
     ...configuration,
-    description: 'My workspace description',
+    description: 'My sandbox description',
   } as AgentSandboxConfiguration;
   render(AgentSandboxDetailsSettings, {
     workspaceId: 'ws-1',
@@ -100,7 +100,7 @@ test('Expect description is displayed in input when present in configuration', (
   });
 
   const descInput = screen.getByRole('textbox', { name: 'Description' });
-  expect(descInput).toHaveValue('My workspace description');
+  expect(descInput).toHaveValue('My sandbox description');
   expect(descInput).not.toHaveAttribute('readonly');
 });
 
@@ -185,7 +185,7 @@ test('Expect all settings nav sections are rendered', () => {
   }
 });
 
-test('Expect workspace name input is readonly', () => {
+test('Expect sandbox name input is readonly', () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary, configuration });
 
   const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
@@ -199,7 +199,7 @@ test('Expect working directory input is readonly', () => {
   expect(dirInput).toHaveAttribute('readonly');
 });
 
-test('Expect empty inputs when workspace summary is undefined', () => {
+test('Expect empty inputs when sandbox summary is undefined', () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
 
   const nameInput = screen.getByRole('textbox', { name: 'Sandbox Name' });
@@ -584,7 +584,7 @@ test('Expect Knowledge section shows empty message when no knowledge bases avail
   expect(screen.getByText('No knowledge bases available yet.')).toBeInTheDocument();
 });
 
-test('Expect Knowledge section pre-selects knowledge matching workspace mcp config', async () => {
+test('Expect Knowledge section pre-selects knowledge matching sandbox mcp config', async () => {
   vi.mocked(ragStore).ragEnvironments = writable<RagEnvironment[]>([
     {
       name: 'Project Docs',
@@ -1128,7 +1128,7 @@ test('Expect delete confirmation calls removeAgentSandbox and navigates', async 
   });
 });
 
-test('Expect delete confirmation uses workspace ID when name is unavailable', async () => {
+test('Expect delete confirmation uses sandbox ID when name is unavailable', async () => {
   render(AgentSandboxDetailsSettings, { workspaceId: 'ws-1', workspaceSummary: undefined, configuration: {} });
 
   await fireEvent.click(screen.getByRole('link', { name: 'Advanced' }));

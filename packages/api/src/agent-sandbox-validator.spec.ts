@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 test('accepts valid lowercase names', () => {
-  expect(validator.getSandboxNameValidationError('my-workspace')).toBeUndefined();
+  expect(validator.getSandboxNameValidationError('my-sandbox')).toBeUndefined();
 });
 
 test('accepts names with digits', () => {
@@ -58,7 +58,7 @@ test('rejects empty name', () => {
 });
 
 test('rejects names with spaces', () => {
-  expect(validator.getSandboxNameValidationError('my workspace')).toBe(
+  expect(validator.getSandboxNameValidationError('my sandbox')).toBe(
     'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
@@ -70,25 +70,21 @@ test('rejects names with uppercase letters', () => {
 });
 
 test('rejects names with special characters', () => {
-  expect(validator.getSandboxNameValidationError('my_workspace!')).toBe(
+  expect(validator.getSandboxNameValidationError('my_sandbox!')).toBe(
     'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
   );
 });
 
 test('rejects names with leading hyphen', () => {
-  expect(validator.getSandboxNameValidationError('-workspace')).toBe(
-    'Sandbox name must not start or end with a hyphen',
-  );
+  expect(validator.getSandboxNameValidationError('-sandbox')).toBe('Sandbox name must not start or end with a hyphen');
 });
 
 test('rejects names with trailing hyphen', () => {
-  expect(validator.getSandboxNameValidationError('workspace-')).toBe(
-    'Sandbox name must not start or end with a hyphen',
-  );
+  expect(validator.getSandboxNameValidationError('sandbox-')).toBe('Sandbox name must not start or end with a hyphen');
 });
 
 test('rejects names with consecutive hyphens', () => {
-  expect(validator.getSandboxNameValidationError('my--workspace')).toBe(
+  expect(validator.getSandboxNameValidationError('my--sandbox')).toBe(
     'Sandbox name must not contain consecutive hyphens (--)',
   );
 });

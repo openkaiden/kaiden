@@ -98,7 +98,7 @@ test('Expect state is displayed', () => {
   expect(screen.getByText('Unknown')).toBeInTheDocument();
 });
 
-test('Expect running workspace shows Started label with relative time', () => {
+test('Expect running sandbox shows Started label with relative time', () => {
   const runningWorkspace: SandboxInfoWithGateway = {
     ...workspaceSummary,
     phase: 'Ready',
@@ -111,7 +111,7 @@ test('Expect running workspace shows Started label with relative time', () => {
   expect(screen.getByText('25 min ago')).toBeInTheDocument();
 });
 
-test('Expect stopped workspace shows Created label with relative time', () => {
+test('Expect stopped sandbox shows Created label with relative time', () => {
   const stoppedWorkspace = {
     ...workspaceSummary,
     created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toString(),
@@ -122,7 +122,7 @@ test('Expect stopped workspace shows Created label with relative time', () => {
   expect(screen.getByText('3 hr ago')).toBeInTheDocument();
 });
 
-test('Expect stopping workspace shows Sandbox Stopping label', () => {
+test('Expect stopping sandbox shows Sandbox Stopping label', () => {
   const stoppingWorkspace: SandboxInfoWithGateway = {
     ...workspaceSummary,
     phase: 'Deleting',
@@ -153,7 +153,7 @@ test('Expect MCP servers are displayed', () => {
   expect(screen.getByText('local-tools')).toBeInTheDocument();
 });
 
-test('Expect filesystem shows workspace source path', () => {
+test('Expect filesystem shows sandbox source path', () => {
   render(AgentSandboxDetailsOverview, { workspaceSummary, configuration });
 
   const filesystemCard = screen.getByLabelText('Filesystem card');
@@ -179,7 +179,7 @@ test('Expect no MCP servers message when configuration has no MCP', () => {
   expect(screen.getByText('No MCP servers configured')).toBeInTheDocument();
 });
 
-test('Expect component renders without error when workspace is undefined', () => {
+test('Expect component renders without error when sandbox is undefined', () => {
   render(AgentSandboxDetailsOverview, { workspaceSummary: undefined, configuration: {} });
 
   expect(screen.queryByText('coder-v1')).not.toBeInTheDocument();

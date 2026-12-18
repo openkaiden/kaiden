@@ -75,7 +75,7 @@ test('Expect remove button is rendered', () => {
   expect(screen.getByRole('button', { name: 'Remove Project' })).toBeInTheDocument();
 });
 
-test('create workspace initializes the displayed project before navigating', async () => {
+test('create sandbox initializes the displayed project before navigating', async () => {
   render(ProjectDetails, { projectId: sampleProject.id });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Create sandbox' }));
@@ -87,7 +87,7 @@ test('create workspace initializes the displayed project before navigating', asy
   });
 });
 
-test('create workspace action is hidden when the project is missing', () => {
+test('create sandbox action is hidden when the project is missing', () => {
   sandboxTemplateInfos.set([]);
   render(ProjectDetails, { projectId: 'missing-project' });
 

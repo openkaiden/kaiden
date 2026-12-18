@@ -19,7 +19,7 @@
 import { SANDBOX_NAME_MAX_LENGTH } from './agent-sandbox-info.js';
 
 /**
- * Validation and sanitization helpers for agent workspace (sandbox) names and addon images.
+ * Validation and sanitization helpers for agent sandbox names and addon images.
  * Stateless and decorator-free (the renderer build does not support decorators): main binds it as a singleton, the renderer uses a shared instance.
  */
 export class AgentSandboxValidator {

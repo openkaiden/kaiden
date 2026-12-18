@@ -57,7 +57,7 @@ test('Expect project folder label and input are rendered', () => {
   expect(screen.getByPlaceholderText('/path/to/project')).toBeInTheDocument();
 });
 
-test('Expect workspace name input is rendered', () => {
+test('Expect sandbox name input is rendered', () => {
   render(AgentSandboxCreateStepWorkspace, defaultProps);
 
   expect(screen.getByPlaceholderText('e.g., front-refactor')).toBeInTheDocument();
@@ -125,13 +125,13 @@ test('Expect source input renders initial value', () => {
   expect((screen.getByPlaceholderText('/path/to/project') as HTMLInputElement).value).toBe('/home/user/project');
 });
 
-test('Expect workspace name input renders initial value', () => {
-  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, sessionName: 'my-workspace' });
+test('Expect sandbox name input renders initial value', () => {
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, sessionName: 'my-sandbox' });
 
-  expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-workspace');
+  expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-sandbox');
 });
 
-test('shows validation error when workspace name exceeds hostname limit', () => {
+test('shows validation error when sandbox name exceeds hostname limit', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'a'.repeat(20),
@@ -151,7 +151,7 @@ test('shows validation error when basename-derived name exceeds hostname limit',
   expect(screen.getByText(/must not exceed 19 characters/)).toBeInTheDocument();
 });
 
-test('accepts workspace name at exactly the hostname limit', () => {
+test('accepts sandbox name at exactly the hostname limit', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'a'.repeat(19),
@@ -161,7 +161,7 @@ test('accepts workspace name at exactly the hostname limit', () => {
   expect(screen.getByPlaceholderText('e.g., front-refactor')).toHaveAttribute('aria-invalid', 'false');
 });
 
-test('shows validation error when workspace name contains uppercase letters', () => {
+test('shows validation error when sandbox name contains uppercase letters', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
     sessionName: 'MyWorkspace',
@@ -171,37 +171,37 @@ test('shows validation error when workspace name contains uppercase letters', ()
   expect(screen.getByPlaceholderText('e.g., front-refactor')).toHaveAttribute('aria-invalid', 'true');
 });
 
-test('shows validation error when workspace name contains spaces', () => {
+test('shows validation error when sandbox name contains spaces', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
-    sessionName: 'my workspace',
+    sessionName: 'my sandbox',
   });
 
   expect(screen.getByText(/must contain only lowercase letters/)).toBeInTheDocument();
 });
 
-test('shows validation error when workspace name has leading hyphen', () => {
+test('shows validation error when sandbox name has leading hyphen', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
-    sessionName: '-workspace',
+    sessionName: '-sandbox',
   });
 
   expect(screen.getByText(/must not start or end with a hyphen/)).toBeInTheDocument();
 });
 
-test('shows validation error when workspace name has trailing hyphen', () => {
+test('shows validation error when sandbox name has trailing hyphen', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
-    sessionName: 'workspace-',
+    sessionName: 'sandbox-',
   });
 
   expect(screen.getByText(/must not start or end with a hyphen/)).toBeInTheDocument();
 });
 
-test('shows validation error when workspace name has consecutive hyphens', () => {
+test('shows validation error when sandbox name has consecutive hyphens', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
-    sessionName: 'my--workspace',
+    sessionName: 'my--sandbox',
   });
 
   expect(screen.getByText(/must not contain consecutive hyphens/)).toBeInTheDocument();
@@ -224,7 +224,7 @@ test('hides config-exists notification when configExists is false', () => {
   expect(screen.queryByText(/existing sandbox configuration was found/)).not.toBeInTheDocument();
 });
 
-test('calls onStartAsIs when Start workspace as-is button is clicked', async () => {
+test('calls onStartAsIs when Start sandbox as-is button is clicked', async () => {
   const onStartAsIs = vi.fn();
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
@@ -263,10 +263,10 @@ test('selects replace radio when clicked', async () => {
 test('shows name error when errors.name is set', () => {
   render(AgentSandboxCreateStepWorkspace, {
     ...defaultProps,
-    errors: { name: 'A workspace with this name already exists. Please choose a different name.' },
+    errors: { name: 'A sandbox with this name already exists. Please choose a different name.' },
   });
 
-  expect(screen.getByText(/workspace with this name already exists/)).toBeInTheDocument();
+  expect(screen.getByText(/sandbox with this name already exists/)).toBeInTheDocument();
 });
 
 test('hides name error when errors is empty', () => {

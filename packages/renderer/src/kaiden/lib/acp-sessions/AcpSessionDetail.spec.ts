@@ -824,7 +824,7 @@ describe('draft mode sandbox/agent selection', () => {
   });
 });
 
-describe('workspace unavailable indicators', () => {
+describe('sandbox unavailable indicators', () => {
   test('header shows unavailable label when sandboxId is missing', () => {
     const session: AcpSessionInfo = { ...COMPLETED_SESSION, sandboxId: undefined };
     vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([session]);
@@ -834,7 +834,7 @@ describe('workspace unavailable indicators', () => {
     expect(screen.getByText(`(${session.sandboxName}, unavailable)`)).toBeInTheDocument();
   });
 
-  test('banner warns about unavailable workspace', () => {
+  test('banner warns about unavailable sandbox', () => {
     const session: AcpSessionInfo = { ...COMPLETED_SESSION, sandboxId: undefined };
     vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([session]);
 

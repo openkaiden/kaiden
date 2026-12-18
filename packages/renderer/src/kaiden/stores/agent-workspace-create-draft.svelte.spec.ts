@@ -176,17 +176,17 @@ describe('applyProjectToDraft', () => {
     [{ mode: 'allow' }, 'registries', WORKSPACE_REGISTRY_HOSTS],
     [{ mode: 'deny', hosts: [...WORKSPACE_REGISTRY_HOSTS] }, 'registries', WORKSPACE_REGISTRY_HOSTS],
     [{ mode: 'deny' }, 'blocked', ['']],
-  ])('project network %j maps to workspace controls', (network, mode, hosts) => {
+  ])('project network %j maps to sandbox controls', (network, mode, hosts) => {
     applyProjectToDraft({ ...project, network });
     expect(wizard.draft.selectedNetwork).toBe(mode);
     expect(wizard.draft.hostsByMode[mode]).toEqual(hosts);
   });
 });
 
-test('initializeDraftFromProject clears previous workspace details but preserves runtime choices', () => {
+test('initializeDraftFromProject clears previous sandbox details but preserves runtime choices', () => {
   wizard.draft.currentStepIndex = 4;
   wizard.draft.initialized = true;
-  wizard.draft.description = 'My workspace';
+  wizard.draft.description = 'My sandbox';
   wizard.draft.configAction = 'replace';
   wizard.draft.selectedAgent = 'claude';
   wizard.draft.selectedGateway = 'my-gateway';

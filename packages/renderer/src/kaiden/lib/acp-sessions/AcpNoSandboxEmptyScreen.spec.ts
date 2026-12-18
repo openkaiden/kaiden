@@ -47,7 +47,7 @@ test('renders Create Workspace button', () => {
   expect(screen.getByRole('button', { name: 'Create Sandbox' })).toBeInTheDocument();
 });
 
-test('clicking Create Workspace navigates to workspace creation', async () => {
+test('clicking Create Sandbox navigates to sandbox creation', async () => {
   render(AcpNoSandboxEmptyScreen);
 
   const button = screen.getByRole('button', { name: 'Create Sandbox' });

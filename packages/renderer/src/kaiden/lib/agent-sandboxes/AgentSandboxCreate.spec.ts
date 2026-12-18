@@ -216,7 +216,7 @@ test('Expect wizard stepper rendered with all five step labels', () => {
   expect(screen.getByRole('button', { name: 'Networking step' })).toBeInTheDocument();
 });
 
-test('Expect workspace step content shown on initial render', () => {
+test('Expect sandbox step content shown on initial render', () => {
   render(AgentSandboxCreate);
 
   expect(screen.getByRole('heading', { name: 'Sandbox' })).toBeInTheDocument();
@@ -229,7 +229,7 @@ test('Expect source input rendered with correct placeholder', () => {
   expect(screen.getByPlaceholderText('/path/to/project')).toBeInTheDocument();
 });
 
-test('Expect workspace name input rendered', () => {
+test('Expect sandbox name input rendered', () => {
   render(AgentSandboxCreate);
 
   expect(screen.getByPlaceholderText('e.g., front-refactor')).toBeInTheDocument();
@@ -249,7 +249,7 @@ test('Expect description section expands when toggle clicked', async () => {
   expect(screen.getByRole('textbox', { name: 'Description' })).toBeInTheDocument();
 });
 
-test('Expect workspace name auto-suggested from source path', async () => {
+test('Expect sandbox name auto-suggested from source path', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -301,7 +301,7 @@ test('Expect gateway selector defaults to the active OpenShell gateway when mult
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
 });
 
-test('Expect selected gateway included when creating a workspace', async () => {
+test('Expect selected gateway included when creating a sandbox', async () => {
   vi.mocked(openshellGatewaysStore).openshellGateways.set([
     {
       canStop: false,
@@ -343,7 +343,7 @@ test('does not offer gateways while their reachability state is unavailable', ()
   expect(screen.queryByRole('option', { name: /remote/ })).not.toBeInTheDocument();
 });
 
-test('does not offer unreachable gateways for workspace creation', () => {
+test('does not offer unreachable gateways for sandbox creation', () => {
   vi.mocked(openshellGatewaysStore).openshellGateways.set([
     {
       canStop: false,
@@ -378,7 +378,7 @@ test('does not offer unreachable gateways for workspace creation', () => {
   expect(screen.queryByRole('option', { name: /stopped/ })).not.toBeInTheDocument();
 });
 
-test('does not offer version-incompatible gateways for workspace creation', () => {
+test('does not offer version-incompatible gateways for sandbox creation', () => {
   vi.mocked(openshellGatewaysStore).openshellGateways.set([
     {
       name: 'compatible-1',
@@ -593,7 +593,7 @@ test('Expect Continue button enabled when name and source are filled', async () 
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
 });
 
-test('Expect Continue button enabled when sourcePath is empty but workspace name is filled', async () => {
+test('Expect Continue button enabled when sourcePath is empty but sandbox name is filled', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), {
@@ -623,7 +623,7 @@ test('Expect whitespace-only sourcePath sent as undefined to createAgentSandbox'
   );
 });
 
-test('Expect Continue button disabled when workspace name exceeds hostname limit', async () => {
+test('Expect Continue button disabled when sandbox name exceeds hostname limit', async () => {
   render(AgentSandboxCreate);
 
   await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
@@ -1950,7 +1950,7 @@ test('Expect config-exists notification not shown when no existing config', asyn
   expect(screen.queryByText(/existing sandbox configuration was found/)).not.toBeInTheDocument();
 });
 
-test('Expect Start workspace as-is calls createAgentSandbox with model', async () => {
+test('Expect Start sandbox as-is calls createAgentSandbox with model', async () => {
   vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
   render(AgentSandboxCreate);
@@ -1980,7 +1980,7 @@ test('Expect Start workspace as-is calls createAgentSandbox with model', async (
   );
 });
 
-test('Expect Start workspace as-is button disabled when no model available', async () => {
+test('Expect Start sandbox as-is button disabled when no model available', async () => {
   setProviders([]);
   vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
 
@@ -2197,7 +2197,7 @@ describe('when projects exist', () => {
     expect(wizard.draft.selectedProjectId).toBe(sampleProject.id);
   });
 
-  test('Expect Saved project accordion visible on workspace step', () => {
+  test('Expect Saved project accordion visible on sandbox step', () => {
     render(AgentSandboxCreate);
 
     expect(screen.getByRole('button', { name: /Saved project/ })).toBeInTheDocument();
