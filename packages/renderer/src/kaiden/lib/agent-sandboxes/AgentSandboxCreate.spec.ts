@@ -2531,6 +2531,14 @@ describe('addons', () => {
     ]);
     vi.mocked(addonsStore).addons = writable<Addon[]>([
       {
+        id: 'opencode',
+        name: 'opencode',
+        displayName: 'OpenCode addon',
+        publisher: { name: 'kaiden', displayName: 'Kaiden' },
+        ociImage: 'ghcr.io/addons/opencode@sha256:1',
+        category: 'agents',
+      },
+      {
         id: 'codex',
         name: 'codex',
         displayName: 'Codex',
@@ -2570,7 +2578,10 @@ describe('addons', () => {
     render(AgentSandboxCreate);
     await openAddons();
 
-    expect(screen.getByText('ghcr.io/addons/opencode@sha256:1')).toBeInTheDocument();
+    const included = screen.getByTitle('ghcr.io/addons/opencode@sha256:1');
+    expect(included).toHaveTextContent('OpenCode addon');
+    expect(included).toHaveTextContent('Included');
+    expect(screen.queryByRole('button', { name: /OpenCode addon/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Git' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Node.js 24' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Codex' })).not.toBeInTheDocument();
@@ -2596,6 +2607,25 @@ describe('addons', () => {
     );
   });
 
+  test('shows the image on hover and the category on the card', async () => {
+    render(AgentSandboxCreate);
+    await openAddons();
+
+    const git = screen.getByRole('button', { name: 'Add Git' });
+    expect(git).toHaveAttribute('title', 'ghcr.io/addons/git@sha256:2');
+    expect(git).toHaveTextContent('devtools');
+  });
+
+  test('clicking a selected card removes the addon', async () => {
+    render(AgentSandboxCreate);
+    await openAddons();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Git' }));
+
+    expect(screen.getByRole('button', { name: 'Add Git' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Addons \(0 selected\)/ })).toBeInTheDocument();
+  });
+
   test('search and category chips filter the addons', async () => {
     render(AgentSandboxCreate);
     await openAddons();
@@ -2619,7 +2649,8 @@ describe('addons', () => {
     render(AgentSandboxCreate);
     await openAddons();
     await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
-    expect(screen.getByRole('button', { name: 'Remove Git' })).toHaveTextContent('✓ Added');
+    expect(screen.getByRole('button', { name: 'Remove Git' })).toHaveTextContent('Added');
+    expect(screen.getByRole('button', { name: /Addons \(1 selected\)/ })).toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
@@ -2627,6 +2658,31 @@ describe('addons', () => {
     expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({ agent: 'opencode', addonImages: ['ghcr.io/addons/git@sha256:2'] }),
     );
+  });
+
+  test.each([
+    { path: 'create', configExists: false, button: 'Use all defaults and create sandbox' },
+    { path: 'start as-is', configExists: true, button: 'Start sandbox as-is' },
+  ])('$path skips a selected addon that became an agent', async ({ configExists, button }) => {
+    vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(configExists);
+    render(AgentSandboxCreate);
+    await openAddons();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
+
+    vi.mocked(addonsStore).addons.update(addons =>
+      addons.map(addon => (addon.id === 'git' ? { ...addon, category: 'agents' } : addon)),
+    );
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: /Addons \(0 selected\)/ })).toBeInTheDocument();
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByRole('button', { name: button }));
+
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(expect.objectContaining({ addonImages: [] }));
   });
 
   test('starts the sandbox as-is with the images of the added addons', async () => {

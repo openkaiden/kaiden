@@ -1,5 +1,5 @@
 <script lang="ts">
-import { faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faPuzzlePiece, faXmark } from '@fortawesome/free-solid-svg-icons';
 import type { Addon } from '@openkaiden/api';
 import { Expandable, SearchInput } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
@@ -12,10 +12,10 @@ interface Props {
   addons: Addon[];
   selectedAddonIds: string[];
   agentName?: string;
-  agentAddonImages?: string[];
+  agentAddons?: { ociImage: string; addon?: Addon }[];
 }
 
-let { addons, selectedAddonIds = $bindable(), agentName, agentAddonImages = [] }: Props = $props();
+let { addons, selectedAddonIds = $bindable(), agentName, agentAddons = [] }: Props = $props();
 
 const addonUtils = new AddonUtils();
 
@@ -39,11 +39,33 @@ function toggle(id: string): void {
   <Expandable expanded={false}>
     {#snippet title()}<span class="text-sm font-medium text-(--pd-modal-text)">Addons ({selectedCount} selected)</span>{/snippet}
     <div class="space-y-3 pt-3">
-      {#if agentAddonImages.length > 0}
-        <p class="text-xs text-(--pd-content-card-text) opacity-70">
-          Always included with {agentName ?? 'the agent'}:
-          <span class="font-mono">{agentAddonImages.join(', ')}</span>
-        </p>
+      {#if agentAddons.length > 0}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {#each agentAddons as agentAddon (agentAddon.ociImage)}
+            <div
+              class="rounded-lg border border-(--pd-content-card-border) bg-(--pd-content-card-inset-bg) px-4 py-3 flex flex-row items-start gap-3"
+              title={agentAddon.ociImage}>
+              <div class="w-7 h-7 shrink-0 rounded-md bg-(--pd-content-card-bg) flex items-center justify-center">
+                <IconImage image={agentAddon.addon?.icon} alt="" class="w-5 h-5">
+                  <Icon icon={faPuzzlePiece} size="sm" class="text-(--pd-content-card-icon)" />
+                </IconImage>
+              </div>
+              <div class="flex flex-col gap-1 min-w-0 grow">
+                <div class="flex flex-row items-center gap-2">
+                  <span class="text-sm font-medium text-(--pd-modal-text) truncate">
+                    {agentAddon.addon?.displayName ?? agentAddon.ociImage}
+                  </span>
+                  <span class="ml-auto shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border border-(--pd-content-card-border-selected) text-(--pd-modal-text)">
+                    Included
+                  </span>
+                </div>
+                <span class="text-xs text-(--pd-content-card-text) opacity-70">
+                  Always included with {agentName ?? 'the agent'}
+                </span>
+              </div>
+            </div>
+          {/each}
+        </div>
       {/if}
 
       <h3 class="text-xs font-semibold uppercase tracking-widest text-(--pd-content-card-text) opacity-70">
@@ -79,29 +101,47 @@ function toggle(id: string): void {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
               {#each visibleAddons as addon (addon.id)}
                 {@const added = selectedAddonIds.includes(addon.id)}
-                <div
-                  class="rounded-lg border bg-(--pd-content-card-inset-bg) px-4 py-3 flex flex-row items-start gap-3
-                    {added ? 'border-(--pd-status-running)' : 'border-(--pd-content-card-border)'}">
+                <button
+                  type="button"
+                  class="rounded-lg border px-4 py-3 flex flex-row items-start gap-3 text-left cursor-pointer transition-colors
+                    {added
+                      ? 'border-(--pd-content-card-border-selected) bg-(--pd-content-card-hover-inset-bg)'
+                      : 'border-(--pd-content-card-border) bg-(--pd-content-card-inset-bg) hover:bg-(--pd-content-card-hover-inset-bg)'}"
+                  title={addon.ociImage}
+                  aria-label="{added ? 'Remove' : 'Add'} {addon.displayName}"
+                  aria-pressed={added}
+                  onclick={(): void => toggle(addon.id)}>
                   <div class="w-7 h-7 shrink-0 rounded-md bg-(--pd-content-card-bg) flex items-center justify-center">
                     <IconImage image={addon.icon} alt="" class="w-5 h-5">
                       <Icon icon={faPuzzlePiece} size="sm" class="text-(--pd-content-card-icon)" />
                     </IconImage>
                   </div>
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <span class="text-sm font-medium text-(--pd-modal-text)">{addon.displayName}</span>
+                  <div class="flex flex-col gap-1 min-w-0 grow">
+                    <div class="flex flex-row items-center gap-2">
+                      <span class="text-sm font-medium text-(--pd-modal-text) truncate">{addon.displayName}</span>
+                      {#if addon.category}
+                        <span class="shrink-0 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full border border-(--pd-content-card-border) text-(--pd-content-card-text)">
+                          {addon.category}
+                        </span>
+                      {/if}
+                    </div>
                     <span class="text-xs text-(--pd-content-card-text) opacity-70">
                       {[addon.version, addon.description].filter(Boolean).join(' · ')}
                     </span>
-                    <button
-                      class="self-start text-xs font-semibold cursor-pointer
-                        {added ? 'text-(--pd-status-running)' : 'text-(--pd-link)'}"
-                      aria-label="{added ? 'Remove' : 'Add'} {addon.displayName}"
-                      aria-pressed={added}
-                      onclick={(): void => toggle(addon.id)}>
-                      {added ? '✓ Added' : '+ Add'}
-                    </button>
+                    <span class="flex flex-row items-center gap-1 text-xs font-semibold {added ? 'text-(--pd-modal-text)' : 'text-(--pd-link)'}">
+                      {#if added}
+                        <Icon icon={faCheck} size="xs" /> Added
+                      {:else}
+                        + Add
+                      {/if}
+                    </span>
                   </div>
-                </div>
+                  {#if added}
+                    <span class="shrink-0 text-(--pd-content-card-text)" aria-hidden="true">
+                      <Icon icon={faXmark} size="sm" />
+                    </span>
+                  {/if}
+                </button>
               {/each}
             </div>
           {/if}
