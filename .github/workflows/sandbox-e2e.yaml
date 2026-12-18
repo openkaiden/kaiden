@@ -29,9 +29,8 @@ run-name: >-
     || '(wsl, hyperv)' }}
 
 on:
-  # Scheduled runs temporarily disabled - re-enable by uncommenting below.
-  # schedule:
-  #   - cron: '0 4 * * *'
+  schedule:
+    - cron: '0 4 * * *'
   workflow_dispatch:
     inputs:
       repo_branch:
