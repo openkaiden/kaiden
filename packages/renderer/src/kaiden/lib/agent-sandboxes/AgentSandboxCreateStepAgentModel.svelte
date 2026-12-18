@@ -57,6 +57,7 @@ let allModels: CatalogModelInfo[] = $derived.by(() => {
 });
 
 let selectedAgentInfo = $derived(filteredAgents.find(a => a.id === selectedAgent));
+let agentAddons = $derived(addonUtils.getAgentAddons($addons, selectedAgentInfo?.addonImages));
 let agentFilteredModels: CatalogModelInfo[] = $derived(
   getCompatibleModels(allModels, selectedAgentInfo?.supportedModelTypes),
 );
@@ -177,7 +178,7 @@ $effect(() => {
     addons={catalogAddons}
     bind:selectedAddonIds
     agentName={selectedAgentInfo?.name}
-    agentAddonImages={selectedAgentInfo?.addonImages} />
+    {agentAddons} />
 
   <!-- Model catalog -->
   {#if selectedAgent}

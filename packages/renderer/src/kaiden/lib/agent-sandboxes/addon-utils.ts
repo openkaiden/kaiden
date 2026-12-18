@@ -45,9 +45,22 @@ export class AddonUtils {
     );
   }
 
-  /** OCI images of the selected addons, in registry order. Unknown ids are ignored. */
+  /** OCI images of the selected addons, in registry order. Unknown or no longer selectable ids are ignored. */
   getSelectedAddonImages(addons: readonly Addon[], selectedAddonIds: readonly string[]): string[] {
-    return addons.filter(addon => selectedAddonIds.includes(addon.id)).map(addon => addon.ociImage);
+    return this.getCatalogAddons(addons)
+      .filter(addon => selectedAddonIds.includes(addon.id))
+      .map(addon => addon.ociImage);
+  }
+
+  /** The agent's unique addon images, each with its catalog addon when the catalog has one. */
+  getAgentAddons(
+    addons: readonly Addon[],
+    agentAddonImages: readonly string[] | undefined,
+  ): { ociImage: string; addon?: Addon }[] {
+    return [...new Set(agentAddonImages)].map(ociImage => ({
+      ociImage,
+      addon: addons.find(addon => addon.ociImage === ociImage),
+    }));
   }
 
   /** Selected ids with the given id added, or removed when already selected. */

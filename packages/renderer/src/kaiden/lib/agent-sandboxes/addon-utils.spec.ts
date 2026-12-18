@@ -99,3 +99,30 @@ test.each([
 ])('toggleAddon $label', ({ selected, id, expected }) => {
   expect(addonUtils.toggleAddon(selected, id)).toStrictEqual(expected);
 });
+
+test.each([
+  {
+    label: 'pairs each agent image with its catalog addon',
+    images: ['ghcr.io/addons/claude@sha256:9'],
+    expected: [{ ociImage: 'ghcr.io/addons/claude@sha256:9', addon: claude }],
+  },
+  {
+    label: 'keeps an image missing from the catalog without addon',
+    images: ['ghcr.io/addons/unknown@sha256:0'],
+    expected: [{ ociImage: 'ghcr.io/addons/unknown@sha256:0', addon: undefined }],
+  },
+  { label: 'returns nothing when the agent has no images', images: undefined, expected: [] },
+  {
+    label: 'keeps a shared image once',
+    images: ['ghcr.io/addons/claude@sha256:9', 'ghcr.io/addons/claude@sha256:9'],
+    expected: [{ ociImage: 'ghcr.io/addons/claude@sha256:9', addon: claude }],
+  },
+])('getAgentAddons $label', ({ images, expected }) => {
+  expect(addonUtils.getAgentAddons([claude, git], images)).toStrictEqual(expected);
+});
+
+test('getSelectedAddonImages ignores a selected addon that became an agent', () => {
+  expect(addonUtils.getSelectedAddonImages([claude, git], ['claude', 'git'])).toStrictEqual([
+    'ghcr.io/addons/git@sha256:2',
+  ]);
+});
