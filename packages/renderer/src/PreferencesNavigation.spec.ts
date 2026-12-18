@@ -63,6 +63,15 @@ test('Test rendering of the preferences navigation bar and its items', () => {
   expect(proxy).toBeVisible();
 });
 
+test('Test the Extensions item is rendered and links to the Settings extensions page', () => {
+  const meta: TinroRouteMeta = { url: '/', match: '/', pattern: '/', query: {}, params: {}, subscribe: vi.fn() };
+  render(PreferencesNavigation, { meta });
+
+  const extensions = screen.getByRole('link', { name: 'Extensions' });
+  expect(extensions).toBeVisible();
+  expect(extensions).toHaveAttribute('href', '/preferences/extensions');
+});
+
 test.skip('Test rendering of the compatibility docker pag if config is available', async () => {
   render(PreferencesNavigation, {
     meta: {

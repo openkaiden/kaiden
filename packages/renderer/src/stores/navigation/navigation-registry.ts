@@ -28,7 +28,7 @@ import { createNavigationRagEntry } from '/@/kaiden/stores/navigation/navigation
 import { configurationProperties } from '/@/stores/configurationProperties';
 import { EventStore } from '/@/stores/event-store';
 
-import { createNavigationExtensionEntry, createNavigationExtensionGroup } from './navigation-registry-extension.svelte';
+import { createNavigationExtensionGroup } from './navigation-registry-extension.svelte';
 
 export interface NavigationRegistryEntry {
   name: string;
@@ -65,7 +65,6 @@ const init = (): void => {
   values.push(createNavigationAgentWorkspacesEntry());
   values.push(createNavigationProjectsEntry());
   values.push(createNavigationRagEntry());
-  values.push(createNavigationExtensionEntry());
   values.push(createNavigationExtensionGroup());
   hideItems().catch((err: unknown) => console.error('Error hiding navigation items', err));
 };

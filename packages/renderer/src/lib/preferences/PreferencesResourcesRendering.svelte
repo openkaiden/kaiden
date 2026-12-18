@@ -491,7 +491,7 @@ function hasConnections(provider: ProviderInfo): boolean {
   {#snippet subtitle()}
     <span  class:hidden={providers.length === 0}>
       Additional provider information is available under <a
-        href="/extensions"
+        href="/preferences/extensions"
         class="text-[var(--pd-content-text)] underline underline-offset-2">Extensions</a>
     </span>
   {/snippet}

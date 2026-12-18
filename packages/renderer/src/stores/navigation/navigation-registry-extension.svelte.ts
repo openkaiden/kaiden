@@ -26,27 +26,13 @@ import type { WebviewInfo } from '/@api/webview-info';
 
 import type { NavigationRegistryEntry } from './navigation-registry';
 
-export function createNavigationExtensionEntry(): NavigationRegistryEntry {
-  const registry: NavigationRegistryEntry = {
-    name: 'Extensions',
-    icon: { iconComponent: ExtensionIcon },
-    link: '/extensions',
-    tooltip: 'Extensions',
-    type: 'entry',
-    get counter() {
-      return 0;
-    },
-  };
-  return registry;
-}
-
 let extensionNavigationGroupItems: NavigationRegistryEntry[] = $state([]);
 
 export function createNavigationExtensionGroup(): NavigationRegistryEntry {
   const mainGroupEntry: NavigationRegistryEntry = {
     name: 'Extensions',
     icon: { iconComponent: ExtensionIcon },
-    link: `/extensions`,
+    link: '/preferences/extensions',
     tooltip: 'Extensions',
     type: 'group',
     get counter() {

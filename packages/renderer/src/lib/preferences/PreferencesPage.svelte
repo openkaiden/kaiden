@@ -12,6 +12,9 @@ import SecretVaultList from '/@/kaiden/lib/secret-vault/SecretVaultList.svelte';
 import SkillCreate from '/@/kaiden/lib/skills/SkillCreate.svelte';
 import SkillDetails from '/@/kaiden/lib/skills/SkillDetails.svelte';
 import SkillsList from '/@/kaiden/lib/skills/SkillsList.svelte';
+import { parseExtensionListRequest } from '/@/lib/extensions/extension-list';
+import ExtensionDetails from '/@/lib/extensions/ExtensionDetails.svelte';
+import ExtensionList from '/@/lib/extensions/ExtensionList.svelte';
 import Onboarding from '/@/lib/onboarding/Onboarding.svelte';
 import ExperimentalPage from '/@/lib/preferences/ExperimentalPage.svelte';
 import PreferencesContainerConnectionEdit from '/@/lib/preferences/PreferencesContainerConnectionEdit.svelte';
@@ -136,6 +139,15 @@ onMount(async () => {
     </Route>
     <Route path="/:id/*" let:meta breadcrumb="Secret Details" navigationHint="details">
       <SecretVaultDetails id={decodeURIComponent(meta.params.id)} />
+    </Route>
+  </Route>
+  <Route path="/extensions/*" breadcrumb="Extensions" navigationHint="root" firstmatch>
+    <Route path="/" breadcrumb="Extensions" navigationHint="root" let:meta>
+      {@const request = parseExtensionListRequest(meta)}
+      <ExtensionList searchTerm={request.searchTerm} screen={request.screen} />
+    </Route>
+    <Route path="/details/:id/*" breadcrumb="Extension Details" let:meta navigationHint="details">
+      <ExtensionDetails extensionId={meta.params.id} />
     </Route>
   </Route>
   <Route path="/kubernetes-contexts" breadcrumb="Kubernetes Contexts">

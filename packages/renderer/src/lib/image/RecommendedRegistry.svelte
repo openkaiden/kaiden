@@ -34,7 +34,7 @@ function goToAuthPage(): void {
     <p>
       {registry.isInstalled ? 'Check' : 'Install'} the &nbsp;<a
         class="text-[var(--pd-state-warning)] underline"
-        href="/extensions/details/{registry.extensionId}">{registry.name} extension</a>
+        href="/preferences/extensions/details/{registry.extensionId}">{registry.name} extension</a>
       to manage {registry.id}
     </p>
 

@@ -76,7 +76,7 @@ test('Expect to have more details working', async () => {
   await fireEvent.click(detailsButton);
 
   // expect the router to be called
-  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/extensions/details/myId/');
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/extensions/details/myId/');
 });
 
 test('Expect to see featured and fetch button', async () => {

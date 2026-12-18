@@ -28,7 +28,7 @@
       "description": "Installing an extension is a great way to expand the capabilities of Podman Desktop. You have the option to install an extension from the catalog or a custom extension of your choice.",
       "buttonIcon": "fas fa-book-open",
       "buttonTitle": "Open Catalog",
-      "buttonLink": "/extensions",
+      "buttonLink": "/preferences/extensions",
       "tutorialLink": "",
       "learnMore": "https://podman-desktop.io/docs/extensions/install",
       "when": "installedExtensionsNumber === 0"

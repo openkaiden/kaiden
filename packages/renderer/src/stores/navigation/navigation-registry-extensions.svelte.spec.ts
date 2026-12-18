@@ -18,18 +18,97 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { createNavigationExtensionEntry } from './navigation-registry-extension.svelte';
+import { contributions } from '/@/stores/contribs';
+import { webviews } from '/@/stores/webviews';
+import type { ContributionInfo } from '/@api/contribution-info';
+import type { WebviewInfo } from '/@api/webview-info';
+
+import { createNavigationExtensionGroup } from './navigation-registry-extension.svelte';
+
+function createContribution(overrides: Partial<ContributionInfo>): ContributionInfo {
+  return {
+    id: 'contribution-id',
+    extensionId: 'extension-id',
+    description: 'description',
+    displayName: 'Display name',
+    name: 'contribution',
+    type: 'docker',
+    uiUri: 'http://localhost',
+    version: '1.0.0',
+    publisher: 'publisher',
+    icon: 'data:image/svg+xml;base64,icon',
+    hostEnvPath: '',
+    storagePath: '',
+    ...overrides,
+  };
+}
+
+function createWebview(overrides: Partial<WebviewInfo>): WebviewInfo {
+  return {
+    id: 'webview-id',
+    uuid: 'webview-uuid',
+    viewType: 'view-type',
+    sourcePath: '/source/path',
+    icon: undefined,
+    name: 'webview',
+    html: '',
+    state: undefined,
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
+  contributions.set([]);
+  webviews.set([]);
 });
 
-test('createNavigationExtensionEntry', async () => {
-  const entry = createNavigationExtensionEntry();
+test('extension group links to the Extensions page under Settings', () => {
+  const group = createNavigationExtensionGroup();
 
-  expect(entry).toBeDefined();
-  expect(entry.name).toBe('Extensions');
-  expect(entry.link).toBe('/extensions');
-  expect(entry.tooltip).toBe('Extensions');
-  expect(entry.counter).toBe(0);
+  expect(group.name).toBe('Extensions');
+  expect(group.type).toBe('group');
+  expect(group.link).toBe('/preferences/extensions');
+  expect(group.tooltip).toBe('Extensions');
+  expect(group.counter).toBe(0);
+  expect(group.items).toStrictEqual([]);
+});
+
+test('extension group exposes contributions as entries', () => {
+  const group = createNavigationExtensionGroup();
+
+  contributions.set([createContribution({ name: 'ai-lab', icon: 'data:image/svg+xml;base64,abc' })]);
+
+  expect(group.items).toHaveLength(1);
+  expect(group.items?.[0]).toMatchObject({
+    name: 'ai-lab',
+    link: '/contribs/ai-lab',
+    tooltip: 'ai-lab',
+    type: 'entry',
+    icon: { iconImage: 'data:image/svg+xml;base64,abc' },
+  });
+});
+
+test('extension group exposes webviews as entries', () => {
+  const group = createNavigationExtensionGroup();
+
+  webviews.set([createWebview({ id: 'webview-1', name: 'My webview', icon: 'data:image/png;base64,abc' })]);
+
+  expect(group.items).toHaveLength(1);
+  expect(group.items?.[0]).toMatchObject({
+    name: 'My webview',
+    link: '/webviews/webview-1',
+    tooltip: 'My webview',
+    type: 'entry',
+    icon: { iconImage: 'data:image/png;base64,abc' },
+  });
+});
+
+test('extension group lists contributions before webviews', () => {
+  const group = createNavigationExtensionGroup();
+
+  contributions.set([createContribution({ name: 'ai-lab' })]);
+  webviews.set([createWebview({ id: 'webview-1', name: 'My webview' })]);
+
+  expect(group.items?.map(item => item.link)).toStrictEqual(['/contribs/ai-lab', '/webviews/webview-1']);
 });

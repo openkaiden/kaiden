@@ -131,12 +131,12 @@ test('Loader should redirect to the installation page when receiving the event',
   await tick();
 
   // check that we have been redirected
-  expect(router.goto).toHaveBeenCalledWith(`/extensions/details/${dummyExtensionId}`);
+  expect(router.goto).toHaveBeenCalledWith(`/preferences/extensions/details/${dummyExtensionId}`);
 
   // check that breadcrumb is correct
   expect(get(lastPage)).toStrictEqual({
     name: 'Extensions',
-    path: '/extensions',
+    path: '/preferences/extensions',
   });
 });
 

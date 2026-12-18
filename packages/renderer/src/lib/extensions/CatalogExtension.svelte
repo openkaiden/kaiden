@@ -14,7 +14,7 @@ export let ondetails: (extensionId: string) => void = () => {};
 
 function openExtensionDetails(): void {
   ondetails(catalogExtensionUI.id);
-  router.goto(`/extensions/details/${catalogExtensionUI.id}/`);
+  router.goto(`/preferences/extensions/details/${catalogExtensionUI.id}/`);
 }
 </script>
 
