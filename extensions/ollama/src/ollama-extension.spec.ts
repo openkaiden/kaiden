@@ -16,163 +16,54 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { NetworkInterfaceInfo } from 'node:os';
-import { networkInterfaces } from 'node:os';
-
 import type { ExtensionContext, Provider } from '@openkaiden/api';
-import { env, provider } from '@openkaiden/api';
-import { http, HttpResponse } from 'msw';
-import { setupServer, type SetupServerApi } from 'msw/node';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { provider } from '@openkaiden/api';
+import { Container } from 'inversify';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { OllamaExtension } from './ollama-extension';
+import { InversifyBinding } from '/@/inject/inversify-binding';
+import { OllamaInferenceManager } from '/@/manager/ollama-inference-manager';
+import { OllamaExtension } from '/@/ollama-extension';
 
-vi.mock(import('node:os'));
 vi.mock(import('@openkaiden/api'));
-vi.mock(import('ollama-ai-provider-v2'));
-
-class TestOllamaExtension extends OllamaExtension {
-  public async updateModelsAndStatus(provider: Provider): Promise<void> {
-    return super.updateModelsAndStatus(provider);
-  }
-}
+vi.mock(import('inversify'));
+vi.mock(import('/@/inject/inversify-binding'));
+vi.mock(import('/@/manager/ollama-inference-manager'));
 
 describe('OllamaExtension', () => {
-  const ethernetIPv4: NetworkInterfaceInfo = {
-    address: '192.168.1.100',
-    netmask: '255.255.255.0',
-    family: 'IPv4',
-    mac: '00:11:22:33:44:55',
-    internal: false,
-    cidr: '192.168.1.100/24',
-  };
-  const ethernetIPv6: NetworkInterfaceInfo = {
-    address: '2001:db8::1',
-    netmask: 'ffff:ffff:ffff:ffff::',
-    family: 'IPv6',
-    mac: '00:11:22:33:44:55',
-    internal: false,
-    cidr: '2001:db8::1/64',
-    scopeid: 0,
-  };
-
   let extensionContext: ExtensionContext;
   let ollamaProvider: Provider;
-  let extension: TestOllamaExtension;
-  let server: SetupServerApi | undefined = undefined;
+  let ollamaExtension: OllamaExtension;
 
   beforeEach(() => {
-    ollamaProvider = {
-      updateStatus: vi.fn(),
-      registerInferenceProviderConnection: vi.fn(),
-      dispose: vi.fn(),
-    } as unknown as Provider;
     vi.resetAllMocks();
-    vi.mocked(networkInterfaces).mockReturnValue({
-      eth0: [ethernetIPv4],
-    });
+    ollamaProvider = {} as Provider;
     vi.mocked(provider.createProvider).mockReturnValue(ollamaProvider);
+    vi.mocked(InversifyBinding.prototype.initBindings).mockResolvedValue(new Container());
+    vi.mocked(Container.prototype.getAsync).mockResolvedValue(new OllamaInferenceManager());
     extensionContext = { subscriptions: [] } as unknown as ExtensionContext;
-    extension = new TestOllamaExtension(extensionContext);
+    ollamaExtension = new OllamaExtension(extensionContext);
   });
 
-  afterEach(() => {
-    server?.close();
-  });
+  test('activate creates the provider and initializes the manager', async () => {
+    await ollamaExtension.activate();
 
-  test('should use local IP endpoint on Windows', async () => {
-    vi.mocked(env).isWindows = true;
-    const handlers = [
-      http.get('http://localhost:11434/api/tags', () =>
-        HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] }),
-      ),
-    ];
-    server = setupServer(...handlers);
-    server.listen({ onUnhandledRequest: 'error' });
-    await extension.activate();
-    expect(vi.mocked(provider.createProvider)).toHaveBeenCalled();
+    expect(provider.createProvider).toHaveBeenCalledWith(expect.objectContaining({ id: 'ollama', name: 'Ollama' }));
     expect(extensionContext.subscriptions).toContain(ollamaProvider);
-    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://192.168.1.100:11434/v1' }),
-    );
-    expect(vi.mocked(ollamaProvider.updateStatus)).toHaveBeenCalledWith('started');
+    expect(OllamaInferenceManager.prototype.init).toHaveBeenCalled();
   });
 
-  test('should skip IPv6 addresses listed before the IPv4 address on Windows', async () => {
-    vi.mocked(env).isWindows = true;
-    vi.mocked(networkInterfaces).mockReturnValue({
-      eth0: [ethernetIPv6, ethernetIPv4],
-    });
-    server = setupServer(
-      http.get('http://localhost:11434/api/tags', () => HttpResponse.json({ models: [{ name: 'm1' }] })),
-    );
-    server.listen({ onUnhandledRequest: 'error' });
-    await extension.activate();
-    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://192.168.1.100:11434/v1' }),
-    );
+  test('activate handles error during container creation', async () => {
+    vi.mocked(Container.prototype.getAsync).mockRejectedValue(new Error('Container creation failed'));
+
+    await expect(ollamaExtension.activate()).rejects.toThrow('Container creation failed');
   });
 
-  test('should fall back to localhost on Windows when only IPv6 addresses exist', async () => {
-    vi.mocked(env).isWindows = true;
-    vi.mocked(networkInterfaces).mockReturnValue({
-      eth0: [ethernetIPv6],
-    });
-    server = setupServer(
-      http.get('http://localhost:11434/api/tags', () => HttpResponse.json({ models: [{ name: 'm1' }] })),
-    );
-    server.listen({ onUnhandledRequest: 'error' });
-    await extension.activate();
-    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://localhost:11434/v1' }),
-    );
-  });
+  test('deactivate disposes the manager', async () => {
+    await ollamaExtension.activate();
+    await ollamaExtension.deactivate();
 
-  test('should use localhost endpoint on macOS/Linux', async () => {
-    vi.mocked(env).isWindows = false;
-    const handlers = [
-      http.get('http://localhost:11434/api/tags', () =>
-        HttpResponse.json({ models: [{ name: 'm1' }, { name: 'm2' }] }),
-      ),
-    ];
-    server = setupServer(...handlers);
-    server.listen({ onUnhandledRequest: 'error' });
-    await extension.activate();
-    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: 'http://localhost:11434/v1' }),
-    );
-    expect(networkInterfaces).not.toHaveBeenCalled();
-  });
-
-  test('should set status to stopped if fetch fails', async () => {
-    // throw error on fetch
-    // Simulate network error by throwing
-    const handlers = [
-      http.get('http://localhost:11434/api/tags', () => {
-        throw new Error('fail');
-      }),
-    ];
-    server = setupServer(...handlers);
-    server.listen({ onUnhandledRequest: 'error' });
-    await extension.activate();
-    expect(vi.mocked(ollamaProvider.updateStatus)).toHaveBeenCalledWith('stopped');
-    expect(vi.mocked(ollamaProvider.registerInferenceProviderConnection)).not.toHaveBeenCalled();
-  });
-
-  test('should unregister and register new connection if models change', async () => {
-    const models = [{ name: 'm1' }];
-    const handlers = [
-      http.get('http://localhost:11434/api/tags', () => {
-        return HttpResponse.json({ models });
-      }),
-    ];
-    server = setupServer(...handlers);
-    server.listen();
-    await extension.activate();
-    expect(ollamaProvider.registerInferenceProviderConnection).toHaveBeenCalledTimes(1);
-    // Simulate timer, by calling updateModelsAndStatus directly another time with different models
-    models.push({ name: 'm2' });
-    await extension.updateModelsAndStatus(ollamaProvider);
-    expect(ollamaProvider.registerInferenceProviderConnection).toHaveBeenCalledTimes(2);
+    expect(InversifyBinding.prototype.dispose).toHaveBeenCalled();
+    expect(OllamaInferenceManager.prototype.dispose).toHaveBeenCalled();
   });
 });

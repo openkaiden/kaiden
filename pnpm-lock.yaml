@@ -726,6 +726,9 @@ importers:
 
   extensions/ollama:
     dependencies:
+      inversify:
+        specifier: ^7.7.1
+        version: 7.11.0(reflect-metadata@0.2.2)
       ollama-ai-provider-v2:
         specifier: ^3.5.0
         version: 3.5.0(ai@7.0.133(zod@4.4.3))(zod@4.4.3)

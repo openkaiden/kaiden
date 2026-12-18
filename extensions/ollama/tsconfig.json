@@ -9,9 +9,15 @@
     "target": "esnext",
     "moduleResolution": "Node",
     "allowSyntheticDefaultImports": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strictPropertyInitialization": false,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "/@/*": ["./src/*"]
+    }
   },
   "include": ["src", "types/*.d.ts"]
 }

@@ -21,6 +21,7 @@
     "watch": "vite build --watch"
   },
   "dependencies": {
+    "inversify": "^7.7.1",
     "ollama-ai-provider-v2": "^3.5.0"
   },
   "devDependencies": {
