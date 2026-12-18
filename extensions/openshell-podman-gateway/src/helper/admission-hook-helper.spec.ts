@@ -17,9 +17,11 @@
  ***********************************************************************/
 
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Container } from 'inversify';
+import { Parser, type ReadEntry } from 'tar';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ExtensionContextSymbol } from '/@/inject/symbol';
@@ -27,6 +29,7 @@ import { ExtensionContextSymbol } from '/@/inject/symbol';
 import { AdmissionHookHelper } from './admission-hook-helper';
 
 vi.mock(import('node:fs'));
+vi.mock(import('node:fs/promises'));
 
 const EXTENSION_PATH = '/extensions/openshell-podman-gateway';
 const DEV_HOOK_DIR = join(EXTENSION_PATH, 'assets', `${process.platform}-${process.arch}`);
@@ -87,5 +90,71 @@ describe('getHookDirectory', () => {
     vi.mocked(existsSync).mockReturnValue(false);
 
     expect(admissionHookHelper.getHookDirectory()).toBeUndefined();
+  });
+});
+
+interface ArchiveEntry {
+  path: string;
+  type: string;
+  mode: number | undefined;
+  uid: number | undefined;
+  gid: number | undefined;
+  content: Buffer;
+}
+
+async function toArchiveEntry(entry: ReadEntry): Promise<ArchiveEntry> {
+  const content = await entry.concat();
+  return { path: entry.path, type: entry.type, mode: entry.mode, uid: entry.uid, gid: entry.gid, content };
+}
+
+// Reads the archive with node-tar in strict mode, which rejects malformed headers, checksums and truncated data
+async function readArchive(archive: Buffer): Promise<ArchiveEntry[]> {
+  const entries: Promise<ArchiveEntry>[] = [];
+  const parser = new Parser({
+    strict: true,
+    onReadEntry: entry => {
+      entries.push(toArchiveEntry(entry));
+    },
+  });
+  await new Promise<void>((resolve, reject) => {
+    parser.on('error', reject);
+    parser.on('end', resolve);
+    parser.end(archive);
+  });
+  return Promise.all(entries);
+}
+
+describe('createHookArchive', () => {
+  test.each([
+    { case: 'not a multiple of', size: 700 },
+    { case: 'a multiple of', size: 1024 },
+  ])(
+    'returns a tar archive of the hook binary in the container folder, marked executable, when its size is $case the tar block size',
+    async ({ size }) => {
+      const binary = Buffer.alloc(size, 'x');
+      vi.mocked(readFile).mockResolvedValue(binary);
+
+      const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
+
+      expect(readFile).toHaveBeenCalledWith(join('/hook', 'openshell-admission-hook'));
+      expect(await readArchive(archive)).toEqual([
+        { path: 'kaiden-hook/', type: 'Directory', mode: 0o755, uid: 0, gid: 0, content: Buffer.alloc(0) },
+        {
+          path: 'kaiden-hook/openshell-admission-hook',
+          type: 'File',
+          mode: 0o755,
+          uid: 0,
+          gid: 0,
+          content: binary,
+        },
+      ]);
+    },
+  );
+
+  test('rejects when the hook binary cannot be read', async () => {
+    const readError = new Error('ENOENT: no such file or directory');
+    vi.mocked(readFile).mockRejectedValue(readError);
+
+    await expect(admissionHookHelper.createHookArchive('/hook', '/kaiden-hook')).rejects.toBe(readError);
   });
 });
