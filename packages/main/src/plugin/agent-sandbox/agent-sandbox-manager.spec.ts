@@ -31,8 +31,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { SandboxImageBuilder } from '/@/plugin/agent-sandbox/sandbox-image-builder.js';
 import { SandboxMcpCredentials } from '/@/plugin/agent-sandbox/sandbox-mcp-credentials.js';
 import type { IPCHandle } from '/@/plugin/api.js';
+import { ConfigurationImpl } from '/@/plugin/configuration-impl.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
 import { GRPC_CALL_TIMEOUT_MS } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
@@ -45,8 +47,10 @@ import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
+import { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { Task } from '/@/plugin/tasks/tasks.js';
+import { AgentSandboxSettings } from '/@api/agent-sandbox/agent-sandbox-settings.js';
 import type { AgentSandboxCreateOptions } from '/@api/agent-sandbox-info.js';
 import { AgentSandboxValidator } from '/@api/agent-sandbox-validator.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
@@ -74,9 +78,12 @@ vi.mock(import('yaml'));
 vi.mock(import('/@/plugin/agent-sandbox/host-preset-registry.js'));
 vi.mock(import('/@/plugin/agent-sandbox/sandbox-config-writer.js'));
 vi.mock(import('/@/plugin/agent-sandbox/sandbox-mcp-credentials.js'));
+vi.mock(import('/@/plugin/agent-sandbox/sandbox-image-builder.js'));
+vi.mock(import('/@/plugin/configuration-impl.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-file-transfer.js'));
+vi.mock(import('/@/plugin/tasks/notification-registry.js'));
 
 const TEST_SHELL_COMMAND = ['/test/shell'];
 
@@ -165,6 +172,9 @@ const apiSender: ApiSenderType = {
 };
 const ipcHandle: IPCHandle = vi.fn();
 const openshellSdkFileTransfer: OpenshellSdkFileTransfer = Object.create(OpenshellSdkFileTransfer.prototype);
+const sandboxImageBuilder: SandboxImageBuilder = Object.create(SandboxImageBuilder.prototype);
+const notificationRegistry: NotificationRegistry = Object.create(NotificationRegistry.prototype);
+const preferences: ConfigurationImpl = Object.create(ConfigurationImpl.prototype);
 const sdkSandbox = {
   create: vi.fn(),
   delete: vi.fn(),
@@ -299,6 +309,7 @@ beforeEach(() => {
   vi.mocked(openshellGatewayStateManager.refresh).mockResolvedValue(undefined);
   vi.mocked(openshellGatewayStateManager.whenReady).mockResolvedValue(undefined);
   vi.mocked(openshellGateway.supportsMounts).mockResolvedValue(false);
+  vi.mocked(sandboxImageBuilder.build).mockResolvedValue(undefined);
   vi.mocked(openshellGatewayStateManager.listGateways).mockReturnValue([
     {
       canStop: false,
@@ -358,6 +369,8 @@ beforeEach(() => {
     new SandboxConfigWriter(HostPresetRegistry.prototype),
     new AgentSandboxValidator(),
     sandboxMcpCredentials,
+    sandboxImageBuilder,
+    notificationRegistry,
   );
   manager.init();
 });
@@ -463,6 +476,7 @@ describe('init', () => {
         properties: expect.objectContaining({
           'agentWorkspace.defaultBaseImage': expect.objectContaining({
             type: 'string',
+            default: expect.stringContaining('ubi10'),
           }),
         }),
       }),
@@ -567,8 +581,17 @@ describe('create – OpenShell mode', () => {
     destinationSkillsFolder: '${HOME}/.claude/skills',
     async preWorkspaceStart(): Promise<void> {},
   };
+  const agentWithBaseImage: Agent = { ...mockAgent, baseImage: 'registry.example.com/agent-base:v1' };
+  const defaultBaseImage = 'registry.example.com/base:10';
+  const agentAddon = 'quay.io/openkaiden/claude:1';
+  const selectedAddon = 'ghcr.io/openkaiden/git:2';
 
   beforeEach(() => {
+    // only the default base image has a value, so the other preferences keep their fallback
+    vi.mocked(preferences.get).mockImplementation(key =>
+      key === AgentSandboxSettings.DefaultBaseImage ? defaultBaseImage : undefined,
+    );
+    vi.mocked(configurationRegistry.getConfiguration).mockReturnValue(preferences);
     vi.mocked(sdkSandbox.create).mockResolvedValue(undefined);
     vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(mockAgent);
     vi.mocked(readFile).mockRejectedValue(mockEnoent());
@@ -1064,6 +1087,188 @@ describe('create – OpenShell mode', () => {
     );
   });
 
+  test('builds the addons of the agent, then the selected ones', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(sandboxImageBuilder.build).mockResolvedValue({ image: 'localhost/kaiden-sandbox:0123456789abcdef' });
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    expect(configurationRegistry.getConfiguration).toHaveBeenCalledWith('agentWorkspace');
+    expect(sandboxImageBuilder.build).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'kaiden' }),
+      defaultBaseImage,
+      [agentAddon, selectedAddon],
+    );
+    expect(notificationRegistry.addNotification).not.toHaveBeenCalled();
+  });
+
+  test('starts from the agent baseImage and tells the user when no default base image is set', async () => {
+    vi.mocked(preferences.get).mockReturnValue('');
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'registry.example.com/agent-base:v1' }),
+    );
+    expect(notificationRegistry.addNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'warn',
+        body: `The selected addons are not added to the sandbox because no default base image is set in the preferences: ${selectedAddon}`,
+      }),
+    );
+  });
+
+  test.each([
+    { description: 'no addon is selected', addonImages: undefined },
+    { description: 'only the addon of the agent is selected', addonImages: [agentAddon] },
+  ])('starts from the agent baseImage without a build when $description', async ({ addonImages }) => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+
+    await manager.create({ ...defaultOptions, addonImages });
+
+    expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+    expect(notificationRegistry.addNotification).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'registry.example.com/agent-base:v1' }),
+    );
+  });
+
+  test('starts from the agent baseImage and tells the user when the gateway cannot use a local build', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(sandboxImageBuilder.build).mockResolvedValue(undefined);
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    expect(sandboxImageBuilder.build).toHaveBeenCalled();
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'registry.example.com/agent-base:v1' }),
+    );
+    expect(notificationRegistry.addNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'warn',
+        body: `The selected addons are not added to the sandbox because the gateway "kaiden" cannot use an image built on this computer: ${selectedAddon}`,
+      }),
+    );
+  });
+
+  test('starts from the agent baseImage and tells the user when the agent is not provided as an addon', async () => {
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'registry.example.com/agent-base:v1' }),
+    );
+    expect(notificationRegistry.addNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'warn',
+        body: `The selected addons are not added to the sandbox because the agent "${agentWithBaseImage.name}" is not provided as an addon: ${selectedAddon}`,
+      }),
+    );
+  });
+
+  test('starts the sandbox from the built image', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(sandboxImageBuilder.build).mockResolvedValue({ image: 'localhost/kaiden-sandbox:0123456789abcdef' });
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'localhost/kaiden-sandbox:0123456789abcdef', rawSpec: undefined }),
+    );
+  });
+
+  test('boots the sandbox from a staged rootfs tarball without an image', async () => {
+    vi.mocked(openshellGatewayStateManager.listGateways).mockReturnValue([
+      {
+        canStop: false,
+        canStart: false,
+        name: 'kaiden',
+        endpoint: 'http://127.0.0.1:17670',
+        type: 'local',
+        driver: 'vm',
+        gatewayState: { reachable: true, health: 'healthy', compatible: true },
+      },
+    ]);
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(sandboxImageBuilder.build).mockResolvedValue({
+      driverConfig: { rootfs_tar_staging_token: 'staging-token' },
+    });
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    const spec = vi.mocked(sdkSandbox.create).mock.calls[0]?.[0];
+    assert(spec);
+    expect(spec.image).toBeUndefined();
+    expect(spec.rawSpec).toEqual({
+      template: { image: undefined, driverConfig: { vm: { rootfs_tar_staging_token: 'staging-token' } } },
+    });
+  });
+
+  test('does not build and tells the user when an image is configured', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      image: 'custom-registry.io/my-image:latest',
+    });
+
+    await manager.create({
+      ...defaultOptions,
+      image: 'custom-registry.io/my-image:latest',
+      addonImages: [selectedAddon],
+    });
+
+    expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'custom-registry.io/my-image:latest' }),
+    );
+    expect(notificationRegistry.addNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'warn',
+        body: `The selected addons are not added to the sandbox because an image is set for the sandbox: ${selectedAddon}`,
+      }),
+    );
+  });
+
+  test('does not build when a mount host path does not exist', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      mounts: [{ host: '/missing', target: '/sandbox/missing', ro: false }],
+    });
+    vi.mocked(realpath).mockImplementation(async (p: unknown) => {
+      if (p === '/missing') throw new Error('ENOENT');
+      return String(p);
+    });
+
+    await expect(manager.create({ ...defaultOptions, addonImages: [selectedAddon] })).rejects.toThrow(
+      'Mount host path does not exist: /missing',
+    );
+
+    expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+  });
+
+  test('cleans up the model secret and creates no sandbox when the build fails', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(secretManager.ensureSecretForSandbox).mockResolvedValue({ secretName: 'my-secret' });
+    vi.mocked(sandboxImageBuilder.build).mockRejectedValue(new Error('build failed'));
+
+    await expect(manager.create({ ...defaultOptions, addonImages: [selectedAddon] })).rejects.toThrow('build failed');
+
+    expect(sdkSandbox.create).not.toHaveBeenCalled();
+    expect(secretManager.remove).toHaveBeenCalledWith('my-secret', 'kaiden');
+  });
+
   test('calls agent.preWorkspaceStart with correct context', async () => {
     const preWorkspaceStart = vi.fn();
     vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({ ...mockAgent, preWorkspaceStart });
@@ -1331,6 +1536,34 @@ describe('create – OpenShell mode', () => {
           },
         }),
       );
+    });
+
+    test('keeps the project mount next to the staged rootfs tarball', async () => {
+      vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+      vi.mocked(openshellGatewayStateManager.listGateways).mockReturnValue([
+        {
+          canStop: false,
+          canStart: false,
+          name: 'kaiden',
+          endpoint: 'http://127.0.0.1:17670',
+          type: 'local',
+          driver: 'vm',
+          gatewayState: { reachable: true, health: 'healthy', compatible: true },
+        },
+      ]);
+      vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+      vi.mocked(sandboxImageBuilder.build).mockResolvedValue({
+        driverConfig: { rootfs_tar_staging_token: 'staging-token' },
+      });
+
+      await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+      expect(vi.mocked(sdkSandbox.create).mock.calls[0]?.[0]?.rawSpec?.template?.driverConfig).toEqual({
+        vm: {
+          mounts: [{ type: 'bind', source: '/tmp/my-project', target: '/sandbox/my-project', read_only: false }],
+          rootfs_tar_staging_token: 'staging-token',
+        },
+      });
     });
 
     test('keeps workspace-root mounts as uploads when bind mounts cannot target the workspace root', async () => {
@@ -1635,6 +1868,24 @@ describe('create – OpenShell mode', () => {
     );
     const call = vi.mocked(sdkSandbox.create).mock.calls[0]![0];
     expect(call!.environment).not.toHaveProperty('EMPTY_VAR');
+  });
+
+  test('passes the variables of the built image, the sandbox configuration ones winning', async () => {
+    vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agentWithBaseImage);
+    vi.mocked(sandboxImageBuilder.build).mockResolvedValue({
+      driverConfig: { rootfs_tar_staging_token: 'staging-token' },
+      environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/bin/claude', SHARED: 'image' },
+    });
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+      environment: [{ name: 'SHARED', value: 'workspace' }],
+    });
+
+    await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+    const spec = vi.mocked(sdkSandbox.create).mock.calls[0]?.[0];
+    assert(spec);
+    expect(spec.environment).toEqual({ CLAUDE_CODE_EXECUTABLE: '/usr/local/bin/claude', SHARED: 'workspace' });
   });
 
   test('does not pass env when all environment values are filtered out', async () => {

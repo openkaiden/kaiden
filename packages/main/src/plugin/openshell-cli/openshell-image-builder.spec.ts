@@ -130,6 +130,31 @@ describe('buildImage', () => {
     );
   });
 
+  test('passes the rootfs tarball path before the tag', async () => {
+    await imageBuilder.buildImage('my-image:latest', {
+      runtime: 'vm',
+      from: 'base:1.0',
+      addons: ['quay.io/addons/first:1'],
+      vmOutput: '/tmp/build/rootfs.tar',
+    });
+
+    expect(exec.exec).toHaveBeenCalledWith(
+      REGISTERED_PATH,
+      [
+        '--runtime',
+        'vm',
+        '--from',
+        'base:1.0',
+        '--addon',
+        'quay.io/addons/first:1',
+        '--vm-output',
+        '/tmp/build/rootfs.tar',
+        'my-image:latest',
+      ],
+      { cwd: undefined },
+    );
+  });
+
   test('rethrows the failure detail', async () => {
     vi.mocked(exec.exec).mockRejectedValue(new Error('build failed'));
 
