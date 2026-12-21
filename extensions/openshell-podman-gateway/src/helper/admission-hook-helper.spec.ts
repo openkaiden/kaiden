@@ -112,7 +112,7 @@ async function readArchive(archive: Buffer): Promise<ArchiveEntry[]> {
   const entries: Promise<ArchiveEntry>[] = [];
   const parser = new Parser({
     strict: true,
-    onReadEntry: entry => {
+    onReadEntry: (entry): void => {
       entries.push(toArchiveEntry(entry));
     },
   });
@@ -128,28 +128,27 @@ describe('createHookArchive', () => {
   test.each([
     { case: 'not a multiple of', size: 700 },
     { case: 'a multiple of', size: 1024 },
-  ])(
-    'returns a tar archive of the hook binary in the container folder, marked executable, when its size is $case the tar block size',
-    async ({ size }) => {
-      const binary = Buffer.alloc(size, 'x');
-      vi.mocked(readFile).mockResolvedValue(binary);
+  ])('returns a tar archive of the hook binary in the container folder, marked executable, when its size is $case the tar block size', async ({
+    size,
+  }) => {
+    const binary = Buffer.alloc(size, 'x');
+    vi.mocked(readFile).mockResolvedValue(binary);
 
-      const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
+    const archive = await admissionHookHelper.createHookArchive('/hook', '/kaiden-hook');
 
-      expect(readFile).toHaveBeenCalledWith(join('/hook', 'openshell-admission-hook'));
-      expect(await readArchive(archive)).toEqual([
-        { path: 'kaiden-hook/', type: 'Directory', mode: 0o755, uid: 0, gid: 0, content: Buffer.alloc(0) },
-        {
-          path: 'kaiden-hook/openshell-admission-hook',
-          type: 'File',
-          mode: 0o755,
-          uid: 0,
-          gid: 0,
-          content: binary,
-        },
-      ]);
-    },
-  );
+    expect(readFile).toHaveBeenCalledWith(join('/hook', 'openshell-admission-hook'));
+    expect(await readArchive(archive)).toEqual([
+      { path: 'kaiden-hook/', type: 'Directory', mode: 0o755, uid: 0, gid: 0, content: Buffer.alloc(0) },
+      {
+        path: 'kaiden-hook/openshell-admission-hook',
+        type: 'File',
+        mode: 0o755,
+        uid: 0,
+        gid: 0,
+        content: binary,
+      },
+    ]);
+  });
 
   test('rejects when the hook binary cannot be read', async () => {
     const readError = new Error('ENOENT: no such file or directory');
