@@ -671,7 +671,7 @@ describe('create – OpenShell mode', () => {
     expect(resolveOrder).toBeLessThan(uploadOrder);
   });
 
-  test('gives no host credential to the MCP servers of the project workspace.json that the user did not select', async () => {
+  test('gives no host credential to the MCP servers of the project sandbox.json that the user did not select', async () => {
     const servers = [{ name: 'github', url: 'https://mcp.example.com/mcp' }];
     vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mcp: { servers } });
     const preWorkspaceStart = vi.fn();
@@ -1027,7 +1027,7 @@ describe('create – OpenShell mode', () => {
     );
   });
 
-  test('persists user-specified image in workspace.json and uses it for sandbox', async () => {
+  test('persists user-specified image in sandbox.json and uses it for sandbox', async () => {
     vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue({
       ...mockAgent,
       baseImage: 'registry.example.com/agent-base:v1',
@@ -1383,7 +1383,7 @@ describe('create – OpenShell mode', () => {
     );
   });
 
-  test('throws when agent is not found in registry and does not write workspace.json', async () => {
+  test('throws when agent is not found in registry and does not write sandbox.json', async () => {
     vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(undefined);
 
     await expect(manager.create(defaultOptions)).rejects.toThrow('agent claude not registered');
