@@ -16,13 +16,13 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import { ContainerIcon } from '@podman-desktop/ui-svelte/icons';
 import { get } from 'svelte/store';
 
 import ImageIcon from '/@/lib/images/ImageIcon.svelte';
 import PodIcon from '/@/lib/images/PodIcon.svelte';
 import VolumeIcon from '/@/lib/images/VolumeIcon.svelte';
+import { settingsNavigationEntries } from '/@/PreferencesNavigation';
 import { isDark } from '/@/stores/appearance';
 import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-registry';
 import type { ContainerInfo } from '/@api/container-info';
@@ -31,11 +31,24 @@ import type { ImageInfo } from '/@api/image-info';
 import type { PodInfo } from '/@api/pod-info';
 import type { VolumeInfo } from '/@api/volume-info';
 
-const EXTENSIONS_NAVIGATION_INFO: NavigationInfo & { icon: GoToIcon } = {
-  name: 'Extensions',
-  link: '/preferences/extensions',
-  icon: { faIcon: faPuzzlePiece },
-};
+// Build a palette item from a static Settings entry (entries that are not part of the navigation registry)
+function createSettingsNavigationInfo(title: string): (NavigationInfo & { icon: GoToIcon }) | undefined {
+  const entry = settingsNavigationEntries.find(item => item.title === title);
+  if (!entry) {
+    return undefined;
+  }
+
+  const icon: GoToIcon = {};
+  if (typeof entry.icon === 'string') {
+    icon.iconImage = entry.icon;
+  } else if (typeof entry.icon === 'function') {
+    icon.iconComponent = entry.icon;
+  } else if (entry.icon) {
+    icon.faIcon = entry.icon;
+  }
+
+  return { name: entry.title, link: entry.href, icon };
+}
 
 // Helper function to get short ID (first 12 characters)
 function getShortId(id: string): string {
@@ -167,7 +180,10 @@ export function createGoToItems(
     });
 
     // Extensions lives in Settings, not in the navigation registry: keep it reachable from the palette
-    items.push({ type: 'Navigation', ...EXTENSIONS_NAVIGATION_INFO });
+    const extensionsInfo = createSettingsNavigationInfo('Extensions');
+    if (extensionsInfo) {
+      items.push({ type: 'Navigation', ...extensionsInfo });
+    }
   }
 
   return items;
