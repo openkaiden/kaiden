@@ -18,9 +18,9 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { faCube, faImage } from '@fortawesome/free-solid-svg-icons';
+import { faCube, faImage, faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import type { Component } from 'svelte';
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-registry';
 import type { ContainerInfo } from '/@api/container-info';
@@ -331,8 +331,9 @@ describe('Navigation Items', () => {
     const items = createGoToItems([], [], [], [], mockNavigationEntries);
     const navigationItems = items.filter(item => item.type === 'Navigation');
 
-    // Should have 5 visible items: Images (5), Settings, Extensions children (2), Kubernetes (8)
-    expect(navigationItems).toHaveLength(5);
+    // Should have 6 visible items: Images (5), Settings, Extensions children (2), Kubernetes (8)
+    // and the Extensions page (located in Settings, not in the registry)
+    expect(navigationItems).toHaveLength(6);
 
     // Entry type with counter
     const imagesItem = navigationItems.find(item => item.name === 'Images (5)');
@@ -368,5 +369,14 @@ describe('Navigation Items', () => {
     // Test getGoToDisplayText for Navigation type
     expect(getGoToDisplayText(imagesItem!)).toBe('Images (5)');
     expect(getGoToDisplayText(settingsItem!)).toBe('Settings');
+  });
+
+  test('should keep the Extensions page reachable even though it is not in the navigation registry', () => {
+    const items = createGoToItems([], [], [], [], mockNavigationEntries);
+    const extensionsItem = items.find(item => item.type === 'Navigation' && item.name === 'Extensions');
+
+    assert(extensionsItem);
+    expect(extensionsItem.type === 'Navigation' && extensionsItem.link).toBe('/preferences/extensions');
+    expect(extensionsItem.icon.faIcon).toEqual(faPuzzlePiece);
   });
 });

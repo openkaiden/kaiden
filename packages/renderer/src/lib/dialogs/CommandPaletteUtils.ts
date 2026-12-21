@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import { ContainerIcon } from '@podman-desktop/ui-svelte/icons';
 import { get } from 'svelte/store';
 
@@ -29,6 +30,12 @@ import type { GoToIcon, GoToInfo, NavigationInfo } from '/@api/documentation-inf
 import type { ImageInfo } from '/@api/image-info';
 import type { PodInfo } from '/@api/pod-info';
 import type { VolumeInfo } from '/@api/volume-info';
+
+const EXTENSIONS_NAVIGATION_INFO: NavigationInfo & { icon: GoToIcon } = {
+  name: 'Extensions',
+  link: '/preferences/extensions',
+  icon: { faIcon: faPuzzlePiece },
+};
 
 // Helper function to get short ID (first 12 characters)
 function getShortId(id: string): string {
@@ -158,6 +165,9 @@ export function createGoToItems(
     navigationInfos.forEach(navigationInfo => {
       items.push({ type: 'Navigation', ...navigationInfo });
     });
+
+    // Extensions lives in Settings, not in the navigation registry: keep it reachable from the palette
+    items.push({ type: 'Navigation', ...EXTENSIONS_NAVIGATION_INFO });
   }
 
   return items;
