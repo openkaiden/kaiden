@@ -33,6 +33,10 @@ const config = {
     alias: {
       '/@/': join(PACKAGE_ROOT, 'src') + '/',
     },
+    // The extension runs in Node.js: bundle the Node builds of dependencies, not the browser builds selected by Vite's
+    // default conditions (https://github.com/vitejs/vite/issues/16444). The browser build of b4a makes tar-stream
+    // write tar headers with empty numeric fields, which the container engine rejects.
+    conditions: ['module', 'node', 'development|production'],
   },
   build: {
     sourcemap: 'inline',
