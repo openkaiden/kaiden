@@ -2132,48 +2132,35 @@ export class ProviderRegistry {
   getInferenceSDK(internalProviderId: string, connectionId: string): ProviderV3 | ProviderV4 {
     const provider = this.providers.get(internalProviderId);
     if (!provider) throw new Error('Provider not found');
-
-    const connection =
-      provider.inferenceConnections.find(({ id }) => id === connectionId) ??
-      provider.inferenceConnections.find(({ name }) => name === connectionId);
-    if (!connection) throw new Error('Connection not found');
-    return connection.sdk;
+    return this.findInferenceConnection(provider, connectionId).sdk;
   }
 
   getInferenceConnectionType(providerId: string, connectionId: string): InferenceProviderConnection['type'] {
-    const internalId = this.getMatchingProviderInternalId(providerId);
-    const provider = this.providers.get(internalId);
-    if (!provider) throw new Error('Provider not found');
-
-    const connection =
-      provider.inferenceConnections.find(({ id }) => id === connectionId) ??
-      provider.inferenceConnections.find(({ name }) => name === connectionId);
-    if (!connection) throw new Error('Connection not found');
+    const connection = this.getInferenceConnection(providerId, connectionId);
     return connection.type;
   }
 
   getInferenceConnectionEndpoint(providerId: string, connectionId: string): InferenceProviderConnection['endpoint'] {
-    const internalId = this.getMatchingProviderInternalId(providerId);
-    const provider = this.providers.get(internalId);
-    if (!provider) throw new Error('Provider not found');
-
-    const connection =
-      provider.inferenceConnections.find(({ id }) => id === connectionId) ??
-      provider.inferenceConnections.find(({ name }) => name === connectionId);
-    if (!connection) throw new Error('Connection not found');
+    const connection = this.getInferenceConnection(providerId, connectionId);
     return connection.endpoint;
   }
 
   getInferenceConnectionName(providerId: string, connectionId: string): string {
-    const internalId = this.getMatchingProviderInternalId(providerId);
-    const provider = this.providers.get(internalId);
-    if (!provider) throw new Error('Provider not found');
+    const connection = this.getInferenceConnection(providerId, connectionId);
+    return connection.name;
+  }
 
+  getInferenceConnection(providerId: string, connectionId: string): InferenceProviderConnection {
+    const provider = this.getProvider(providerId);
+    return this.findInferenceConnection(provider, connectionId);
+  }
+
+  private findInferenceConnection(provider: ProviderImpl, connectionId: string): InferenceProviderConnection {
     const connection =
       provider.inferenceConnections.find(({ id }) => id === connectionId) ??
       provider.inferenceConnections.find(({ name }) => name === connectionId);
     if (!connection) throw new Error('Connection not found');
-    return connection.name;
+    return connection;
   }
 
   getFirstInferenceSDK(providerName: string): ProviderV3 | ProviderV4 {
