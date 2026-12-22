@@ -247,14 +247,14 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
           </Route>
         </Route>
 
-        <Route path="/projects/*" breadcrumb="Projects" navigationHint="root" firstmatch>
-          <Route path="/" breadcrumb="Projects" navigationHint="root">
+        <Route path="/templates/*" breadcrumb="Templates" navigationHint="root" firstmatch>
+          <Route path="/" breadcrumb="Templates" navigationHint="root">
             <ProjectList />
           </Route>
-          <Route path="/create" breadcrumb="New Project">
+          <Route path="/create" breadcrumb="New Template">
             <ProjectCreate />
           </Route>
-          <Route path="/:id/*" breadcrumb="Project Details" let:meta navigationHint="details">
+          <Route path="/:id/*" breadcrumb="Template Details" let:meta navigationHint="details">
             <ProjectDetails projectId={decodeURIComponent(meta.params.id)} />
           </Route>
         </Route>

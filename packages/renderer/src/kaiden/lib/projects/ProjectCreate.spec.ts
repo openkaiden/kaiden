@@ -196,7 +196,7 @@ test('passes selected skills and secrets to createWorkspaceProject', async () =>
     expect(screen.getByText('Step 5 of 5')).toBeInTheDocument();
   });
 
-  await fireEvent.click(screen.getByText('Create Project'));
+  await fireEvent.click(screen.getByText('Create Template'));
 
   await waitFor(() => {
     expect(window.createSandboxTemplate).toHaveBeenCalledWith(
@@ -248,7 +248,7 @@ test('passes deselected secrets to createWorkspaceProject', async () => {
     expect(screen.getByText('Step 5 of 5')).toBeInTheDocument();
   });
 
-  await fireEvent.click(screen.getByText('Create Project'));
+  await fireEvent.click(screen.getByText('Create Template'));
 
   await waitFor(() => {
     expect(window.createSandboxTemplate).toHaveBeenCalledWith(

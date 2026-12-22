@@ -10,7 +10,7 @@ interface Props {
 let { object }: Props = $props();
 
 function openDetails(): void {
-  handleNavigation({ page: NavigationPage.PROJECT_DETAILS, parameters: { id: object.id } });
+  handleNavigation({ page: NavigationPage.TEMPLATE_DETAILS, parameters: { id: object.id } });
 }
 </script>
 

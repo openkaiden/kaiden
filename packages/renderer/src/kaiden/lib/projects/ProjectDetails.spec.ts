@@ -36,8 +36,8 @@ vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/agent-workspace-create-draft.svelte'));
 
 const routerStore = writable({
-  path: '/projects/my-project/overview',
-  url: '/projects/my-project/overview',
+  path: '/templates/my-project/overview',
+  url: '/templates/my-project/overview',
   from: '/',
   query: {} as Record<string, string>,
   hash: '',
@@ -72,7 +72,7 @@ test('Expect page title to use project name', () => {
 test('Expect remove button is rendered', () => {
   render(ProjectDetails, { projectId: 'my-project' });
 
-  expect(screen.getByRole('button', { name: 'Remove Project' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove Template' })).toBeInTheDocument();
 });
 
 test('create sandbox initializes the displayed project before navigating', async () => {
@@ -97,7 +97,7 @@ test('create sandbox action is hidden when the project is missing', () => {
 test('Expect confirmation dialog shown when remove button clicked', async () => {
   render(ProjectDetails, { projectId: 'my-project' });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Project' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Template' });
   await fireEvent.click(removeButton);
 
   expect(window.showMessageBox).toHaveBeenCalledOnce();
@@ -108,14 +108,14 @@ test('Expect project removed and navigated to list when user confirms', async ()
 
   render(ProjectDetails, { projectId: 'my-project' });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Project' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Template' });
   await fireEvent.click(removeButton);
 
   await waitFor(() => {
     expect(window.removeSandboxTemplate).toHaveBeenCalledWith('my-project');
   });
 
-  expect(router.goto).toHaveBeenCalledWith('/projects');
+  expect(router.goto).toHaveBeenCalledWith('/templates');
 });
 
 test('Expect project not removed when user cancels', async () => {
@@ -123,7 +123,7 @@ test('Expect project not removed when user cancels', async () => {
 
   render(ProjectDetails, { projectId: 'my-project' });
 
-  const removeButton = screen.getByRole('button', { name: 'Remove Project' });
+  const removeButton = screen.getByRole('button', { name: 'Remove Template' });
   await fireEvent.click(removeButton);
 
   expect(window.removeSandboxTemplate).not.toHaveBeenCalled();
@@ -143,5 +143,5 @@ test('Expect empty state when project not found', () => {
 
   render(ProjectDetails, { projectId: 'missing-project' });
 
-  expect(screen.getByText('Project not found')).toBeInTheDocument();
+  expect(screen.getByText('Template not found')).toBeInTheDocument();
 });

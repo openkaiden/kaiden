@@ -54,7 +54,7 @@ function navigateToSecretVault(): void {
     <div class="pt-3">
       <ChecklistPanel
         title="Secret Vault"
-        subtitle="Select secrets from your vault to make available in this project"
+        subtitle="Select secrets from your vault to make available in this template"
         icon={faKey}
         items={secretItems}
         bind:selected={selectedSecretIds}

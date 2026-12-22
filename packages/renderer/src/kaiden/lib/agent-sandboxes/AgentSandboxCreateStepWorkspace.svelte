@@ -211,7 +211,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
         class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-[var(--pd-modal-text)] hover:bg-[var(--pd-content-card-inset-bg)]/50 transition-colors cursor-pointer"
         onclick={toggleProject}>
         <span>
-          Saved project <span class="text-xs font-normal opacity-50">(optional)</span>
+          Saved template <span class="text-xs font-normal opacity-50">(optional)</span>
         </span>
         <span
           class="transition-transform duration-150 {projectOpen ? 'rotate-180' : ''}"
@@ -222,9 +222,9 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
       {#if projectOpen}
         <div class="px-4 pb-4 space-y-3">
           <p class="text-xs text-[var(--pd-content-card-text)] opacity-60">
-            Load defaults from a project — path, skills, MCP, secrets, and access presets.
+            Load defaults from a template — path, skills, MCP, secrets, and access presets.
           </p>
-          <div role="listbox" aria-label="Project selection" class="space-y-2">
+          <div role="listbox" aria-label="Template selection" class="space-y-2">
             <button
               type="button"
               role="option"

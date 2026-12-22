@@ -36,7 +36,7 @@ test('project description supports editing multiline text', async () => {
 
   const description = screen.getByRole('textbox', { name: 'Description' });
   expect(description).toHaveValue('Initial description');
-  expect(description).toHaveAttribute('placeholder', 'Describe your project...');
+  expect(description).toHaveAttribute('placeholder', 'Describe your template...');
 
   await fireEvent.input(description, { target: { value: 'Updated description\nSecond line' } });
   expect(description).toHaveValue('Updated description\nSecond line');

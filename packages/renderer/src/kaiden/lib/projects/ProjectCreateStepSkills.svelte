@@ -44,7 +44,7 @@ function navigateToSkills(): void {
     <div class="pt-3">
       <ChecklistPanel
         title="Skills"
-        subtitle="Select the skills to attach to this project"
+        subtitle="Select the skills to attach to this template"
         icon={faWrench}
         items={skillItems}
         bind:selected={selectedSkillIds}

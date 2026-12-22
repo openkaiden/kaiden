@@ -7,15 +7,15 @@ import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 
 function navigateToCreate(): void {
-  handleNavigation({ page: NavigationPage.PROJECT_CREATE });
+  handleNavigation({ page: NavigationPage.TEMPLATE_CREATE });
 }
 </script>
 
-<EmptyScreen title="No projects" icon={faFolderOpen}>
+<EmptyScreen title="No templates" icon={faFolderOpen}>
   <span class="text-(--pd-content-text)">
-    Projects will appear here once created.
+    Templates will appear here once created.
   </span>
   <div class="mt-4">
-    <Button icon={faPlus} onclick={navigateToCreate}>New Project</Button>
+    <Button icon={faPlus} onclick={navigateToCreate}>New Template</Button>
   </div>
 </EmptyScreen>
