@@ -135,7 +135,7 @@ test('Loader should redirect to the installation page when receiving the event',
 
   // check that breadcrumb is correct
   expect(get(lastPage)).toStrictEqual({
-    name: 'Extensions',
+    name: 'Extension Catalog',
     path: '/preferences/extensions',
   });
 });

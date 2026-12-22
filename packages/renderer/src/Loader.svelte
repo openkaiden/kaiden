@@ -61,7 +61,7 @@ window.events?.receive('install-extension:from-id', (extensionId: unknown) => {
     await tick();
     router.goto(redirectPage);
     // make sure the last page is set to the extensions page so breadcrumb will be correct
-    lastPage.set({ name: 'Extensions', path: '/preferences/extensions' });
+    lastPage.set({ name: 'Extension Catalog', path: '/preferences/extensions' });
   };
 
   if (!systemReady) {
