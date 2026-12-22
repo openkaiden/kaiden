@@ -1389,6 +1389,105 @@ describe('AcpSessionManager', () => {
     });
   });
 
+  describe('plan updates', () => {
+    async function initSessionWithEvents(events: unknown[]): Promise<void> {
+      vi.mocked(existsSync).mockReturnValue(true);
+      vi.mocked(readdir).mockResolvedValue(['session-plan.json' as never]);
+      vi.mocked(writeFile).mockResolvedValue();
+      vi.mocked(readFile).mockResolvedValue(
+        JSON.stringify({
+          info: {
+            id: 'session-plan',
+            sandboxName: 'sb',
+            sandboxId: 'sb-id',
+            prompt: 'hello',
+            status: 'running',
+            createdAt: 1000,
+            updatedAt: 2000,
+          },
+          events,
+          acpSessionId: 'acp-plan-test',
+          agentCommand: ['openclaw', 'acp'],
+        }),
+      );
+      await manager.init();
+    }
+
+    function sendPlan(entries: acp.PlanEntry[]): void {
+      manager.triggerSessionUpdate('session-plan', {
+        sessionId: 'acp-plan-test',
+        update: { sessionUpdate: 'plan', entries },
+      });
+    }
+
+    test('several plan updates in one turn produce a single plan entry with the latest state', async () => {
+      await initSessionWithEvents([{ kind: 'prompt', text: 'hello', timestamp: 1000 }]);
+
+      sendPlan([
+        { content: 'Step 1', status: 'pending', priority: 'medium' },
+        { content: 'Step 2', status: 'pending', priority: 'medium' },
+      ]);
+      manager.triggerSessionUpdate('session-plan', {
+        sessionId: 'acp-plan-test',
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          messageId: 'msg-1',
+          content: { type: 'text', text: 'working on step 1' },
+        },
+      });
+      sendPlan([
+        { content: 'Step 1', status: 'completed', priority: 'medium' },
+        { content: 'Step 2', status: 'in_progress', priority: 'medium' },
+        { content: 'Step 3', status: 'pending', priority: 'medium' },
+        { content: 'Step 4', status: 'pending', priority: 'medium' },
+      ]);
+
+      const events = manager.getSessionEvents('session-plan');
+      const plans = events.filter(e => e.kind === 'plan');
+      expect(plans).toHaveLength(1);
+      expect(events.map(e => e.kind)).toEqual(['prompt', 'plan', 'agent_message']);
+      expect(plans[0]).toEqual(
+        expect.objectContaining({
+          steps: [
+            { title: 'Step 1', state: 'done' },
+            { title: 'Step 2', state: 'running' },
+            { title: 'Step 3', state: 'queued' },
+            { title: 'Step 4', state: 'queued' },
+          ],
+          progress: 25,
+        }),
+      );
+      expect(apiSender.send).toHaveBeenCalledWith('acp-session-update');
+    });
+
+    test('a plan update in a new turn adds a new plan entry and leaves the previous turn plan untouched', async () => {
+      const previousPlan = {
+        kind: 'plan',
+        steps: [{ title: 'Old step', state: 'done' }],
+        progress: 100,
+        timestamp: 1500,
+      };
+      await initSessionWithEvents([
+        { kind: 'prompt', text: 'first', timestamp: 1000 },
+        previousPlan,
+        { kind: 'prompt', text: 'second', timestamp: 2000 },
+      ]);
+
+      sendPlan([{ content: 'New step', status: 'in_progress', priority: 'high' }]);
+
+      const events = manager.getSessionEvents('session-plan');
+      expect(events.map(e => e.kind)).toEqual(['prompt', 'plan', 'prompt', 'plan']);
+      expect(events[1]).toEqual(previousPlan);
+      expect(events[3]).toEqual(
+        expect.objectContaining({
+          kind: 'plan',
+          steps: [{ title: 'New step', state: 'running' }],
+          progress: 0,
+        }),
+      );
+    });
+  });
+
   interface MockExecSession {
     pushStderr: (data: string) => void;
     end: (exitCode: number) => void;
