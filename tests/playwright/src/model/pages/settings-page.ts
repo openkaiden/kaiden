@@ -20,8 +20,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { ResourceId } from '/@/model/core/types';
 import { PROVIDERS, TIMEOUTS } from '/@/model/core/types';
-import { ExtensionsPage } from '/@/model/pages/extensions-page';
 import { SettingsCodingAgentsPage } from '/@/model/pages/settings-coding-agents-tab-page';
+import { SettingsExtensionsPage } from '/@/model/pages/settings-extensions-tab-page';
 import { SettingsMcpPage } from '/@/model/pages/settings-mcp-tab-page';
 import { SettingsModelsPage } from '/@/model/pages/settings-models-tab-page';
 import { SettingsSecretVaultPage } from '/@/model/pages/settings-secret-vault-tab-page';
@@ -57,10 +57,7 @@ export class SettingsPage extends BasePage {
     this.modelsTab = sidebar.getByRole('link', { name: 'Models' });
     this.skillsTab = sidebar.getByRole('link', { name: 'Skills' });
     this.secretVaultTab = sidebar.getByRole('link', { name: 'Secret Vault' });
-    // Match on href as well: Preferences > Extensions (config section) shares the same accessible name
-    this.extensionsTab = sidebar
-      .locator('a[href="/preferences/extensions"]')
-      .and(page.getByRole('link', { name: 'Extensions', exact: true }));
+    this.extensionsTab = sidebar.getByRole('link', { name: 'Extension Catalog' });
     this.preferencesTab = sidebar.getByRole('link', { name: 'Preferences' });
     this.tabs = [
       this.resourcesTab,
@@ -129,8 +126,8 @@ export class SettingsPage extends BasePage {
     return this.openTab(this.secretVaultTab, SettingsSecretVaultPage);
   }
 
-  async openExtensions(): Promise<ExtensionsPage> {
-    return this.openTab(this.extensionsTab, ExtensionsPage);
+  async openExtensions(): Promise<SettingsExtensionsPage> {
+    return this.openTab(this.extensionsTab, SettingsExtensionsPage);
   }
 
   getAllTabs(): Locator[] {

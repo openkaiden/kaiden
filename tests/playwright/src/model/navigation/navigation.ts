@@ -21,8 +21,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { builtInExtensions, ExtensionStatus } from '/@/model/core/types';
 import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
 import type { BasePage } from '/@/model/pages/base-page';
-import type { ExtensionsPage } from '/@/model/pages/extensions-page';
 import { KnowledgePage } from '/@/model/pages/knowledge-page';
+import type { SettingsExtensionsPage } from '/@/model/pages/settings-extensions-tab-page';
 import { SettingsPage } from '/@/model/pages/settings-page';
 
 export class NavigationBar {
@@ -46,6 +46,11 @@ export class NavigationBar {
 
   getAllLinks(): Locator[] {
     return this.links;
+  }
+
+  // Extensions lives under Settings: this link is expected to be absent from the main navigation bar
+  getExtensionsNavLink(): Locator {
+    return this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
   }
 
   private async navigateTo<T extends BasePage>(link: Locator, PageClass: new (page: Page) => T): Promise<T> {
@@ -72,7 +77,7 @@ export class NavigationBar {
     return pageInstance;
   }
 
-  async navigateToExtensionsPage(): Promise<ExtensionsPage> {
+  async navigateToExtensionsPage(): Promise<SettingsExtensionsPage> {
     const settingsPage = await this.navigateToSettingsPage();
     return settingsPage.openExtensions();
   }

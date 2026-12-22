@@ -51,7 +51,7 @@ describe('PreferencesPage routing', () => {
     await waitFor(() => {
       expect(ExtensionList).toHaveBeenCalledWith(expect.anything(), { searchTerm: '', screen: 'installed' });
     });
-    expect(get(currentPage)?.name).toBe('Extensions');
+    expect(get(currentPage)?.name).toBe('Extension Catalog');
     expect(ExtensionDetails).not.toHaveBeenCalled();
   });
 

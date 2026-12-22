@@ -179,8 +179,8 @@ export function createGoToItems(
       items.push({ type: 'Navigation', ...navigationInfo });
     });
 
-    // Extensions lives in Settings, not in the navigation registry: keep it reachable from the palette
-    const extensionsInfo = createSettingsNavigationInfo('Extensions');
+    // The Extensions page lives in Settings, not in the navigation registry: keep it reachable from the palette
+    const extensionsInfo = createSettingsNavigationInfo('Extension Catalog');
     if (extensionsInfo) {
       items.push({ type: 'Navigation', ...extensionsInfo });
     }

@@ -141,8 +141,8 @@ onMount(async () => {
       <SecretVaultDetails id={decodeURIComponent(meta.params.id)} />
     </Route>
   </Route>
-  <Route path="/extensions/*" breadcrumb="Extensions" navigationHint="root" firstmatch>
-    <Route path="/" breadcrumb="Extensions" navigationHint="root" let:meta>
+  <Route path="/extensions/*" breadcrumb="Extension Catalog" navigationHint="root" firstmatch>
+    <Route path="/" breadcrumb="Extension Catalog" navigationHint="root" let:meta>
       {@const request = parseExtensionListRequest(meta)}
       <ExtensionList searchTerm={request.searchTerm} screen={request.screen} />
     </Route>

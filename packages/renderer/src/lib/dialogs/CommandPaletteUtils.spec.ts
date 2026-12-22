@@ -373,7 +373,7 @@ describe('Navigation Items', () => {
 
   test('should keep the Extensions page reachable even though it is not in the navigation registry', () => {
     const items = createGoToItems([], [], [], [], mockNavigationEntries);
-    const extensionsItem = items.find(item => item.type === 'Navigation' && item.name === 'Extensions');
+    const extensionsItem = items.find(item => item.type === 'Navigation' && item.name === 'Extension Catalog');
 
     assert(extensionsItem);
     expect(extensionsItem.type === 'Navigation' && extensionsItem.link).toBe('/preferences/extensions');

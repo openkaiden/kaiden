@@ -35,8 +35,6 @@ test.describe
       }
 
       // Extensions lives under Settings, not in the main navigation bar
-      await expect(navigationBar.navigationLocator.getByRole('link', { name: 'Extensions', exact: true })).toHaveCount(
-        0,
-      );
+      await expect(navigationBar.getExtensionsNavLink()).toHaveCount(0);
     });
   });

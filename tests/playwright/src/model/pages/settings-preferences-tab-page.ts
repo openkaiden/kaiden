@@ -50,10 +50,7 @@ export class SettingsPreferencesPage extends BasePage {
 
   getPreferenceLink(option: PreferenceOption): Locator {
     const preferencesNav = this.page.getByRole('navigation', { name: 'PreferencesNavigation' });
-    // Restrict to the Preferences submenu: the top-level Settings > Extensions item shares the 'Extensions' name
-    return preferencesNav
-      .locator('a[href^="/preferences/default/"]')
-      .and(this.page.getByRole('link', { name: option }));
+    return preferencesNav.getByRole('link', { name: option });
   }
 
   getPreferenceContent(option: PreferenceOption): Locator {
