@@ -66,9 +66,9 @@ jobs:
         include:
           - inference: cloud-providers
           - inference: ollama
-            ollama_model: granite3.2:2b
+            ollama_model: qwen2.5:3b
           - inference: ramalama
-            ramalama_model: granite3.2:2b
+            ramalama_model: qwen2.5:3b
     # Run only on the upstream repo: forks lack TEST_FARM_TOKEN and the
     # openkaiden/* allow-list means a fork dispatch could only test upstream
     # code anyway, so it could only fail.
