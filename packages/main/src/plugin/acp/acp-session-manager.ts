@@ -520,30 +520,24 @@ export class AcpSessionManager {
         break;
       }
       case 'tool_call': {
-        const toolStatus = update.status;
-        const toolMeta = (update as unknown as { _meta?: { claudeCode?: { toolName?: string } } })._meta;
         const existingToolCall = session.events.find(
           (e): e is Extract<AcpFlowEvent, { kind: 'tool_call' }> =>
             e.kind === 'tool_call' && e.toolCallId === update.toolCallId,
         );
         if (existingToolCall) {
-          existingToolCall.title = update.title;
-          if (toolStatus) {
-            existingToolCall.status =
-              toolStatus === 'completed' ? 'completed' : toolStatus === 'failed' ? 'error' : 'running';
-          }
-          if (toolMeta?.claudeCode?.toolName) existingToolCall.toolName = toolMeta.claudeCode.toolName;
+          this.applyToolCallFields(existingToolCall, update);
           this.emitEvent(sessionId, existingToolCall);
           return;
         }
-        flowEvent = {
+        const newToolCall: Extract<AcpFlowEvent, { kind: 'tool_call' }> = {
           kind: 'tool_call',
           toolCallId: update.toolCallId,
           title: update.title,
-          toolName: toolMeta?.claudeCode?.toolName,
-          status: toolStatus === 'completed' ? 'completed' : toolStatus === 'failed' ? 'error' : 'running',
+          status: 'running',
           timestamp: Date.now(),
         };
+        this.applyToolCallFields(newToolCall, update);
+        flowEvent = newToolCall;
         break;
       }
       case 'tool_call_update': {
@@ -552,37 +546,10 @@ export class AcpSessionManager {
             e.kind === 'tool_call' && e.toolCallId === update.toolCallId,
         );
         if (existing) {
-          const updatedStatus = update.status;
-          if (updatedStatus) {
-            existing.status =
-              updatedStatus === 'completed' ? 'completed' : updatedStatus === 'failed' ? 'error' : 'running';
-          }
-          if (updatedStatus === 'completed' || updatedStatus === 'failed') {
+          if (update.status === 'completed' || update.status === 'failed') {
             session.messageTurn++;
           }
-          if (update.title) {
-            existing.title = update.title;
-          }
-          const rawUpdate = update as unknown as {
-            _meta?: { claudeCode?: { toolName?: string } };
-            rawInput?: { command?: string; description?: string };
-            content?: { type: string; content: { type: string; text: string } }[];
-          };
-          if (rawUpdate._meta?.claudeCode?.toolName && !existing.toolName) {
-            existing.toolName = rawUpdate._meta.claudeCode.toolName;
-          }
-          if (rawUpdate.rawInput?.command) {
-            existing.command = rawUpdate.rawInput.command;
-          }
-          if (rawUpdate.rawInput?.description) {
-            existing.description = rawUpdate.rawInput.description;
-          }
-          if (rawUpdate.content) {
-            existing.content = rawUpdate.content
-              .filter(c => c.content?.type === 'text')
-              .map(c => c.content.text)
-              .join('\n');
-          }
+          this.applyToolCallFields(existing, update);
           this.emitEvent(sessionId, existing);
           return;
         }
@@ -689,6 +656,71 @@ export class AcpSessionManager {
       session.info.updatedAt = Date.now();
       this.emitEvent(sessionId, flowEvent);
     }
+  }
+
+  /**
+   * Copies the standard ACP tool call fields (kind, title, status, locations, rawInput, content)
+   * onto a flow event. Agent-specific metadata (e.g. Claude's `_meta.claudeCode`) is only used
+   * as a fallback so that every ACP agent produces the same card details.
+   */
+  private applyToolCallFields(
+    target: Extract<AcpFlowEvent, { kind: 'tool_call' }>,
+    update: acp.ToolCall | acp.ToolCallUpdate,
+  ): void {
+    if (update.title) {
+      target.title = update.title;
+    }
+    if (update.status) {
+      target.status = update.status === 'completed' ? 'completed' : update.status === 'failed' ? 'error' : 'running';
+    }
+    if (update.kind) {
+      target.toolKind = update.kind;
+    }
+    const toolName = this.getToolCallName(update);
+    if (toolName) {
+      target.toolName = toolName;
+    }
+    if (update.locations) {
+      target.locations = update.locations.map(location => ({
+        path: location.path,
+        line: location.line ?? undefined,
+      }));
+    }
+    const { command, description } = this.getToolCallRawInputDetails(update.rawInput);
+    if (command) {
+      target.command = command;
+    }
+    if (description) {
+      target.description = description;
+    }
+    if (update.content) {
+      target.content = update.content
+        .flatMap(c => (c.type === 'content' && c.content.type === 'text' ? [c.content.text] : []))
+        .join('\n');
+    }
+  }
+
+  private getToolCallName(update: acp.ToolCall | acp.ToolCallUpdate): string | undefined {
+    if (update.name) {
+      return update.name;
+    }
+    const claudeCode = update._meta?.['claudeCode'];
+    if (typeof claudeCode === 'object' && claudeCode !== null && 'toolName' in claudeCode) {
+      return typeof claudeCode.toolName === 'string' ? claudeCode.toolName : undefined;
+    }
+    return undefined;
+  }
+
+  private getToolCallRawInputDetails(rawInput: unknown): { command?: string; description?: string } {
+    if (typeof rawInput !== 'object' || rawInput === null) {
+      return {};
+    }
+    const command = 'command' in rawInput ? rawInput.command : undefined;
+    const description = 'description' in rawInput ? rawInput.description : undefined;
+    return {
+      command: typeof command === 'string' ? command : undefined,
+      description: typeof description === 'string' ? description : undefined,
+    };
   }
 
   protected async handlePermissionRequest(

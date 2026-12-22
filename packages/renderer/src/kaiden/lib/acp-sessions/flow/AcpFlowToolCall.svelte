@@ -29,6 +29,13 @@ const statusColor = $derived(
       : 'text-[var(--pd-content-text)] animate-spin',
 );
 
+const statusTitle = $derived(
+  event.status === 'completed' ? 'Completed' : event.status === 'error' ? 'Failed' : 'Running',
+);
+
+// Prefer the agent's tool name; fall back to the standard ACP tool kind so every agent gets a badge
+const toolBadge = $derived(event.toolName ?? (event.toolKind === 'other' ? undefined : event.toolKind));
+
 const showOutput = $derived(event.status === 'completed' || event.status === 'error');
 const pendingPermission = $derived(!!event.permissionRequest && !event.permissionRequest.resolved);
 const SHORT_OUTPUT_MAX_LINES = 5;
@@ -74,16 +81,25 @@ async function handleOption(optionId: string): Promise<void> {
 <div class="group/toolcall rounded-lg border bg-[var(--pd-content-card-bg)] overflow-hidden {pendingPermission ? 'tool-call-pending-permission border-[var(--pd-status-waiting)] animate-pulse' : 'border-[var(--pd-content-divider)]'}">
   <!-- Header: status icon + tool name badge + description -->
   <div class="flex items-center gap-2 px-4 py-2.5">
-    <Icon icon={statusIcon} class="{statusColor} text-xs" />
-    {#if event.toolName}
+    <Icon icon={statusIcon} class="{statusColor} text-xs" title={statusTitle} />
+    {#if toolBadge}
       <span class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium bg-[var(--pd-content-card-hover-bg)] text-[var(--pd-content-text)]">
-        {event.toolName}
+        {toolBadge}
       </span>
     {/if}
     <span class="text-sm text-[var(--pd-content-text)] truncate">
       {event.description ?? event.title}
     </span>
   </div>
+
+  <!-- Files touched by the tool call -->
+  {#if event.locations?.length}
+    <ul class="border-t border-[var(--pd-content-divider)] px-4 py-2 text-xs font-mono text-[var(--pd-content-text)]" aria-label="Files">
+      {#each event.locations as location, index (index)}
+        <li class="truncate">{location.path}{location.line !== undefined ? `:${location.line}` : ''}</li>
+      {/each}
+    </ul>
+  {/if}
 
   <!-- Command block -->
   {#if event.command}
