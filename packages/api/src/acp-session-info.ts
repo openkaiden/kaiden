@@ -80,6 +80,8 @@ export interface AcpSessionInfo {
   contextUsed?: number;
   contextSize?: number;
   error?: string;
+  /** Timestamp (ms) of the last activity received from the agent during the current turn. */
+  lastActivityAt?: number;
 }
 
 export interface AcpCost {
@@ -109,7 +111,8 @@ export type AcpFlowEvent =
   | AcpFlowPermissionRequestEvent
   | AcpFlowElicitationEvent
   | AcpFlowStatusChangeEvent
-  | AcpFlowCostUpdateEvent;
+  | AcpFlowCostUpdateEvent
+  | AcpFlowInactivityEvent;
 
 export interface AcpAttachment {
   filePath: string;
@@ -212,6 +215,22 @@ export interface AcpFlowCostUpdateEvent {
   timestamp: number;
 }
 
+export type AcpInactivityChoice = 'wait' | 'stop';
+
+/**
+ * Raised when the agent has been quiet for longer than the configured threshold during a turn.
+ * The user decides whether to keep waiting or to stop the turn.
+ */
+export interface AcpFlowInactivityEvent {
+  kind: 'inactivity';
+  requestId: string;
+  quietSeconds: number;
+  resolved?: boolean;
+  /** Choice that resolved the prompt; undefined when it was dismissed because the agent resumed or the turn ended. */
+  choice?: AcpInactivityChoice;
+  timestamp: number;
+}
+
 export interface AcpSessionCreateOptions {
   sandboxName: string;
   /** OpenShell gateway hosting the sandbox. */
@@ -223,8 +242,12 @@ export interface AcpSessionCreateOptions {
 export interface AcpUserResponse {
   sessionId: string;
   requestId: string;
-  type: 'permission' | 'elicitation';
-  data: AcpPermissionResponseData | AcpElicitationResponseData;
+  type: 'permission' | 'elicitation' | 'inactivity';
+  data: AcpPermissionResponseData | AcpElicitationResponseData | AcpInactivityResponseData;
+}
+
+export interface AcpInactivityResponseData {
+  choice: AcpInactivityChoice;
 }
 
 export interface AcpPermissionResponseData {

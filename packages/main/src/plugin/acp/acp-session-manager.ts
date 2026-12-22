@@ -37,6 +37,9 @@ import type {
   AcpAttachment,
   AcpElicitationResponseData,
   AcpFlowEvent,
+  AcpFlowInactivityEvent,
+  AcpInactivityChoice,
+  AcpInactivityResponseData,
   AcpPermissionResponseData,
   AcpSessionConfigOption,
   AcpSessionCreateOptions,
@@ -52,7 +55,6 @@ import type { SandboxInfo } from '/@api/openshell-gateway-info.js';
 import { AGENT_LABEL } from '/@api/openshell-gateway-info.js';
 
 import { createAcpDebug } from './acp-debug.js';
-import { PromptTimeoutError } from './acp-prompt-timeout-error.js';
 
 const MAX_STDERR_LINES = 100;
 const PTY_COLS = 65_535;
@@ -87,8 +89,9 @@ interface AcpSession {
   agentCommand: string[];
   gatewayName?: string;
   inactivityTimer?: ReturnType<typeof setTimeout>;
-  promptTimeoutReject?: (err: Error) => void;
+  promptActive?: boolean;
   promptTimeoutMs?: number;
+  inactivityRequestId?: string;
 }
 
 @injectable()
@@ -320,29 +323,19 @@ export class AcpSessionManager {
 
   private async promptWithTimeout(session: AcpSession, params: acp.PromptRequest): Promise<acp.PromptResponse> {
     session.promptTimeoutMs = this.getPromptTimeoutMs();
+    session.info.lastActivityAt = Date.now();
 
     if (session.promptTimeoutMs <= 0) {
       return session.connection.prompt(params);
     }
 
-    const timeoutPromise = new Promise<acp.PromptResponse>((_, reject) => {
-      session.promptTimeoutReject = reject;
-    });
+    // A quiet agent never fails the turn: when the inactivity threshold elapses the user is
+    // asked whether to keep waiting or stop the turn (see raiseInactivityPrompt).
+    session.promptActive = true;
     this.resetInactivityTimer(session);
 
     try {
-      return await Promise.race([session.connection.prompt(params), timeoutPromise]);
-    } catch (err) {
-      if (err instanceof PromptTimeoutError) {
-        // Fire-and-forget: awaiting a cancel on an already-hung agent could block indefinitely,
-        // which would defeat the timeout we are enforcing here.
-        session.connection.cancel({ sessionId: params.sessionId }).catch((cancelErr: unknown) => {
-          console.error(
-            `[ACP ${session.info.sandboxName}] cancel after timeout failed for session ${session.info.id}: ${cancelErr instanceof Error ? cancelErr.message : String(cancelErr)}`,
-          );
-        });
-      }
-      throw err;
+      return await session.connection.prompt(params);
     } finally {
       this.clearInactivityTimer(session);
     }
@@ -354,15 +347,10 @@ export class AcpSessionManager {
     return seconds * 1_000;
   }
 
-  // The timeout message must win over stderr noise, so a PromptTimeoutError keeps its own
-  // message; any other error falls back to the collected stderr then the error message.
+  // Errors fall back to the collected stderr then the error message.
   private setSessionError(session: AcpSession, err: unknown): void {
-    if (err instanceof PromptTimeoutError) {
-      session.info.error = err.message;
-    } else {
-      const stderrMsg = session.stderrLines.join(' ').trim();
-      session.info.error = stderrMsg || (err instanceof Error ? err.message : String(err));
-    }
+    const stderrMsg = session.stderrLines.join(' ').trim();
+    session.info.error = stderrMsg || (err instanceof Error ? err.message : String(err));
   }
 
   private resetInactivityTimer(session: AcpSession): void {
@@ -370,15 +358,82 @@ export class AcpSessionManager {
       clearTimeout(session.inactivityTimer);
       session.inactivityTimer = undefined;
     }
-    if (!session.promptTimeoutReject || !session.promptTimeoutMs || session.pendingRequests.size > 0) {
+    if (!session.promptActive || !session.promptTimeoutMs || session.pendingRequests.size > 0) {
       return;
     }
     const timeoutMs = session.promptTimeoutMs;
     session.inactivityTimer = setTimeout(() => {
-      session.promptTimeoutReject?.(
-        new PromptTimeoutError(`Prompt timed out after ${timeoutMs / 1_000} seconds with no activity from the agent`),
-      );
+      session.inactivityTimer = undefined;
+      this.raiseInactivityPrompt(session, timeoutMs);
     }, timeoutMs);
+  }
+
+  // Asks the user whether to keep waiting or stop the turn instead of failing the session.
+  private raiseInactivityPrompt(session: AcpSession, quietMs: number): void {
+    if (!session.promptActive || session.inactivityRequestId !== undefined) {
+      return;
+    }
+    const sessionId = session.info.id;
+    const requestId = randomUUID();
+    const event: AcpFlowInactivityEvent = {
+      kind: 'inactivity',
+      requestId,
+      quietSeconds: Math.round(quietMs / 1_000),
+      resolved: false,
+      timestamp: Date.now(),
+    };
+    session.inactivityRequestId = requestId;
+    session.events.push(event);
+    session.pendingRequests.set(requestId, {
+      resolve: (value: unknown) => {
+        this.resolveInactivityPrompt(session, event, (value as AcpInactivityResponseData).choice);
+      },
+      reject: () => {
+        this.resolveInactivityPrompt(session, event, undefined);
+      },
+    });
+    this.updateSessionStatus(sessionId, 'waiting_input');
+    this.emitEvent(sessionId, event);
+  }
+
+  private resolveInactivityPrompt(
+    session: AcpSession,
+    event: AcpFlowInactivityEvent,
+    choice: AcpInactivityChoice | undefined,
+  ): void {
+    event.resolved = true;
+    event.choice = choice;
+    if (session.inactivityRequestId === event.requestId) {
+      session.inactivityRequestId = undefined;
+    }
+    if (choice === 'stop' && session.acpSessionId) {
+      // Fire-and-forget: awaiting a cancel on a hung agent could block indefinitely.
+      session.connection.cancel({ sessionId: session.acpSessionId }).catch((cancelErr: unknown) => {
+        console.error(
+          `[ACP ${session.info.sandboxName}] cancel after inactivity prompt failed for session ${session.info.id}: ${cancelErr instanceof Error ? cancelErr.message : String(cancelErr)}`,
+        );
+      });
+    }
+    // When the turn already ended (or the session is being cancelled/deleted) the caller owns
+    // the status transition and persistence, so only update the turn while it is still active.
+    if (!session.promptActive) {
+      return;
+    }
+    if (session.info.status === 'waiting_input' && session.pendingRequests.size === 0) {
+      this.updateSessionStatus(session.info.id, 'running');
+    }
+    this.emitEvent(session.info.id, event);
+  }
+
+  // Dismisses a pending inactivity prompt without a user choice (agent resumed or turn ended).
+  private dismissInactivityPrompt(session: AcpSession): void {
+    const requestId = session.inactivityRequestId;
+    if (requestId === undefined) {
+      return;
+    }
+    const pending = session.pendingRequests.get(requestId);
+    session.pendingRequests.delete(requestId);
+    pending?.reject(new Error('Inactivity prompt dismissed'));
   }
 
   private pauseInactivityTimer(session: AcpSession): void {
@@ -390,8 +445,9 @@ export class AcpSessionManager {
 
   private clearInactivityTimer(session: AcpSession): void {
     this.pauseInactivityTimer(session);
-    session.promptTimeoutReject = undefined;
+    session.promptActive = undefined;
     session.promptTimeoutMs = undefined;
+    this.dismissInactivityPrompt(session);
   }
 
   private async startAcpSession(sessionId: string, prompt?: string): Promise<void> {
@@ -472,7 +528,9 @@ export class AcpSessionManager {
     const session = this.sessions.get(sessionId);
     if (!session) return;
 
-    // Reset inactivity timer on any activity from the agent
+    // Any activity proves the agent is alive: drop a pending inactivity prompt and reset the timer
+    session.info.lastActivityAt = Date.now();
+    this.dismissInactivityPrompt(session);
     this.resetInactivityTimer(session);
 
     const update = params.update;
@@ -700,6 +758,10 @@ export class AcpSessionManager {
       throw new Error(`Session "${sessionId}" not found`);
     }
 
+    // A permission request is agent activity: drop a pending inactivity prompt first
+    session.info.lastActivityAt = Date.now();
+    this.dismissInactivityPrompt(session);
+
     const requestId = randomUUID();
     const previousStatus = session.info.status;
     this.updateSessionStatus(sessionId, 'waiting_input');
@@ -776,6 +838,8 @@ export class AcpSessionManager {
       pending.resolve(response.data as AcpPermissionResponseData);
     } else if (response.type === 'elicitation') {
       pending.resolve(response.data as AcpElicitationResponseData);
+    } else if (response.type === 'inactivity') {
+      pending.resolve(response.data as AcpInactivityResponseData);
     }
 
     // Resume inactivity timer if all pending requests are resolved

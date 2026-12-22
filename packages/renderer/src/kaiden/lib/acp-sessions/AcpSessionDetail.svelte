@@ -20,10 +20,16 @@ import type {
 import { AcpSettings } from '/@api/acp-settings';
 import { AGENT_LABEL } from '/@api/openshell-gateway-info';
 
-import { ACP_SESSION_STATUS_COLORS, getStatusDotClass, isWorkspaceUnavailable } from './acp-session-status';
+import {
+  ACP_SESSION_STATUS_COLORS,
+  formatTimeSinceLastActivity,
+  getStatusDotClass,
+  isWorkspaceUnavailable,
+} from './acp-session-status';
 import AcpAtMentionCompletion from './AcpAtMentionCompletion.svelte';
 import AcpSlashCommandCompletion from './AcpSlashCommandCompletion.svelte';
 import AcpFlowAgentMessage from './flow/AcpFlowAgentMessage.svelte';
+import AcpFlowInactivity from './flow/AcpFlowInactivity.svelte';
 import AcpFlowPlan from './flow/AcpFlowPlan.svelte';
 import AcpFlowPrompt from './flow/AcpFlowPrompt.svelte';
 import AcpFlowThinking from './flow/AcpFlowThinking.svelte';
@@ -349,6 +355,9 @@ const WORKING_VERBS = [
 // eslint-disable-next-line sonarjs/pseudo-random
 let workingVerbIndex = $state(Math.floor(Math.random() * WORKING_VERBS.length));
 let workingInterval: ReturnType<typeof setInterval> | undefined;
+let now = $state(Date.now());
+let livenessInterval: ReturnType<typeof setInterval> | undefined;
+const timeSinceLastActivity = $derived(formatTimeSinceLastActivity(session?.lastActivityAt, now));
 
 $effect(() => {
   if (isRunning) {
@@ -356,12 +365,19 @@ $effect(() => {
     workingInterval = setInterval(() => {
       workingVerbIndex = (workingVerbIndex + 1) % WORKING_VERBS.length;
     }, 4000);
+    now = Date.now();
+    livenessInterval = setInterval(() => {
+      now = Date.now();
+    }, 1000);
   } else {
     if (workingInterval) clearInterval(workingInterval);
     workingInterval = undefined;
+    if (livenessInterval) clearInterval(livenessInterval);
+    livenessInterval = undefined;
   }
   return (): void => {
     if (workingInterval) clearInterval(workingInterval);
+    if (livenessInterval) clearInterval(livenessInterval);
   };
 });
 
@@ -800,6 +816,8 @@ function handleKeyDown(e: KeyboardEvent): void {
         <AcpFlowToolCall {event} {sessionId} />
       {:else if event.kind === 'plan'}
         <AcpFlowPlan {event} />
+      {:else if event.kind === 'inactivity'}
+        <AcpFlowInactivity {event} {sessionId} />
       {/if}
     {/each}
 
@@ -813,6 +831,9 @@ function handleKeyDown(e: KeyboardEvent): void {
       <div class="flex items-center gap-2 text-sm text-[var(--pd-content-text)] opacity-60 py-2">
         <div class="w-2 h-2 rounded-full bg-[var(--pd-status-running)] animate-pulse"></div>
         {WORKING_VERBS[workingVerbIndex]}…
+        {#if timeSinceLastActivity}
+          <span>· last update {timeSinceLastActivity}</span>
+        {/if}
       </div>
     {/if}
 
