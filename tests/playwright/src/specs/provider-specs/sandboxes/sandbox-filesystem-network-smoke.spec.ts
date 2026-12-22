@@ -67,6 +67,21 @@ const AGENT_SETUPS: SandboxAgentSetup[] = [
     },
   },
   {
+    testIdBase: 'GOOSE-OLLAMA',
+    // Title must contain 'with Ollama model': the Testing Farm ollama leg greps for it.
+    describeAgent: 'Goose with Ollama model',
+    agent: CODING_AGENT.GOOSE,
+    requiredResource: 'ollama',
+    sandboxPrefix: 'goose-ol',
+    selectModel: async createPage => createPage.searchAndSelectByRuntime('ollama', 'Ollama'),
+    terminalReadyPatterns: TERMINAL_READY_PATTERNS.GOOSE,
+    promptTimeout: 120_000,
+    promptTest: {
+      prompt: 'what is 123+456? reply with just the number',
+      expectedResponse: /579/,
+    },
+  },
+  {
     testIdBase: 'RAMALAMA',
     // Title must contain 'with RamaLama model': the Testing Farm ramalama leg greps for it.
     describeAgent: 'OpenCode with RamaLama model',
@@ -75,6 +90,21 @@ const AGENT_SETUPS: SandboxAgentSetup[] = [
     sandboxPrefix: 'ramalama',
     selectModel: async createPage => createPage.searchAndSelectByRuntime('ramalama', 'RamaLama'),
     terminalReadyPatterns: TERMINAL_READY_PATTERNS.OPENCODE,
+    promptTimeout: 120_000,
+    promptTest: {
+      prompt: 'what is 123+456? reply with just the number',
+      expectedResponse: /579/,
+    },
+  },
+  {
+    testIdBase: 'GOOSE-RAMALAMA',
+    // Title must contain 'with RamaLama model': the Testing Farm ramalama leg greps for it.
+    describeAgent: 'Goose with RamaLama model',
+    agent: CODING_AGENT.GOOSE,
+    requiredResource: 'ramalama',
+    sandboxPrefix: 'goose-rl',
+    selectModel: async createPage => createPage.searchAndSelectByRuntime('ramalama', 'RamaLama'),
+    terminalReadyPatterns: TERMINAL_READY_PATTERNS.GOOSE,
     promptTimeout: 120_000,
     promptTest: {
       prompt: 'what is 123+456? reply with just the number',
