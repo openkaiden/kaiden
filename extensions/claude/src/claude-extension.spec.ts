@@ -63,7 +63,11 @@ describe('ClaudeExtension', () => {
         icon: expect.objectContaining({ icon: './icon.png' }),
         baseImage:
           'ghcr.io/openkaiden/openshell-image-claude@sha256:ff22d434f8b8e828372067c9b494aa49d7f01c018f2090ca4c727e99aea00438',
-        acp: { command: 'claude-agent-acp', args: [] },
+        acp: {
+          command: 'claude-agent-acp',
+          args: [],
+          environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/sbin/claude' },
+        },
         tags: ['Cloud'],
         destinationSkillsFolder: '${HOME}/.claude/skills',
         addonIds: 'kaiden.claude',
