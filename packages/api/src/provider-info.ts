@@ -214,7 +214,7 @@ export interface ProviderInfo {
 
 /**
  * Credential metadata resolved from an inference connection, used to
- * create a matching kdn vault secret during workspace creation.
+ * create a matching kdn vault secret during sandbox creation.
  */
 export interface InferenceConnectionCredentials {
   credentials: Record<string, string>;

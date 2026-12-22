@@ -92,14 +92,14 @@ const TEST_SDK_REFS: {
 }[] = [
   {
     id: 'ws-1',
-    name: 'test-workspace-1',
+    name: 'test-sandbox-1',
     phase: 'ready',
     labels: { [WORKSPACE_LABEL]: Buffer.from('/tmp/ws1').toString('base64url') },
     resourceVersion: '1',
   },
   {
     id: 'ws-2',
-    name: 'test-workspace-2',
+    name: 'test-sandbox-2',
     phase: 'ready',
     labels: {},
     resourceVersion: '2',
@@ -473,7 +473,7 @@ describe('init', () => {
     expect(openshellGateway.onDidGatewayStart).toHaveBeenCalled();
   });
 
-  test('refreshes gateway state and sends a workspace update when gateway starts', () => {
+  test('refreshes gateway state and sends a sandbox update when gateway starts', () => {
     gatewayStartCallback!();
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalled();
     expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
@@ -528,7 +528,7 @@ describe('sandbox polling', () => {
     expect(serialize(await list(TEST_GATEWAY))).not.toBe(initial);
   });
 
-  test('sends a workspace update when the sandboxes changed', () => {
+  test('sends a sandbox update when the sandboxes changed', () => {
     watchedSandboxes().onChange();
 
     expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
@@ -612,7 +612,7 @@ describe('create – OpenShell mode', () => {
     expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
 
-  test('calls sdkSandbox.create with gateway, name, providers, workspace label, and agent label', async () => {
+  test('calls sdkSandbox.create with gateway, name, providers, sandbox label, and agent label', async () => {
     const options = { ...defaultOptions, secrets: ['my-secret'] };
     await manager.create(options);
 
@@ -895,7 +895,7 @@ describe('create – OpenShell mode', () => {
     expect(secretManager.removeProfile).toHaveBeenCalledWith('profile', 'kaiden');
   });
 
-  test('rejects workspace names longer than the hostname limit', async () => {
+  test('rejects sandbox names longer than the hostname limit', async () => {
     const options: AgentSandboxCreateOptions = {
       ...defaultOptions,
       name: 'a'.repeat(20),
@@ -1111,7 +1111,7 @@ describe('create – OpenShell mode', () => {
     );
   });
 
-  test('uploads workspace filesystem even when agent has no config files', async () => {
+  test('uploads sandbox filesystem even when agent has no config files', async () => {
     await manager.create(defaultOptions);
 
     expect(getSandboxUploads()).toEqual(expect.arrayContaining([{ local: '/tmp/my-project', remote: '.' }]));
@@ -1333,7 +1333,7 @@ describe('create – OpenShell mode', () => {
       );
     });
 
-    test('keeps workspace-root mounts as uploads when bind mounts cannot target the workspace root', async () => {
+    test('keeps sandbox-root mounts as uploads when bind mounts cannot target the sandbox root', async () => {
       const mounts = [{ host: '$HOME', target: '$HOME', ro: false }];
       vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ mounts });
       await manager.create({ ...defaultOptions, mounts });
@@ -1409,7 +1409,7 @@ describe('create – OpenShell mode', () => {
     );
   });
 
-  test('updates policy with the remote MCP servers selected for a deny mode workspace', async () => {
+  test('updates policy with the remote MCP servers selected for a deny mode sandbox', async () => {
     const servers = [{ name: 'atlassian', url: 'https://mcp.atlassian.com/v1/mcp' }];
     const options = { ...defaultOptions, network: { mode: 'deny' as const }, mcp: { servers } };
     vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
@@ -1747,7 +1747,7 @@ describe('create – OpenShell mode', () => {
   });
 });
 
-describe('create – no-folder workspace', () => {
+describe('create – no-folder sandbox', () => {
   const noFolderOptions: AgentSandboxCreateOptions = {
     agent: 'claude',
     name: 'empty-sandbox',
@@ -1772,7 +1772,7 @@ describe('create – no-folder workspace', () => {
     vi.mocked(realpath).mockImplementation(async (p: unknown) => p as string);
   });
 
-  test('rejects workspace name containing path-traversal characters', async () => {
+  test('rejects sandbox name containing path-traversal characters', async () => {
     await expect(manager.create({ ...noFolderOptions, name: '../../etc' })).rejects.toThrow(
       'Sandbox name must contain only lowercase letters (a-z), digits (0-9), and hyphens (-)',
     );
@@ -1948,17 +1948,17 @@ describe('ensureModelSecret', () => {
     sourcePath: '/tmp/my-project',
     agent: 'claude',
     model: 'anthropic::claude-sonnet-4::',
-    name: 'my-workspace',
+    name: 'my-sandbox',
     gateway: 'kaiden',
   };
 
-  test('skips when workspaceConfiguration already has secrets (e.g. onboarding)', async () => {
+  test('skips when sandboxConfiguration already has secrets (e.g. onboarding)', async () => {
     const options = {
       ...baseOptions,
       model: 'anthropic::claude-sonnet-4-20250514::',
       sandboxConfiguration: { secrets: ['anthropic'] },
     } as AgentSandboxCreateOptions;
-    await manager.ensureModelSecret(options, 'my-workspace', 'claude');
+    await manager.ensureModelSecret(options, 'my-sandbox', 'claude');
 
     expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
   });
@@ -1967,11 +1967,11 @@ describe('ensureModelSecret', () => {
     vi.mocked(secretManager.ensureSecretForSandbox).mockResolvedValue(undefined);
 
     const options = { ...baseOptions, model: 'unknown::model::' };
-    await manager.ensureModelSecret(options, 'my-workspace', 'claude');
+    await manager.ensureModelSecret(options, 'my-sandbox', 'claude');
 
     expect(options.secrets).toBeUndefined();
     expect(secretManager.ensureSecretForSandbox).toHaveBeenCalledWith(
-      'my-workspace',
+      'my-sandbox',
       'unknown::model::',
       'claude',
       'kaiden',
@@ -1980,16 +1980,16 @@ describe('ensureModelSecret', () => {
 
   test('adds secret name to options.secrets when found', async () => {
     vi.mocked(secretManager.ensureSecretForSandbox).mockResolvedValue({
-      secretName: 'my-workspace-secret',
+      secretName: 'my-sandbox-secret',
       clonedProfile: 'cursor-clone',
     });
 
     const options = { ...baseOptions, model: 'cursor::gpt-4o::https://api.cursor.com' };
-    await manager.ensureModelSecret(options, 'my-workspace', 'claude');
+    await manager.ensureModelSecret(options, 'my-sandbox', 'claude');
 
-    expect(options.secrets).toContain('my-workspace-secret');
+    expect(options.secrets).toContain('my-sandbox-secret');
     expect(secretManager.ensureSecretForSandbox).toHaveBeenCalledWith(
-      'my-workspace',
+      'my-sandbox',
       'cursor::gpt-4o::https://api.cursor.com',
       'claude',
       'kaiden',
@@ -2013,14 +2013,14 @@ describe('list', () => {
     mockSdkListSandboxes([
       {
         id: 'ws-1',
-        name: 'test-workspace-1',
+        name: 'test-sandbox-1',
         phase: 'ready',
         labels: encodeWorkspaceLabels('My Café Project', TEMPLATE_LABEL),
         resourceVersion: '1',
       },
       {
         id: 'ws-2',
-        name: 'test-workspace-2',
+        name: 'test-sandbox-2',
         phase: 'ready',
         labels: { [WORKSPACE_LABEL]: Buffer.from('/tmp/ws2').toString('base64url') },
         resourceVersion: '2',
@@ -2041,14 +2041,14 @@ describe('list', () => {
     mockSdkListSandboxes([
       {
         id: 'ws-1',
-        name: 'test-workspace-1',
+        name: 'test-sandbox-1',
         phase: 'ready',
         labels: encodeWorkspaceLabels(images.join(','), ADDON_IMAGES_LABEL),
         resourceVersion: '1',
       },
       {
         id: 'ws-2',
-        name: 'test-workspace-2',
+        name: 'test-sandbox-2',
         phase: 'ready',
         labels: { [WORKSPACE_LABEL]: Buffer.from('/tmp/ws2').toString('base64url') },
         resourceVersion: '2',
@@ -2161,7 +2161,7 @@ describe('remove', () => {
       const deletion = manager.remove('ws-1', 'kaiden');
       await vi.advanceTimersByTimeAsync(500);
 
-      expect(sdkSandbox.delete).toHaveBeenCalledWith('test-workspace-1');
+      expect(sdkSandbox.delete).toHaveBeenCalledWith('test-sandbox-1');
       expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
       expect(mockTask.state).toBe('running');
       expect(mockTask.status).toBe('in-progress');
@@ -2172,35 +2172,35 @@ describe('remove', () => {
 
       expect(mockTask.state).toBe('completed');
       expect(mockTask.status).toBe('success');
-      expect(sdkSandbox.waitDeleted).toHaveBeenCalledWith('test-workspace-1', 120);
+      expect(sdkSandbox.waitDeleted).toHaveBeenCalledWith('test-sandbox-1', 120);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  test('deletes through the SDK and returns the workspace id', async () => {
+  test('deletes through the SDK and returns the sandbox id', async () => {
     mockSdkListSandboxes();
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
     const result = await manager.remove('ws-1', 'kaiden');
 
-    expect(sdkSandbox.delete).toHaveBeenCalledWith('test-workspace-1');
-    expect(sdkSandbox.waitDeleted).toHaveBeenCalledWith('test-workspace-1', 120);
+    expect(sdkSandbox.delete).toHaveBeenCalledWith('test-sandbox-1');
+    expect(sdkSandbox.waitDeleted).toHaveBeenCalledWith('test-sandbox-1', 120);
     expect(result).toEqual({ id: 'ws-1' });
   });
 
-  test('creates a task with workspace name and sets success status on completion', async () => {
+  test('creates a task with sandbox name and sets success status on completion', async () => {
     mockSdkListSandboxes();
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
     await manager.remove('ws-1', 'kaiden');
 
-    expect(taskManager.createTask).toHaveBeenCalledWith({ title: 'Deleting sandbox "test-workspace-1"' });
+    expect(taskManager.createTask).toHaveBeenCalledWith({ title: 'Deleting sandbox "test-sandbox-1"' });
     expect(mockTask.status).toBe('success');
     expect(mockTask.state).toBe('completed');
   });
 
-  test('uses workspace id as fallback when workspace not found in list', async () => {
+  test('uses sandbox id as fallback when sandbox not found in list', async () => {
     mockSdkListSandboxes([]);
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
@@ -2211,22 +2211,22 @@ describe('remove', () => {
 
   test('sets task failure status when SDK deletion fails', async () => {
     mockSdkListSandboxes();
-    vi.mocked(sdkSandbox.delete).mockRejectedValue(new Error('workspace not found: unknown-id'));
+    vi.mocked(sdkSandbox.delete).mockRejectedValue(new Error('sandbox not found: unknown-id'));
 
-    await expect(manager.remove('unknown-id', 'kaiden')).rejects.toThrow('workspace not found: unknown-id');
+    await expect(manager.remove('unknown-id', 'kaiden')).rejects.toThrow('sandbox not found: unknown-id');
 
     expect(mockTask.status).toBe('failure');
-    expect(mockTask.error).toContain('workspace not found: unknown-id');
+    expect(mockTask.error).toContain('sandbox not found: unknown-id');
     expect(mockTask.state).toBe('completed');
   });
 
   test('preserves error detail in task error message', async () => {
     mockSdkListSandboxes();
-    vi.mocked(sdkSandbox.delete).mockRejectedValue(new Error('failed to remove workspace: permission denied'));
+    vi.mocked(sdkSandbox.delete).mockRejectedValue(new Error('failed to remove sandbox: permission denied'));
 
-    await expect(manager.remove('ws-1', 'kaiden')).rejects.toThrow('failed to remove workspace: permission denied');
+    await expect(manager.remove('ws-1', 'kaiden')).rejects.toThrow('failed to remove sandbox: permission denied');
 
-    expect(mockTask.error).toBe('Failed to delete sandbox: failed to remove workspace: permission denied');
+    expect(mockTask.error).toBe('Failed to delete sandbox: failed to remove sandbox: permission denied');
   });
 
   test('emits agent-sandbox-update event', async () => {
@@ -2249,7 +2249,7 @@ describe('remove', () => {
 
     await manager.remove('ws-1', 'kaiden');
 
-    expect(rm).toHaveBeenCalledWith(join('/mock/data/agent-workspaces', 'kaiden', 'test-workspace-1'), {
+    expect(rm).toHaveBeenCalledWith(join('/mock/data/agent-workspaces', 'kaiden', 'test-sandbox-1'), {
       recursive: true,
       force: true,
     });
@@ -2259,9 +2259,9 @@ describe('remove', () => {
     mockSdkListSandboxes([
       {
         id: 'ws-1',
-        name: 'test-workspace-1',
+        name: 'test-sandbox-1',
         phase: 'ready',
-        labels: { [SECRET_LABEL]: 'test-workspace-1-secret' },
+        labels: { [SECRET_LABEL]: 'test-sandbox-1-secret' },
         resourceVersion: '1',
       },
     ]);
@@ -2269,7 +2269,7 @@ describe('remove', () => {
 
     await manager.remove('ws-1', 'kaiden');
 
-    expect(secretManager.remove).toHaveBeenCalledWith('test-workspace-1-secret', 'kaiden');
+    expect(secretManager.remove).toHaveBeenCalledWith('test-sandbox-1-secret', 'kaiden');
   });
 
   test('deletes the providers of remote MCP servers on sandbox removal, even when the local files cannot be deleted', async () => {
@@ -2296,9 +2296,9 @@ describe('remove', () => {
     mockSdkListSandboxes([
       {
         id: 'ws-1',
-        name: 'test-workspace-1',
+        name: 'test-sandbox-1',
         phase: 'ready',
-        labels: { [PROFILE_LABEL]: 'test-workspace-1-secret' },
+        labels: { [PROFILE_LABEL]: 'test-sandbox-1-secret' },
         resourceVersion: '1',
       },
     ]);
@@ -2306,16 +2306,16 @@ describe('remove', () => {
 
     await manager.remove('ws-1', 'kaiden');
 
-    expect(secretManager.removeProfile).toHaveBeenCalledWith('test-workspace-1-secret', 'kaiden');
+    expect(secretManager.removeProfile).toHaveBeenCalledWith('test-sandbox-1-secret', 'kaiden');
   });
 
   test('does not fail when secret deletion fails during removal', async () => {
     mockSdkListSandboxes([
       {
         id: 'ws-1',
-        name: 'test-workspace-1',
+        name: 'test-sandbox-1',
         phase: 'ready',
-        labels: { [SECRET_LABEL]: 'test-workspace-1-secret' },
+        labels: { [SECRET_LABEL]: 'test-sandbox-1-secret' },
         resourceVersion: '1',
       },
     ]);
@@ -2342,7 +2342,7 @@ describe('deleteOpenshellSandbox', () => {
   test('preserves local config when the deletion request fails', async () => {
     vi.mocked(sdkSandbox.delete).mockRejectedValue(new Error('deletion failed'));
 
-    await expect(manager.deleteOpenshellSandbox('my-workspace', 'kaiden')).rejects.toThrow('deletion failed');
+    await expect(manager.deleteOpenshellSandbox('my-sandbox', 'kaiden')).rejects.toThrow('deletion failed');
 
     expect(rm).not.toHaveBeenCalled();
     expect(mockTask.status).toBe('failure');
@@ -2363,9 +2363,9 @@ describe('deleteOpenshellSandbox', () => {
   test('cleans up global config directory after sandbox deletion', async () => {
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
-    await manager.deleteOpenshellSandbox('my-workspace', 'kaiden');
+    await manager.deleteOpenshellSandbox('my-sandbox', 'kaiden');
 
-    expect(rm).toHaveBeenCalledWith(join('/mock/data/agent-workspaces', 'kaiden', 'my-workspace'), {
+    expect(rm).toHaveBeenCalledWith(join('/mock/data/agent-workspaces', 'kaiden', 'my-sandbox'), {
       recursive: true,
       force: true,
     });
@@ -2375,17 +2375,17 @@ describe('deleteOpenshellSandbox', () => {
     mockSdkListSandboxes([
       {
         id: 'ws-1',
-        name: 'my-workspace',
+        name: 'my-sandbox',
         phase: 'ready',
-        labels: { [SECRET_LABEL]: 'my-workspace-secret' },
+        labels: { [SECRET_LABEL]: 'my-sandbox-secret' },
         resourceVersion: '1',
       },
     ]);
     vi.mocked(sdkSandbox.delete).mockResolvedValue(undefined);
 
-    await manager.deleteOpenshellSandbox('my-workspace', 'kaiden');
+    await manager.deleteOpenshellSandbox('my-sandbox', 'kaiden');
 
-    expect(secretManager.remove).toHaveBeenCalledWith('my-workspace-secret', 'kaiden');
+    expect(secretManager.remove).toHaveBeenCalledWith('my-sandbox-secret', 'kaiden');
   });
 
   test('deletes the providers of remote MCP servers via MCP_PROVIDERS_LABEL', async () => {
@@ -2436,17 +2436,17 @@ describe('start and stop OpenShell sandbox', () => {
   ] as const)('$action calls the SDK on the requested gateway', async ({ channel, method, rpc, title }) => {
     expect(ipcHandle).toHaveBeenCalledWith(channel, expect.any(Function));
 
-    await manager[method]('my-workspace', 'remote-gateway');
+    await manager[method]('my-sandbox', 'remote-gateway');
 
     expect(openshellSdkClientManager.getClient).toHaveBeenCalledWith('remote-gateway');
     expect(rpc).toHaveBeenCalledWith(
       {
-        name: 'my-workspace',
+        name: 'my-sandbox',
         workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE_SCOPE,
       },
       { timeoutMs: GRPC_CALL_TIMEOUT_MS },
     );
-    expect(taskManager.createTask).toHaveBeenCalledWith({ title: `${title} sandbox "my-workspace"` });
+    expect(taskManager.createTask).toHaveBeenCalledWith({ title: `${title} sandbox "my-sandbox"` });
     expect(mockTask.status).toBe('success');
     expect(mockTask.state).toBe('completed');
     expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
@@ -2460,10 +2460,10 @@ describe('start and stop OpenShell sandbox', () => {
     try {
       rpc.mockRejectedValue(new Error('sandbox not found'));
 
-      await expect(manager[method]('my-workspace', 'kaiden')).rejects.toThrow('sandbox not found');
+      await expect(manager[method]('my-sandbox', 'kaiden')).rejects.toThrow('sandbox not found');
 
       expect(errorSpy).toHaveBeenCalledWith(
-        `[AgentSandboxManager] failed to ${action} sandbox "my-workspace" on gateway "kaiden"`,
+        `[AgentSandboxManager] failed to ${action} sandbox "my-sandbox" on gateway "kaiden"`,
         expect.any(Error),
       );
       expect(mockTask.status).toBe('failure');
@@ -2488,7 +2488,7 @@ describe('getConfiguration', () => {
     expect(result).toEqual({ skills: ['/path/to/skill'] });
   });
 
-  test('throws when workspace id is not found in list', async () => {
+  test('throws when sandbox id is not found in list', async () => {
     mockSdkListSandboxes();
 
     await expect(manager.getConfiguration('unknown-id')).rejects.toThrow(
@@ -2503,21 +2503,21 @@ describe('getConfiguration', () => {
     await expect(manager.getConfiguration('ws-1')).rejects.toThrow('EACCES: permission denied');
   });
 
-  test('reads from global directory for no-folder workspaces', async () => {
+  test('reads from global directory for no-folder sandboxes', async () => {
     mockSdkListSandboxes();
     vi.mocked(SandboxConfigWriter.prototype.readConfig).mockResolvedValue({ network: { mode: 'allow' } });
 
     const result = await manager.getConfiguration('ws-2');
 
     expect(SandboxConfigWriter.prototype.readConfig).toHaveBeenCalledWith(
-      join('/mock/data/agent-workspaces', 'kaiden', 'test-workspace-2'),
+      join('/mock/data/agent-workspaces', 'kaiden', 'test-sandbox-2'),
     );
     expect(result).toEqual({ network: { mode: 'allow' } });
   });
 });
 
 describe('updateConfiguration', () => {
-  test('delegates to kdnCli.updateWorkspaceConfig with the workspace configuration path', async () => {
+  test('delegates to kdnCli.updateWorkspaceConfig with the sandbox configuration path', async () => {
     mockSdkListSandboxes();
 
     await manager.updateConfiguration('ws-1', { skills: ['/path/to/skill'] });
@@ -2535,7 +2535,7 @@ describe('updateConfiguration', () => {
     expect(apiSender.send).toHaveBeenCalledWith('agent-sandbox-update');
   });
 
-  test('throws when workspace id is not found', async () => {
+  test('throws when sandbox id is not found', async () => {
     mockSdkListSandboxes();
 
     await expect(manager.updateConfiguration('unknown-id', {})).rejects.toThrow(
@@ -2550,13 +2550,13 @@ describe('updateConfiguration', () => {
     await expect(manager.updateConfiguration('ws-1', {})).rejects.toThrow('permission denied');
   });
 
-  test('writes to global directory for no-folder workspaces', async () => {
+  test('writes to global directory for no-folder sandboxes', async () => {
     mockSdkListSandboxes();
 
     await manager.updateConfiguration('ws-2', { skills: ['/new/skill'] });
 
     expect(SandboxConfigWriter.prototype.updateWorkspaceConfig).toHaveBeenCalledWith(
-      join('/mock/data/agent-workspaces', 'kaiden', 'test-workspace-2'),
+      join('/mock/data/agent-workspaces', 'kaiden', 'test-sandbox-2'),
       {
         skills: ['/new/skill'],
       },
@@ -2635,7 +2635,7 @@ describe('shellInAgentWorkspace', () => {
     const mock = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
 
-    const result = await manager.shellInAgentWorkspace('test-workspace-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
+    const result = await manager.shellInAgentWorkspace('test-sandbox-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
 
     expect(result).toHaveProperty('write');
     expect(result).toHaveProperty('resize');
@@ -2643,14 +2643,14 @@ describe('shellInAgentWorkspace', () => {
     expect(result).toHaveProperty('abortController');
   });
 
-  test('calls execInteractive with workspace name', async () => {
+  test('calls execInteractive with sandbox name', async () => {
     const mock = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
 
-    await manager.shellInAgentWorkspace('test-workspace-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
+    await manager.shellInAgentWorkspace('test-sandbox-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
 
     expect(sdkSandbox.execInteractive).toHaveBeenCalledWith(
-      'test-workspace-1',
+      'test-sandbox-1',
       TEST_SHELL_COMMAND,
       expect.objectContaining({ tty: true }),
     );
@@ -2660,7 +2660,7 @@ describe('shellInAgentWorkspace', () => {
     const mock = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
 
-    const result = await manager.shellInAgentWorkspace('test-workspace-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
+    const result = await manager.shellInAgentWorkspace('test-sandbox-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
     result.write('hello');
 
     expect(mock.session.write).toHaveBeenCalledWith(Buffer.from('hello'));
@@ -2670,7 +2670,7 @@ describe('shellInAgentWorkspace', () => {
     const mock = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
 
-    const result = await manager.shellInAgentWorkspace('test-workspace-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
+    const result = await manager.shellInAgentWorkspace('test-sandbox-1', 'kaiden', vi.fn(), vi.fn(), vi.fn());
     result.resize(120, 40);
 
     expect(mock.session.resize).toHaveBeenCalledWith(120, 40);
@@ -2681,7 +2681,7 @@ describe('shellInAgentWorkspace', () => {
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
 
     const onData = vi.fn();
-    await manager.shellInAgentWorkspace('test-workspace-1', 'kaiden', onData, vi.fn(), vi.fn());
+    await manager.shellInAgentWorkspace('test-sandbox-1', 'kaiden', onData, vi.fn(), vi.fn());
 
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('output') });
     await vi.waitFor(() => expect(onData).toHaveBeenCalledWith('output'));
@@ -2692,7 +2692,7 @@ describe('shellInAgentWorkspace', () => {
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
 
     const onEnd = vi.fn();
-    await manager.shellInAgentWorkspace('test-workspace-1', 'kaiden', vi.fn(), vi.fn(), onEnd);
+    await manager.shellInAgentWorkspace('test-sandbox-1', 'kaiden', vi.fn(), vi.fn(), onEnd);
 
     mock.end();
     await vi.waitFor(() => expect(onEnd).toHaveBeenCalled());
@@ -2744,7 +2744,7 @@ describe('dispose', () => {
     expect(mockSession.close).toHaveBeenCalled();
   });
 
-  test('terminal IPC handler rejects when workspace id is not found', async () => {
+  test('terminal IPC handler rejects when sandbox id is not found', async () => {
     mockSdkListSandboxes();
 
     const terminalHandler = vi.mocked(ipcHandle).mock.calls.find(call => call[0] === 'agent-sandbox:terminal')?.[1] as (
@@ -2839,12 +2839,12 @@ describe('agent session lifecycle', () => {
   }[] = [
     {
       id: 'ws-agent',
-      name: 'agent-workspace',
+      name: 'agent-sandbox',
       phase: 'ready',
       labels: { [AGENT_LABEL]: 'test-agent' },
       resourceVersion: '1',
     },
-    { id: 'ws-no-label', name: 'no-label-workspace', phase: 'ready', labels: {}, resourceVersion: '2' },
+    { id: 'ws-no-label', name: 'no-label-sandbox', phase: 'ready', labels: {}, resourceVersion: '2' },
   ];
 
   const testAgent = {
@@ -2949,7 +2949,7 @@ describe('agent session lifecycle', () => {
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('$ ') });
 
     await vi.waitFor(() => expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, '$ '));
-    expect(sdkSandbox.execInteractive).toHaveBeenCalledWith('agent-workspace', TEST_SHELL_COMMAND, expect.anything());
+    expect(sdkSandbox.execInteractive).toHaveBeenCalledWith('agent-sandbox', TEST_SHELL_COMMAND, expect.anything());
     expect(mock.session.write).not.toHaveBeenCalled();
 
     await getIpcHandler<(_l: unknown, id: number, content: string) => Promise<void>>('agent-sandbox:terminalSend')(
@@ -3026,7 +3026,7 @@ describe('agent session lifecycle', () => {
     expect(mock.session.write).toHaveBeenCalledTimes(1);
   });
 
-  test('does not execute command when workspace has no agent label', async () => {
+  test('does not execute command when sandbox has no agent label', async () => {
     mockSdkListSandboxes(SDK_REFS_WITH_AGENT);
     const mock = createMockExecSession();
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
@@ -3129,7 +3129,7 @@ describe('agent session lifecycle', () => {
     sdkSandbox.execInteractive.mockResolvedValue(mock.session);
     await getTerminalHandler()({}, 'ws-agent', 10);
 
-    await manager.deleteOpenshellSandbox('agent-workspace', 'kaiden');
+    await manager.deleteOpenshellSandbox('agent-sandbox', 'kaiden');
 
     expect(mock.session.close).toHaveBeenCalled();
   });
@@ -3145,7 +3145,7 @@ describe('agent session lifecycle', () => {
       raw: { stopSandbox: vi.fn().mockResolvedValue({}) },
     } as never);
 
-    await manager.stopOpenshellSandbox('agent-workspace', 'kaiden');
+    await manager.stopOpenshellSandbox('agent-sandbox', 'kaiden');
 
     expect(mock.session.close).toHaveBeenCalled();
   });
@@ -3161,7 +3161,7 @@ describe('agent session lifecycle', () => {
       raw: { stopSandbox: vi.fn().mockRejectedValue(new Error('stop failed')) },
     } as never);
 
-    await expect(manager.stopOpenshellSandbox('agent-workspace', 'kaiden')).rejects.toThrow('stop failed');
+    await expect(manager.stopOpenshellSandbox('agent-sandbox', 'kaiden')).rejects.toThrow('stop failed');
 
     expect(mock.session.close).not.toHaveBeenCalled();
   });
@@ -3177,12 +3177,12 @@ describe('agent session lifecycle', () => {
       raw: { startSandbox: vi.fn().mockResolvedValue({}) },
     } as never);
 
-    await manager.startOpenshellSandbox('agent-workspace', 'kaiden');
+    await manager.startOpenshellSandbox('agent-sandbox', 'kaiden');
 
     expect(mock.session.close).not.toHaveBeenCalled();
   });
 
-  test('starts agents of ready workspaces when the gateway starts', async () => {
+  test('starts agents of ready sandboxes when the gateway starts', async () => {
     mockSdkListSandboxes([
       ...SDK_REFS_WITH_AGENT,
       {
@@ -3203,14 +3203,14 @@ describe('agent session lifecycle', () => {
 
     await vi.waitFor(() => expect(mock.session.write).toHaveBeenCalledWith(Buffer.from('/usr/bin/agent start\n')));
     expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
-    expect(sdkSandbox.execInteractive).toHaveBeenCalledWith('agent-workspace', TEST_SHELL_COMMAND, expect.anything());
+    expect(sdkSandbox.execInteractive).toHaveBeenCalledWith('agent-sandbox', TEST_SHELL_COMMAND, expect.anything());
 
     // a terminal opened meanwhile attaches to the same session
     await getTerminalHandler()({}, 'ws-agent', 10);
     expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
   });
 
-  test('concurrent starts of the same workspace share one session', async () => {
+  test('concurrent starts of the same sandbox share one session', async () => {
     mockSdkListSandboxes(SDK_REFS_WITH_AGENT);
     vi.mocked(agentRegistry.getAgent).mockResolvedValue(testAgent);
 
@@ -3230,7 +3230,7 @@ describe('agent session lifecycle', () => {
 
     const onData = vi.fn();
     const onEnd = vi.fn();
-    const terminal = await manager.attachAgentTerminal('agent-workspace', undefined, { onData, onEnd });
+    const terminal = await manager.attachAgentTerminal('agent-sandbox', undefined, { onData, onEnd });
     await vi.waitFor(() => expect(onData).toHaveBeenCalledWith(expect.stringContaining('before attach')));
     mock.pushEvent({ stream: 'stdout', data: Buffer.from('live') });
     await vi.waitFor(() => expect(onData).toHaveBeenLastCalledWith('live'));
@@ -3246,7 +3246,7 @@ describe('agent session lifecycle', () => {
     expect(onEnd).not.toHaveBeenCalled();
   });
 
-  test('attachAgentTerminal rejects an unknown workspace', async () => {
+  test('attachAgentTerminal rejects an unknown sandbox', async () => {
     mockSdkListSandboxes(SDK_REFS_WITH_AGENT);
 
     await expect(
@@ -3404,7 +3404,7 @@ describe('agent session lifecycle', () => {
     expect(mock.session.close).toHaveBeenCalled();
   });
 
-  test('deleting a workspace cancels a pending agent start', async () => {
+  test('deleting a sandbox cancels a pending agent start', async () => {
     mockSdkListSandboxes(SDK_REFS_WITH_AGENT);
     vi.mocked(agentRegistry.getAgent).mockResolvedValue(testAgent);
     const mock = createMockExecSession();
@@ -3415,19 +3415,19 @@ describe('agent session lifecycle', () => {
 
     const pending = getTerminalHandler()({}, 'ws-agent', 10);
     await vi.waitFor(() => expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1));
-    await manager.deleteOpenshellSandbox('agent-workspace', 'kaiden');
+    await manager.deleteOpenshellSandbox('agent-sandbox', 'kaiden');
     resolveExec(mock.session);
 
     await expect(pending).rejects.toThrow('was cancelled');
     expect(mock.session.close).toHaveBeenCalled();
   });
 
-  test('gateway start launches agents of all ready workspaces concurrently', async () => {
+  test('gateway start launches agents of all ready sandboxes concurrently', async () => {
     mockSdkListSandboxes([
       ...SDK_REFS_WITH_AGENT,
       {
         id: 'ws-agent-2',
-        name: 'agent-workspace-2',
+        name: 'agent-sandbox-2',
         phase: 'ready',
         labels: { [AGENT_LABEL]: 'test-agent' },
         resourceVersion: '4',
@@ -3464,7 +3464,7 @@ describe('encodeWorkspaceLabels', () => {
     }
   });
 
-  test('uses the given label key instead of the workspace label', () => {
+  test('uses the given label key instead of the sandbox label', () => {
     const labels = encodeWorkspaceLabels('my-project', TEMPLATE_LABEL);
     expect(labels).toEqual({ [TEMPLATE_LABEL]: Buffer.from('my-project').toString('base64url') });
   });
@@ -3511,13 +3511,13 @@ describe('decodeWorkspaceLabels', () => {
     expect(decodeWorkspaceLabels(encodeWorkspaceLabels(value, TEMPLATE_LABEL), TEMPLATE_LABEL)).toBe(value);
   });
 
-  test('ignores workspace labels when decoding another label key', () => {
+  test('ignores sandbox labels when decoding another label key', () => {
     expect(decodeWorkspaceLabels(encodeWorkspaceLabels('/tmp/my-project'), TEMPLATE_LABEL)).toBeUndefined();
   });
 });
 
 describe('stopOpenshellGateway', () => {
-  test('refreshes workspace rows only after the gateway state refresh completes', async () => {
+  test('refreshes sandbox rows only after the gateway state refresh completes', async () => {
     const refresh = Promise.withResolvers<void>();
     vi.mocked(openshellGatewayStateManager.refresh).mockReturnValue(refresh.promise);
     const stopping = manager.stopOpenshellGateway('local-dev');
@@ -3572,7 +3572,7 @@ describe('stopOpenshellGateway', () => {
   test.each([
     new Error('refresh failed'),
     'refresh failed',
-  ])('reports refresh failure separately and updates workspace rows after successfully stopping a gateway: %s', async cause => {
+  ])('reports refresh failure separately and updates sandbox rows after successfully stopping a gateway: %s', async cause => {
     vi.mocked(openshellGatewayStateManager.refresh).mockRejectedValue(cause);
     await expect(manager.stopOpenshellGateway('local-dev')).rejects.toMatchObject({
       message: 'Gateway "local-dev" stopped, but failed to refresh gateway state: refresh failed',
@@ -3588,7 +3588,7 @@ describe('stopOpenshellGateway', () => {
 });
 
 describe('startOpenshellGateway', () => {
-  test('refreshes workspace rows only after the gateway state refresh completes', async () => {
+  test('refreshes sandbox rows only after the gateway state refresh completes', async () => {
     const refresh = Promise.withResolvers<void>();
     vi.mocked(openshellGatewayStateManager.refresh).mockReturnValue(refresh.promise);
     const starting = manager.startOpenshellGateway('local-dev');
@@ -3643,7 +3643,7 @@ describe('startOpenshellGateway', () => {
   test.each([
     new Error('refresh failed'),
     'refresh failed',
-  ])('reports refresh failure separately and updates workspace rows after successfully starting a gateway: %s', async cause => {
+  ])('reports refresh failure separately and updates sandbox rows after successfully starting a gateway: %s', async cause => {
     vi.mocked(openshellGatewayStateManager.refresh).mockRejectedValue(cause);
     await expect(manager.startOpenshellGateway('local-dev')).rejects.toMatchObject({
       message: 'Gateway "local-dev" started, but failed to refresh gateway state: refresh failed',
@@ -3663,7 +3663,7 @@ describe('deleteOpenshellGateway', () => {
     vi.mocked(openshellGateway.deleteManagedGateway).mockResolvedValue({ ownedByKaiden: true });
   });
 
-  test('deletes the gateway, its workspace configs and cached client, then refreshes its state', async () => {
+  test('deletes the gateway, its sandbox configs and cached client, then refreshes its state', async () => {
     await manager.deleteOpenshellGateway('local-dev');
 
     expect(openshellGateway.deleteManagedGateway).toHaveBeenCalledExactlyOnceWith('local-dev');
@@ -3678,7 +3678,7 @@ describe('deleteOpenshellGateway', () => {
     expect(mockTask.state).toBe('completed');
   });
 
-  test('keeps the workspace configs of a referenced gateway, whose sandboxes are not deleted', async () => {
+  test('keeps the sandbox configs of a referenced gateway, whose sandboxes are not deleted', async () => {
     vi.mocked(openshellGateway.deleteManagedGateway).mockResolvedValue({ ownedByKaiden: false });
 
     await manager.deleteOpenshellGateway('remote');
@@ -3709,14 +3709,14 @@ describe('deleteOpenshellGateway', () => {
     expect(mockTask.state).toBe('completed');
   });
 
-  test('reports the delete as successful when the workspace settings cannot be removed', async () => {
+  test('reports the delete as successful when the sandbox settings cannot be removed', async () => {
     const cause = new Error('EACCES');
     vi.mocked(rm).mockRejectedValue(cause);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await manager.deleteOpenshellGateway('local-dev');
 
-    expect(warn).toHaveBeenCalledWith('Failed to remove the workspace settings of deleted gateway "local-dev":', cause);
+    expect(warn).toHaveBeenCalledWith('Failed to remove the sandbox settings of deleted gateway "local-dev":', cause);
     expect(openshellGatewayStateManager.refresh).toHaveBeenCalledOnce();
     expect(apiSender.send).toHaveBeenCalledExactlyOnceWith('agent-sandbox-update');
     expect(mockTask.status).toBe('success');
