@@ -149,6 +149,8 @@ export function encodeWorkspaceLabels(value: string, labelKey = WORKSPACE_LABEL)
 export class AgentSandboxManager implements Disposable {
   private readonly sandboxTerminals = new Map<string, SandboxTerminalSession>();
   private readonly startingAgentSessions = new Map<string, PendingAgentStart>();
+  // sandboxes being created, by gateway and name: settles with whether the creation succeeded
+  private readonly sandboxCreations = new Map<string, Promise<boolean>>();
   // renderer terminals by callback id; ids restart from zero on a renderer reload, so a stale entry is replaced on attach
   private readonly rendererTerminals = new Map<number, AgentTerminalHandle>();
   // bumped on every renderer reload so that a terminal request from the previous renderer is dropped
@@ -284,13 +286,10 @@ export class AgentSandboxManager implements Disposable {
           sandboxName,
           options.mcp?.servers ?? [],
         );
-        const workspaceId = await this.createOpenshell(
-          { ...options, addonImages },
-          gateway,
+        const workspaceId = await this.trackSandboxCreation(
+          options.gateway,
           sandboxName,
-          agent,
-          mcpCredentials,
-          secretResult,
+          this.createOpenshell({ ...options, addonImages }, gateway, sandboxName, agent, mcpCredentials, secretResult),
         );
         task.status = 'success';
         return workspaceId;
@@ -314,6 +313,35 @@ export class AgentSandboxManager implements Disposable {
     } finally {
       this.apiSender.send('agent-sandbox-update');
       task.state = 'completed';
+    }
+  }
+
+  private getSandboxCreationKey(gateway: string, sandboxName: string): string {
+    return JSON.stringify([gateway, sandboxName]);
+  }
+
+  // the sandbox is Running before its configuration is uploaded: terminals wait for the creation to finish
+  private async trackSandboxCreation<T>(gateway: string, sandboxName: string, creation: Promise<T>): Promise<T> {
+    const key = this.getSandboxCreationKey(gateway, sandboxName);
+    const settled = creation.then(
+      () => true,
+      () => false,
+    );
+    this.sandboxCreations.set(key, settled);
+    try {
+      return await creation;
+    } finally {
+      if (this.sandboxCreations.get(key) === settled) {
+        this.sandboxCreations.delete(key);
+      }
+    }
+  }
+
+  // an agent started before the creation finished would run without its configuration, network policy and MCP credentials
+  private async waitForSandboxCreation(sandboxName: string, gateway: string): Promise<void> {
+    const creation = this.sandboxCreations.get(this.getSandboxCreationKey(gateway, sandboxName));
+    if (creation && !(await creation)) {
+      throw new Error(`creation of sandbox "${sandboxName}" failed`);
     }
   }
 
@@ -1234,6 +1262,7 @@ export class AgentSandboxManager implements Disposable {
       throw new Error(`sandbox "${sandboxName}" not found. Use "sandbox list" to see available sandboxes.`);
     }
     const { sandbox, gatewayName } = match;
+    await this.waitForSandboxCreation(sandbox.name, gatewayName);
     const session = await this.ensureAgentSession(sandbox.id, sandbox.name, gatewayName, () =>
       this.resolveAgentCommand(sandbox),
     );
@@ -1455,6 +1484,7 @@ export class AgentSandboxManager implements Disposable {
         if (!workspace || !gatewayName) {
           throw new Error(`sandbox "${id}" not found. Use "sandbox list" to see available sandboxes.`);
         }
+        await this.waitForSandboxCreation(workspace.name, gatewayName);
 
         if (kind === 'shell') {
           // a plain shell kept alongside the agent session (no agent command): it survives the terminal closing
