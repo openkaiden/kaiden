@@ -18,8 +18,10 @@
 
 import { type Writable, writable } from 'svelte/store';
 
+import { isAcpFlowEventUpdate } from '/@/kaiden/lib/acp-sessions/acp-flow-events';
 import { EventStore } from '/@/stores/event-store';
-import type { AcpSessionInfo } from '/@api/acp-session-info';
+import type { AcpFlowEventUpdate, AcpSessionInfo } from '/@api/acp-session-info';
+import type { IDisposable } from '/@api/disposable';
 
 export const acpSessions: Writable<AcpSessionInfo[]> = writable([]);
 
@@ -45,3 +47,17 @@ export const acpSessionsEventStore = new EventStore<AcpSessionInfo[]>(
   listSessions,
 );
 export const acpSessionsEventStoreInfo = acpSessionsEventStore.setup();
+
+/**
+ * Subscribes to incremental changes of session flow events (one changed or appended event per
+ * notification), so views do not have to fetch the full history on every streamed chunk.
+ */
+export function onAcpFlowEventUpdate(listener: (update: AcpFlowEventUpdate) => void): IDisposable | undefined {
+  return window.events?.receive('acp-session-event', (data: unknown) => {
+    if (isAcpFlowEventUpdate(data)) {
+      listener(data);
+    } else {
+      console.error('Ignoring malformed ACP session event update', data);
+    }
+  });
+}

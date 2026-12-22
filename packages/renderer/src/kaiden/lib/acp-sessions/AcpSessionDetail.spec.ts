@@ -21,13 +21,13 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import * as acpSessionsStore from '/@/kaiden/stores/acp-sessions.svelte';
 import * as agentsStore from '/@/kaiden/stores/agents';
 import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxes';
 import * as openshellSandboxesStore from '/@/kaiden/stores/openshell-sandboxes';
-import type { AcpFlowToolCallEvent, AcpSessionInfo } from '/@api/acp-session-info';
+import type { AcpFlowEventUpdate, AcpFlowToolCallEvent, AcpSessionInfo } from '/@api/acp-session-info';
 import type { AgentInfo } from '/@api/agent-info';
 import { AGENT_LABEL } from '/@api/openshell-gateway-info';
 
@@ -66,8 +66,20 @@ const ACP_AGENT: AgentInfo = {
   destinationSkillsFolder: '/skills',
 };
 
+let flowEventListener: ((update: AcpFlowEventUpdate) => void) | undefined;
+
+function emitFlowEventUpdate(update: AcpFlowEventUpdate): void {
+  assert(flowEventListener);
+  flowEventListener(update);
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  flowEventListener = undefined;
+  vi.mocked(acpSessionsStore.onAcpFlowEventUpdate).mockImplementation(listener => {
+    flowEventListener = listener;
+    return { dispose: vi.fn() };
+  });
   vi.mocked(window.getAcpSessionEvents).mockResolvedValue([]);
   vi.mocked(window.createAcpSession).mockReturnValue(new Promise(() => {}));
   vi.mocked(window.getConfigurationValue).mockResolvedValue(20);
@@ -228,13 +240,11 @@ describe('scroll lock', () => {
     const scrollTopSetter = vi.fn();
     Object.defineProperty(container, 'scrollTop', { set: scrollTopSetter, get: () => 100, configurable: true });
 
-    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
-      { kind: 'prompt', text: 'initial', timestamp: 1 },
-      { kind: 'prompt', text: 'new prompt', timestamp: 2 },
-    ]);
-
-    const store = vi.mocked(acpSessionsStore).acpSessions as ReturnType<typeof writable<AcpSessionInfo[]>>;
-    store.set([{ ...COMPLETED_SESSION, updatedAt: 3000 }]);
+    emitFlowEventUpdate({
+      sessionId: 'session-1',
+      index: 1,
+      event: { kind: 'prompt', text: 'new prompt', timestamp: 2 },
+    });
 
     await vi.waitFor(() => expect(screen.getByText('new prompt')).toBeInTheDocument());
     expect(scrollTopSetter).not.toHaveBeenCalled();
@@ -254,13 +264,11 @@ describe('scroll lock', () => {
     const scrollTopSetter = vi.fn();
     Object.defineProperty(container, 'scrollTop', { set: scrollTopSetter, get: () => 295, configurable: true });
 
-    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
-      { kind: 'prompt', text: 'initial', timestamp: 1 },
-      { kind: 'prompt', text: 'second prompt', timestamp: 2 },
-    ]);
-
-    const store = vi.mocked(acpSessionsStore).acpSessions as ReturnType<typeof writable<AcpSessionInfo[]>>;
-    store.set([{ ...COMPLETED_SESSION, updatedAt: 3000 }]);
+    emitFlowEventUpdate({
+      sessionId: 'session-1',
+      index: 1,
+      event: { kind: 'prompt', text: 'second prompt', timestamp: 2 },
+    });
 
     await vi.waitFor(() => expect(screen.getByText('second prompt')).toBeInTheDocument());
     await vi.waitFor(() => expect(scrollTopSetter).toHaveBeenCalled());
@@ -310,13 +318,126 @@ describe('scroll lock', () => {
     const scrollTopSetter = vi.fn();
     Object.defineProperty(container, 'scrollTop', { set: scrollTopSetter, get: () => 100, configurable: true });
 
-    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([{ kind: 'prompt', text: 'new event', timestamp: 3 }]);
-
-    const store = vi.mocked(acpSessionsStore).acpSessions as ReturnType<typeof writable<AcpSessionInfo[]>>;
-    store.set([{ ...COMPLETED_SESSION, updatedAt: 4000 }]);
+    emitFlowEventUpdate({
+      sessionId: 'session-1',
+      index: 0,
+      event: { kind: 'prompt', text: 'new event', timestamp: 3 },
+    });
 
     await vi.waitFor(() => expect(screen.getByText('new event')).toBeInTheDocument());
     expect(scrollTopSetter).not.toHaveBeenCalled();
+  });
+});
+
+describe('incremental event updates', () => {
+  test('streamed chunks update the existing event without refetching the full history', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
+      { kind: 'prompt', text: 'first question', timestamp: 1 },
+      { kind: 'agent_message', text: 'Hel', turn: 0, timestamp: 2 },
+    ]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+    await vi.waitFor(() => expect(screen.getByText('Hel', { selector: 'p' })).toBeInTheDocument());
+
+    emitFlowEventUpdate({
+      sessionId: 'session-1',
+      index: 1,
+      event: { kind: 'agent_message', text: 'Hello world', turn: 0, timestamp: 2 },
+    });
+
+    await vi.waitFor(() => expect(screen.getByText('Hello world', { selector: 'p' })).toBeInTheDocument());
+    expect(screen.queryByText('Hel', { selector: 'p' })).not.toBeInTheDocument();
+    expect(screen.getByText('first question')).toBeInTheDocument();
+    expect(window.getAcpSessionEvents).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not refetch the full history when the session list changes', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([{ kind: 'prompt', text: 'initial', timestamp: 1 }]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+    await vi.waitFor(() => expect(screen.getByText('initial')).toBeInTheDocument());
+
+    const store = vi.mocked(acpSessionsStore).acpSessions as ReturnType<typeof writable<AcpSessionInfo[]>>;
+    store.set([{ ...COMPLETED_SESSION, updatedAt: 3000 }]);
+    await vi.waitFor(() => expect(screen.getByText('initial')).toBeInTheDocument());
+
+    expect(window.getAcpSessionEvents).toHaveBeenCalledTimes(1);
+  });
+
+  test('ignores updates for another session', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([{ kind: 'prompt', text: 'initial', timestamp: 1 }]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+    await vi.waitFor(() => expect(screen.getByText('initial')).toBeInTheDocument());
+
+    emitFlowEventUpdate({ sessionId: 'other', index: 0, event: { kind: 'prompt', text: 'foreign', timestamp: 2 } });
+    emitFlowEventUpdate({ sessionId: 'session-1', index: 1, event: { kind: 'prompt', text: 'mine', timestamp: 3 } });
+
+    await vi.waitFor(() => expect(screen.getByText('mine')).toBeInTheDocument());
+    expect(screen.getByText('initial')).toBeInTheDocument();
+    expect(screen.queryByText('foreign')).not.toBeInTheDocument();
+  });
+
+  test('refetches the full history when an update leaves a gap', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([{ kind: 'prompt', text: 'initial', timestamp: 1 }]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+    await vi.waitFor(() => expect(screen.getByText('initial')).toBeInTheDocument());
+
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
+      { kind: 'prompt', text: 'initial', timestamp: 1 },
+      { kind: 'prompt', text: 'missed', timestamp: 2 },
+      { kind: 'prompt', text: 'latest', timestamp: 3 },
+    ]);
+    emitFlowEventUpdate({ sessionId: 'session-1', index: 2, event: { kind: 'prompt', text: 'latest', timestamp: 3 } });
+
+    await vi.waitFor(() => expect(screen.getByText('missed')).toBeInTheDocument());
+    expect(screen.getByText('latest')).toBeInTheDocument();
+    expect(window.getAcpSessionEvents).toHaveBeenCalledTimes(2);
+  });
+
+  test('replays updates received while the full history is loading', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+    let resolveEvents!: (value: AcpFlowEventUpdate['event'][]) => void;
+    vi.mocked(window.getAcpSessionEvents).mockReturnValue(
+      new Promise(resolve => {
+        resolveEvents = resolve;
+      }),
+    );
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+    await vi.waitFor(() => expect(window.getAcpSessionEvents).toHaveBeenCalled());
+
+    emitFlowEventUpdate({
+      sessionId: 'session-1',
+      index: 1,
+      event: { kind: 'agent_message', text: 'Hello world', turn: 0, timestamp: 2 },
+    });
+    resolveEvents([
+      { kind: 'prompt', text: 'hello', timestamp: 1 },
+      { kind: 'agent_message', text: 'Hel', turn: 0, timestamp: 2 },
+    ]);
+
+    await vi.waitFor(() => expect(screen.getByText('Hello world', { selector: 'p' })).toBeInTheDocument());
+    expect(screen.queryByText('Hel', { selector: 'p' })).not.toBeInTheDocument();
+    expect(window.getAcpSessionEvents).toHaveBeenCalledTimes(1);
+  });
+
+  test('stops listening for updates when unmounted', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+    const dispose = vi.fn();
+    vi.mocked(acpSessionsStore.onAcpFlowEventUpdate).mockReturnValue({ dispose });
+
+    const { unmount } = render(AcpSessionDetail, { sessionId: 'session-1' });
+    expect(acpSessionsStore.onAcpFlowEventUpdate).toHaveBeenCalled();
+
+    unmount();
+
+    expect(dispose).toHaveBeenCalled();
   });
 });
 
