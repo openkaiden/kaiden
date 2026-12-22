@@ -18,10 +18,20 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { faCube, faImage } from '@fortawesome/free-solid-svg-icons';
+import {
+  faCube,
+  faCubes,
+  faImage,
+  faKey,
+  faPuzzlePiece,
+  faTerminal,
+  faWrench,
+} from '@fortawesome/free-solid-svg-icons';
 import type { Component } from 'svelte';
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
+import MCPIcon from '/@/lib/images/MCPIcon.svelte';
+import { settingsNavigationEntries, type SettingsNavItemConfig } from '/@/PreferencesNavigation';
 import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-registry';
 import type { ContainerInfo } from '/@api/container-info';
 import type { GoToInfo } from '/@api/documentation-info';
@@ -368,5 +378,79 @@ describe('Navigation Items', () => {
     // Test getGoToDisplayText for Navigation type
     expect(getGoToDisplayText(imagesItem!)).toBe('Images (5)');
     expect(getGoToDisplayText(settingsItem!)).toBe('Settings');
+  });
+});
+
+describe('Settings navigation items', () => {
+  test.each([
+    { name: 'Coding agents', link: '/preferences/coding-agents', icon: { faIcon: faTerminal } },
+    { name: 'MCP', link: '/preferences/mcps', icon: { iconComponent: MCPIcon } },
+    { name: 'Models', link: '/preferences/models', icon: { faIcon: faCubes } },
+    { name: 'Skills', link: '/preferences/skills', icon: { faIcon: faWrench } },
+    { name: 'Secret Vault', link: '/preferences/secret-vault', icon: { faIcon: faKey } },
+  ])('should list $name settings page even with an empty navigation registry', ({ name, link, icon }) => {
+    const items = createGoToItems([], [], [], [], [], settingsNavigationEntries);
+
+    const matchingItems = items.filter(item => item.type === 'Navigation' && item.name === name);
+    expect(matchingItems).toEqual([{ type: 'Navigation', name, link, icon }]);
+  });
+
+  test('should list leaf pages and skip section headers', () => {
+    const settingsEntries: SettingsNavItemConfig[] = [
+      {
+        title: 'Section',
+        href: '/preferences/section',
+        visible: true,
+        icon: faCube,
+        children: [
+          { title: 'Child', href: '/preferences/child', visible: true, icon: faImage },
+          { title: 'Hidden Child', href: '/preferences/hidden-child', visible: false, icon: faImage },
+        ],
+      },
+      { title: 'Extension Catalog', href: '/preferences/extensions', visible: true, icon: faPuzzlePiece },
+      { title: 'Image Page', href: '/preferences/image-page', visible: true, icon: 'image.png' },
+      { title: 'Hidden Page', href: '/preferences/hidden-page', visible: false, icon: faImage },
+      { title: 'Undefined Visibility', href: '/preferences/undefined-visibility' },
+    ];
+
+    const items = createGoToItems([], [], [], [], [], settingsEntries);
+
+    expect(items).toEqual([
+      { type: 'Navigation', name: 'Child', link: '/preferences/child', icon: { faIcon: faImage } },
+      {
+        type: 'Navigation',
+        name: 'Extension Catalog',
+        link: '/preferences/extensions',
+        icon: { faIcon: faPuzzlePiece },
+      },
+      { type: 'Navigation', name: 'Image Page', link: '/preferences/image-page', icon: { iconImage: 'image.png' } },
+    ]);
+  });
+
+  test('should not duplicate a settings page already provided by the navigation registry', () => {
+    const navigationEntries: NavigationRegistryEntry[] = [
+      {
+        name: 'Extensions',
+        link: '/preferences/extensions',
+        type: 'entry',
+        counter: 0,
+        tooltip: 'Extensions',
+        icon: { faIcon: { definition: faCube, size: '1x' } },
+      },
+    ];
+    const settingsEntries: SettingsNavItemConfig[] = [
+      { title: 'Extension Catalog', href: '/preferences/extensions', visible: true, icon: faPuzzlePiece },
+      { title: 'Other', href: '/preferences/other', visible: true, icon: faImage },
+    ];
+
+    const items = createGoToItems([], [], [], [], navigationEntries, settingsEntries);
+
+    expect(items.map(item => (item.type === 'Navigation' ? item.link : undefined))).toEqual([
+      '/preferences/extensions',
+      '/preferences/other',
+    ]);
+    const extensionsItem = items[0];
+    assert(extensionsItem.type === 'Navigation');
+    expect(extensionsItem.name).toBe('Extensions');
   });
 });
