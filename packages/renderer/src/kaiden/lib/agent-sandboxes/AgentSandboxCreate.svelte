@@ -6,6 +6,7 @@ import { onMount, untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
+import { addons } from '/@/kaiden/stores/addons';
 import {
   applyProjectToDraft,
   resetDraft,
@@ -35,6 +36,7 @@ import type { DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
+import { AddonUtils } from './addon-utils';
 import { agentSandboxValidator } from './agent-sandbox-validator';
 import AgentSandboxCreateStepAgentModel from './AgentSandboxCreateStepAgentModel.svelte';
 import type { CustomMount } from './AgentSandboxCreateStepFileSystem.svelte';
@@ -446,6 +448,7 @@ function startAsIs(): void {
       name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
       description: draftSnapshot.description || undefined,
       template: draftSnapshot.selectedProjectId,
+      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -520,6 +523,7 @@ function startWorkspace(): void {
       sandboxConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
       replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
       template: draftSnapshot.selectedProjectId,
+      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -579,7 +583,7 @@ function startWorkspace(): void {
                 onProjectSelect={handleProjectSelect}
                 errors={validationErrors} />
             {:else if currentStepId === 'agent-model'}
-              <AgentSandboxCreateStepAgentModel bind:selectedAgent={wizard.draft.selectedAgent} bind:selectedModel={wizard.draft.selectedModel} bind:customImage={wizard.draft.customImage} bind:customImageFieldOpen={wizard.draft.customImageFieldOpen} />
+              <AgentSandboxCreateStepAgentModel bind:selectedAgent={wizard.draft.selectedAgent} bind:selectedModel={wizard.draft.selectedModel} bind:customImage={wizard.draft.customImage} bind:customImageFieldOpen={wizard.draft.customImageFieldOpen} bind:selectedAddonIds={wizard.draft.selectedAddonIds} />
             {:else if currentStepId === 'tools-secrets'}
               <AgentSandboxCreateStepToolsSecrets
                 {skillItems}
