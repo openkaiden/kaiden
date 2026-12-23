@@ -190,7 +190,7 @@ async function createProject(): Promise<void> {
       folder = result.folder;
     } else {
       if (!analysis) {
-        throw new Error('Please analyze the selected working directory before creating the project.');
+        throw new Error('Please analyze the selected working directory before creating the template.');
       }
       folder = analysis.folder;
     }
