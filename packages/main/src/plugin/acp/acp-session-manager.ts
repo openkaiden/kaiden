@@ -37,6 +37,7 @@ import type {
   AcpAttachment,
   AcpElicitationResponseData,
   AcpFlowEvent,
+  AcpFlowEventUpdate,
   AcpPermissionResponseData,
   AcpSessionConfigOption,
   AcpSessionCreateOptions,
@@ -56,6 +57,8 @@ import { PromptTimeoutError } from './acp-prompt-timeout-error.js';
 
 const MAX_STDERR_LINES = 100;
 const PTY_COLS = 65_535;
+// Streamed changes are written to disk at most once per interval.
+const SESSION_SAVE_INTERVAL_MS = 1_000;
 
 // eslint-disable-next-line sonarjs/publicly-writable-directories
 const ATTACHMENT_UPLOAD_DIR = '/sandbox/.kaiden-attachments';
@@ -95,6 +98,8 @@ interface AcpSession {
 export class AcpSessionManager {
   private sessions = new Map<string, AcpSession>();
   private renameLocks = new Map<string, Promise<void>>();
+  private saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private saveQueues = new Map<string, Promise<void>>();
 
   constructor(
     @inject(ApiSenderType) private readonly apiSender: ApiSenderType,
@@ -275,7 +280,7 @@ export class AcpSessionManager {
     };
 
     this.sessions.set(sessionId, session);
-    this.saveToDisk(sessionId).catch((err: unknown) => {
+    this.flushSave(sessionId).catch((err: unknown) => {
       console.error(`[ACP] Failed to persist session "${sessionId}":`, err);
     });
 
@@ -625,9 +630,7 @@ export class AcpSessionManager {
           session.info.cost = (flowEvent as Extract<AcpFlowEvent, { kind: 'cost_update' }>).cost;
         }
         session.info.updatedAt = Date.now();
-        if (!flowEvent) {
-          this.apiSender.send('acp-session-update');
-        }
+        this.apiSender.send('acp-session-update');
         break;
       }
       case 'current_mode_update': {
@@ -1052,7 +1055,7 @@ export class AcpSessionManager {
     this.resetContextUsageData(session);
     session.info.updatedAt = Date.now();
     this.apiSender.send('acp-session-update');
-    this.saveToDisk(sessionId).catch((err: unknown) => {
+    this.flushSave(sessionId).catch((err: unknown) => {
       console.error(`[ACP] Failed to persist session "${sessionId}":`, err);
     });
   }
@@ -1095,7 +1098,7 @@ export class AcpSessionManager {
 
     session.info.updatedAt = Date.now();
     this.apiSender.send('acp-session-update');
-    this.saveToDisk(sessionId).catch((err: unknown) => {
+    this.flushSave(sessionId).catch((err: unknown) => {
       console.error(`[ACP] Failed to persist session "${sessionId}":`, err);
     });
   }
@@ -1154,7 +1157,7 @@ export class AcpSessionManager {
       session.info.name = name;
       session.info.updatedAt = Date.now();
       try {
-        await this.saveToDisk(sessionId);
+        await this.flushSave(sessionId);
       } catch (err: unknown) {
         session.info.name = previousName;
         session.info.updatedAt = previousUpdatedAt;
@@ -1238,6 +1241,10 @@ export class AcpSessionManager {
     this.closeExecSession(session);
 
     this.sessions.delete(sessionId);
+    // A write still in flight would recreate the file after its removal.
+    this.cancelScheduledSave(sessionId);
+    await this.saveQueues.get(sessionId);
+    this.saveQueues.delete(sessionId);
     await this.removeFromDisk(sessionId);
     this.apiSender.send('acp-session-update');
   }
@@ -1260,37 +1267,52 @@ export class AcpSessionManager {
     session.info.updatedAt = Date.now();
 
     if (status === 'completed' || status === 'cancelled' || status === 'error') {
-      for (const event of session.events) {
+      session.events.forEach((event, index) => {
         if (event.kind === 'tool_call' && event.status === 'running') {
           event.status = 'completed';
+          this.sendEventUpdate(sessionId, index, event);
         }
-      }
+      });
     }
 
     if (previousStatus !== status) {
-      session.events.push({
+      const statusEvent: AcpFlowEvent = {
         kind: 'status_change',
         from: previousStatus,
         to: status,
         timestamp: Date.now(),
-      });
+      };
+      session.events.push(statusEvent);
+      this.sendEventUpdate(sessionId, session.events.length - 1, statusEvent);
     }
 
     this.apiSender.send('acp-session-update');
-    this.saveToDisk(sessionId).catch((err: unknown) => {
+    // Status changes mark turn boundaries (turn end, stop, error): persist immediately.
+    this.flushSave(sessionId).catch((err: unknown) => {
       console.error(`[ACP] Failed to persist session "${sessionId}":`, err);
     });
   }
 
-  private emitEvent(sessionId: string, _event: AcpFlowEvent): void {
-    this.apiSender.send('acp-session-update');
-    this.saveToDisk(sessionId).catch((err: unknown) => {
-      console.error(`[ACP] Failed to persist session "${sessionId}":`, err);
-    });
+  // Sends only the changed event to the renderer and coalesces the disk write,
+  // so streaming chunks neither resend the full history nor rewrite the session file each time.
+  private emitEvent(sessionId: string, event: AcpFlowEvent): void {
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
+    const index = session.events.lastIndexOf(event);
+    if (index === -1) return;
+    this.sendEventUpdate(sessionId, index, event);
+    this.scheduleSave(sessionId);
+  }
+
+  private sendEventUpdate(sessionId: string, index: number, event: AcpFlowEvent): void {
+    const update: AcpFlowEventUpdate = { sessionId, index, event };
+    this.apiSender.send('acp-session-event', update);
   }
 
   @preDestroy()
-  dispose(): void {
+  async dispose(): Promise<void> {
+    // Flush changes still waiting for the throttled write so nothing is lost on quit.
+    const pendingSaves = [...this.saveTimers.keys()].map(sessionId => this.flushSave(sessionId));
     for (const [, session] of this.sessions) {
       this.clearInactivityTimer(session);
       for (const [, pending] of session.pendingRequests) {
@@ -1299,6 +1321,12 @@ export class AcpSessionManager {
       this.closeExecSession(session);
     }
     this.sessions.clear();
+    const results = await Promise.allSettled(pendingSaves);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.error('[ACP] Failed to persist session while disposing:', result.reason);
+      }
+    }
   }
 
   private async loadFromDisk(): Promise<void> {
@@ -1388,11 +1416,45 @@ export class AcpSessionManager {
     );
   }
 
-  private async saveToDisk(sessionId: string): Promise<void> {
+  // Coalesces streamed changes into at most one write per interval.
+  private scheduleSave(sessionId: string): void {
+    if (this.saveTimers.has(sessionId)) return;
+    const timer = setTimeout(() => {
+      this.flushSave(sessionId).catch((err: unknown) => {
+        console.error(`[ACP] Failed to persist session "${sessionId}":`, err);
+      });
+    }, SESSION_SAVE_INTERVAL_MS);
+    this.saveTimers.set(sessionId, timer);
+  }
+
+  private cancelScheduledSave(sessionId: string): void {
+    const timer = this.saveTimers.get(sessionId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.saveTimers.delete(sessionId);
+    }
+  }
+
+  // Writes the current session state right away, after any write already queued for the
+  // session so that concurrent writes cannot land out of order.
+  private flushSave(sessionId: string): Promise<void> {
+    this.cancelScheduledSave(sessionId);
     const session = this.sessions.get(sessionId);
     if (!session) {
-      return;
+      return Promise.resolve();
     }
+    const previous = this.saveQueues.get(sessionId) ?? Promise.resolve();
+    const write = previous.then(() => this.saveToDisk(session));
+    // The returned promise reports the failure to the caller; the queue only keeps the ordering.
+    this.saveQueues.set(
+      sessionId,
+      write.catch(() => {}),
+    );
+    return write;
+  }
+
+  private async saveToDisk(session: AcpSession): Promise<void> {
+    const sessionId = session.info.id;
     const dir = this.directories.getAcpSessionsDirectory();
     if (!existsSync(dir)) {
       await mkdir(dir, { recursive: true });
