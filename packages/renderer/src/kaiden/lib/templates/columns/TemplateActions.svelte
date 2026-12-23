@@ -16,7 +16,7 @@ let { object }: Props = $props();
 
 function handleCreateWorkspace(): void {
   initializeDraftFromProject(object);
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACE_CREATE });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOX_CREATE });
 }
 
 function handleRemove(): void {

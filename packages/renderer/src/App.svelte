@@ -104,7 +104,7 @@ import SubmenuNavigation from './SubmenuNavigation.svelte';
 
 router.mode.memory();
 
-const DEFAULT_PAGE = '/agent-workspaces';
+const DEFAULT_PAGE = '/agent-sandboxes';
 const LAST_ROUTE_KEY = 'last-route';
 const SETTINGS_PAGE_KEY = 'settings-page';
 
@@ -112,6 +112,10 @@ let savedRoute: string | undefined = sessionStorage.getItem(LAST_ROUTE_KEY) ?? u
 if (savedRoute?.startsWith('/chat')) {
   savedRoute = undefined;
   sessionStorage.removeItem(LAST_ROUTE_KEY);
+}
+if (savedRoute?.startsWith('/agent-workspaces')) {
+  savedRoute = savedRoute.replace('/agent-workspaces', '/agent-sandboxes');
+  sessionStorage.setItem(LAST_ROUTE_KEY, savedRoute);
 }
 let savedSettingsPage: string | undefined = sessionStorage.getItem(SETTINGS_PAGE_KEY) ?? undefined;
 
@@ -235,7 +239,7 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
           </Route>
         </Route>
 
-        <Route path="/agent-workspaces/*" breadcrumb="Agentic Sandboxes" navigationHint="root" firstmatch>
+        <Route path="/agent-sandboxes/*" breadcrumb="Agentic Sandboxes" navigationHint="root" firstmatch>
           <Route path="/" breadcrumb="Agentic Sandboxes" navigationHint="root">
             <AgentSandboxList />
           </Route>

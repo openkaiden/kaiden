@@ -53,7 +53,7 @@ test('create sandbox initializes the row template before navigating', async () =
   expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleTemplate);
   expect(initializeDraftFromProject).toHaveBeenCalledBefore(vi.mocked(handleNavigation));
   expect(handleNavigation).toHaveBeenCalledExactlyOnceWith({
-    page: NavigationPage.AGENT_WORKSPACE_CREATE,
+    page: NavigationPage.AGENT_SANDBOX_CREATE,
   });
 });
 

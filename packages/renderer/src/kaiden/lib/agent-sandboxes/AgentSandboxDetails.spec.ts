@@ -32,8 +32,8 @@ import AgentSandboxDetails from './AgentSandboxDetails.svelte';
 vi.mock(import('tinro'));
 
 const routerStore = writable({
-  path: '/agent-workspaces/ws-1/overview',
-  url: '/agent-workspaces/ws-1/overview',
+  path: '/agent-sandboxes/ws-1/overview',
+  url: '/agent-sandboxes/ws-1/overview',
   from: '/',
   query: {} as Record<string, string>,
   hash: '',
@@ -157,7 +157,7 @@ test('Expect sandbox removed and navigated to list when user confirms', async ()
     expect(window.removeAgentSandbox).toHaveBeenCalledWith('ws-1', 'kaiden');
   });
 
-  expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');
+  expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes');
 });
 
 test('Expect sandbox not removed when user cancels', async () => {
@@ -194,7 +194,7 @@ test('Expect clicking terminal button navigates to terminal tab', async () => {
   const terminalButton = screen.getByRole('button', { name: 'Open Terminal' });
   await fireEvent.click(terminalButton);
 
-  expect(router.goto).toHaveBeenCalledWith('/agent-workspaces/ws-1/terminal-agent');
+  expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes/ws-1/terminal-agent');
 });
 
 test('Expect clicking terminal redirects to terminal', async () => {
@@ -207,7 +207,7 @@ test('Expect clicking terminal redirects to terminal', async () => {
   const terminalButton = screen.getByRole('button', { name: 'Open Terminal' });
   await fireEvent.click(terminalButton);
 
-  expect(router.goto).toHaveBeenCalledWith('/agent-workspaces/ws-1/terminal-agent');
+  expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes/ws-1/terminal-agent');
 });
 
 test('Expect navigation even when removal fails', async () => {
@@ -227,7 +227,7 @@ test('Expect navigation even when removal fails', async () => {
     expect(window.removeAgentSandbox).toHaveBeenCalledWith('ws-1', 'kaiden');
   });
 
-  expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');
+  expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes');
 });
 
 test('Expect files tab is not present', async () => {

@@ -57,7 +57,7 @@ $effect(() => {
   if (workspaceSummary) {
     wasFound = true;
   } else if (wasFound) {
-    router.goto('/agent-workspaces');
+    router.goto('/agent-sandboxes');
   }
 });
 
@@ -86,7 +86,7 @@ async function handleTerminal(): Promise<void> {
       buttons: ['OK'],
     });
   }
-  router.goto(`/agent-workspaces/${encodeURIComponent(workspaceId)}/terminal-agent`);
+  router.goto(`/agent-sandboxes/${encodeURIComponent(workspaceId)}/terminal-agent`);
 }
 
 async function handleStartStop(): Promise<void> {
@@ -112,7 +112,7 @@ function handleRemove(): void {
           console.error('Failed to remove agent sandbox', error);
         });
       }
-      router.goto('/agent-workspaces');
+      router.goto('/agent-sandboxes');
     },
     `remove sandbox ${workspaceSummary?.name ?? workspaceId}`,
   );

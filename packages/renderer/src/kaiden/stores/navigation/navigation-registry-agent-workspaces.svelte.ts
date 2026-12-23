@@ -24,7 +24,7 @@ export function createNavigationAgentWorkspacesEntry(): NavigationRegistryEntry 
   const registry: NavigationRegistryEntry = {
     name: 'Sandboxes',
     icon: { faIcon: { definition: faLayerGroup, size: 'lg' } },
-    link: '/agent-workspaces',
+    link: '/agent-sandboxes',
     tooltip: 'Agentic Sandboxes',
     type: 'entry',
     get counter() {

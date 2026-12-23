@@ -44,8 +44,8 @@ vi.mock(import('/@/kaiden/stores/mcp-remote-servers'));
 vi.mock(import('/@/lib/dialogs/messagebox-utils'));
 
 const routerStore = writable({
-  path: '/agent-workspaces/ws-1/settings',
-  url: '/agent-workspaces/ws-1/settings',
+  path: '/agent-sandboxes/ws-1/settings',
+  url: '/agent-sandboxes/ws-1/settings',
   from: '/',
   query: {} as Record<string, string>,
   hash: '',
@@ -1124,7 +1124,7 @@ test('Expect delete confirmation calls removeAgentSandbox and navigates', async 
 
   expect(window.removeAgentSandbox).toHaveBeenCalledWith('ws-1', 'kaiden');
   await vi.waitFor(() => {
-    expect(router.goto).toHaveBeenCalledWith('/agent-workspaces');
+    expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes');
   });
 });
 

@@ -63,8 +63,8 @@ export interface NavigationParameters {
   [NavigationPage.MCP_INSTALL_FROM_REGISTRY]: {
     serverId: string;
   };
-  [NavigationPage.AGENT_WORKSPACES]: never;
-  [NavigationPage.AGENT_WORKSPACE_CREATE]: never;
+  [NavigationPage.AGENT_SANDBOXES]: never;
+  [NavigationPage.AGENT_SANDBOX_CREATE]: never;
   [NavigationPage.CODING_AGENTS]: never;
   [NavigationPage.SKILLS]: never;
   [NavigationPage.SKILL_CREATE]: never;

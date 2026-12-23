@@ -456,7 +456,7 @@ function handleDeleteWorkspace(): void {
           console.error('Failed to remove agent sandbox', error);
         });
       }
-      router.goto('/agent-workspaces');
+      router.goto('/agent-sandboxes');
     },
     `remove sandbox ${workspaceSummary?.name ?? workspaceId}`,
   );

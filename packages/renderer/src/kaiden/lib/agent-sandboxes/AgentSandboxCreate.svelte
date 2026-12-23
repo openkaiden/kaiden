@@ -371,7 +371,7 @@ async function handleBrowseSource(): Promise<void> {
 
 function cancel(): void {
   resetDraft();
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACES });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
 }
 
 function normalizeTildeToHome(p: string): string {
@@ -459,7 +459,7 @@ function startAsIs(): void {
         })
         .catch(console.error);
     });
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACES });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
 }
 
 function startWorkspace(): void {
@@ -533,7 +533,7 @@ function startWorkspace(): void {
         })
         .catch(console.error);
     });
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACES });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
 }
 </script>
 
