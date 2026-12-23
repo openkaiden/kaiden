@@ -15,7 +15,7 @@ import ProjectResources from './columns/ProjectResources.svelte';
 import ProjectEmptyScreen from './ProjectEmptyScreen.svelte';
 
 function navigateToCreate(): void {
-  handleNavigation({ page: NavigationPage.PROJECT_CREATE });
+  handleNavigation({ page: NavigationPage.TEMPLATE_CREATE });
 }
 
 type ProjectSelectable = SandboxTemplateInfo & { selected: boolean };
@@ -58,22 +58,22 @@ const actionsColumn = new TableColumn<ProjectSelectable>('', {
 const columns = [nameColumn, folderColumn, resourcesColumn, actionsColumn];
 </script>
 
-<NavPage bind:searchTerm={searchTerm} title="Projects">
+<NavPage bind:searchTerm={searchTerm} title="Templates">
   {#snippet additionalActions()}
-    <Button icon={faPlus} onclick={navigateToCreate}>New Project</Button>
+    <Button icon={faPlus} onclick={navigateToCreate}>New Template</Button>
   {/snippet}
 
   {#snippet content()}
     <div class="flex min-w-full h-full">
       {#if filteredProjects.length === 0}
         {#if searchTerm}
-          <FilteredEmptyScreen icon={NoLogIcon} kind="projects" bind:searchTerm={searchTerm} />
+          <FilteredEmptyScreen icon={NoLogIcon} kind="templates" bind:searchTerm={searchTerm} />
         {:else}
           <ProjectEmptyScreen />
         {/if}
       {:else}
         <Table
-          kind="projects"
+          kind="templates"
           data={filteredProjects}
           columns={columns}
           row={row}

@@ -49,12 +49,12 @@ let displayFolder = $derived(analysis?.folder ?? '');
 <div class="space-y-4">
   <div>
     <label for="project-name" class="block text-xs font-semibold uppercase tracking-wider text-(--pd-content-card-text) opacity-70 mb-2">
-      Project Name
+      Template Name
     </label>
     <Input
       id="project-name"
       bind:value={projectName}
-      placeholder="My Project"
+      placeholder="My Template"
       class="w-full"
     />
   </div>
@@ -67,7 +67,7 @@ let displayFolder = $derived(analysis?.folder ?? '');
       id="project-description"
       rows={3}
       bind:value={projectDescription}
-      placeholder="Describe your project..."
+      placeholder="Describe your template..."
       class="w-full field-sizing-content min-h-[3.5lh] rounded-sm text-sm bg-(--pd-input-field-bg) text-(--pd-input-field-focused-text) border border-(--pd-input-field-stroke) p-2 resize-none placeholder:text-(--pd-input-field-placeholder-text) focus:bg-(--pd-input-field-focused-bg) focus:border-(--pd-input-field-hover-stroke) focus:outline-none"
     ></textarea>
   </div>

@@ -42,12 +42,12 @@ function handleRemove(): void {
     async () => {
       try {
         await window.removeSandboxTemplate(projectId);
-        router.goto('/projects');
+        router.goto('/templates');
       } catch (error: unknown) {
         console.error('Failed to remove project', error);
       }
     },
-    `remove project ${project?.name ?? projectId}`,
+    `remove template ${project?.name ?? projectId}`,
   );
 }
 </script>
@@ -59,7 +59,7 @@ function handleRemove(): void {
       <ListItemButtonIcon title="Create sandbox" icon={faRocket} onClick={(): void => handleCreateWorkspace(current)} />
     {/if}
     <ListItemButtonIcon
-      title="Remove Project"
+      title="Remove Template"
       onClick={handleRemove}
       icon={faTrash} />
   {/snippet}
@@ -69,7 +69,7 @@ function handleRemove(): void {
         <ProjectDetailsOverview {project} />
       </Route>
     {:else}
-      <EmptyScreen title="Project not found" message="This project could not be found" icon={NoLogIcon} />
+      <EmptyScreen title="Template not found" message="This template could not be found" icon={NoLogIcon} />
     {/if}
   {/snippet}
 </DetailsPage>

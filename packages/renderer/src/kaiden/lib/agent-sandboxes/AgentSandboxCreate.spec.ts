@@ -2200,13 +2200,13 @@ describe('when projects exist', () => {
   test('Expect Saved project accordion visible on sandbox step', () => {
     render(AgentSandboxCreate);
 
-    expect(screen.getByRole('button', { name: /Saved project/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Saved template/ })).toBeInTheDocument();
   });
 
   test('Expect project selection cards rendered after expanding accordion', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
 
     expect(screen.getByRole('option', { name: /None/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /My App/ })).toBeInTheDocument();
@@ -2215,7 +2215,7 @@ describe('when projects exist', () => {
   test('Expect selecting a project pre-fills source path', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect((screen.getByPlaceholderText('/path/to/project') as HTMLInputElement).value).toBe('/home/user/my-app');
@@ -2224,7 +2224,7 @@ describe('when projects exist', () => {
   test('Expect selecting a project pre-fills session name', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-app');
@@ -2233,7 +2233,7 @@ describe('when projects exist', () => {
   test('Expect createAgentSandbox called with template id', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
@@ -2248,7 +2248,7 @@ describe('when projects exist', () => {
   test('Expect createAgentSandbox called without template when None selected', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
     await fireEvent.click(screen.getByRole('option', { name: /None/ }));
 
@@ -2267,7 +2267,7 @@ describe('when projects exist', () => {
   test('Expect selecting a project populates draft skill ids', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedSkillIds).toEqual(['kubernetes']);
@@ -2276,7 +2276,7 @@ describe('when projects exist', () => {
   test('Expect selecting a project populates draft MCP ids', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedMcpIds).toEqual(['mcp-github']);
@@ -2285,7 +2285,7 @@ describe('when projects exist', () => {
   test('Expect selecting a project populates draft secret ids', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedSecretIds).toEqual(['github-token']);
@@ -2294,7 +2294,7 @@ describe('when projects exist', () => {
   test('Expect selecting a project maps deny network with custom hosts to blocked mode', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedNetwork).toBe('blocked');
@@ -2304,7 +2304,7 @@ describe('when projects exist', () => {
   test('Expect clearing project resets draft fields', async () => {
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
     expect(wizard.draft.selectedProjectId).toBe('my-app');
 
@@ -2326,7 +2326,7 @@ describe('when projects exist', () => {
 
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
     expect(wizard.draft.selectedSkillIds).toEqual(['kubernetes']);
     expect(wizard.draft.selectedMcpIds).toEqual(['mcp-github']);
@@ -2352,7 +2352,7 @@ describe('project filesystem mapping', () => {
     setProjects([openNetProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedNetwork).toBe('registries');
@@ -2368,7 +2368,7 @@ describe('project filesystem mapping', () => {
     setProjects([blockedProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedNetwork).toBe('blocked');
@@ -2383,7 +2383,7 @@ describe('project filesystem mapping', () => {
     setProjects([registryProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedNetwork).toBe('registries');
@@ -2399,7 +2399,7 @@ describe('project filesystem mapping', () => {
     setProjects([customHostsProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedNetwork).toBe('blocked');
@@ -2415,7 +2415,7 @@ describe('project filesystem mapping', () => {
     setProjects([customHostsProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     for (let i = 0; i < 4; i++) {
@@ -2435,7 +2435,7 @@ describe('project filesystem mapping', () => {
     setProjects([registryProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     for (let i = 0; i < 4; i++) {
@@ -2455,7 +2455,7 @@ describe('project filesystem mapping', () => {
     setProjects([homeProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedFileAccess).toBe('custom');
@@ -2471,7 +2471,7 @@ describe('project filesystem mapping', () => {
     setProjects([rootProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedFileAccess).toBe('custom');
@@ -2490,7 +2490,7 @@ describe('project filesystem mapping', () => {
     setProjects([customProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedFileAccess).toBe('custom');
@@ -2506,7 +2506,7 @@ describe('project filesystem mapping', () => {
     setProjects([noMountProject]);
     render(AgentSandboxCreate);
 
-    await fireEvent.click(screen.getByRole('button', { name: /Saved project/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
     expect(wizard.draft.selectedFileAccess).toBe('workspace');

@@ -174,7 +174,7 @@ async function handleAnalyze(): Promise<void> {
 }
 
 function cancel(): void {
-  handleNavigation({ page: NavigationPage.PROJECTS });
+  handleNavigation({ page: NavigationPage.TEMPLATES });
 }
 
 async function createProject(): Promise<void> {
@@ -190,7 +190,7 @@ async function createProject(): Promise<void> {
       folder = result.folder;
     } else {
       if (!analysis) {
-        throw new Error('Please analyze the selected working directory before creating the project.');
+        throw new Error('Please analyze the selected working directory before creating the template.');
       }
       folder = analysis.folder;
     }
@@ -206,10 +206,10 @@ async function createProject(): Promise<void> {
       filesystem: { mode: 'project', mounts: [] },
       network: { mode: 'allow' },
     });
-    toast.success(`Project "${projectName}" created successfully`);
-    handleNavigation({ page: NavigationPage.PROJECTS });
+    toast.success(`Template "${projectName}" created successfully`);
+    handleNavigation({ page: NavigationPage.TEMPLATES });
   } catch (err: unknown) {
-    console.error('Failed to create project', err);
+    console.error('Failed to create template', err);
     error = err instanceof Error ? err.message : String(err);
   } finally {
     creating = false;
@@ -217,7 +217,7 @@ async function createProject(): Promise<void> {
 }
 </script>
 
-<FormPage title="New Project">
+<FormPage title="New Template">
   {#snippet content()}
     <div class="px-5 pb-5 min-w-full">
       <div class="bg-(--pd-content-card-bg) py-6">
@@ -225,7 +225,7 @@ async function createProject(): Promise<void> {
 
           <!-- Page header -->
           <div class="mb-2">
-            <h1 class="text-2xl font-bold text-(--pd-modal-text) mb-1">New Project</h1>
+            <h1 class="text-2xl font-bold text-(--pd-modal-text) mb-1">New Template</h1>
             <p class="text-sm text-(--pd-content-card-text) opacity-70 max-w-2xl leading-relaxed">
               Point Kaiden to a local working directory or a git repository, and we'll analyze your project automatically.
             </p>
@@ -289,7 +289,7 @@ async function createProject(): Promise<void> {
                   {#if creating}
                     {isGitSource ? 'Cloning & Creating...' : 'Creating...'}
                   {:else}
-                    Create Project
+                    Create Template
                   {/if}
                 </Button>
               {:else}

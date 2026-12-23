@@ -193,14 +193,14 @@ export const handleNavigation = (request: InferredNavigationRequest<NavigationPa
     case NavigationPage.SECRET_VAULT_DETAILS:
       router.goto(`/preferences/secret-vault/${encodeURIComponent(request.parameters.id)}/summary`);
       break;
-    case NavigationPage.PROJECTS:
-      router.goto('/projects');
+    case NavigationPage.TEMPLATES:
+      router.goto('/templates');
       break;
-    case NavigationPage.PROJECT_DETAILS:
-      router.goto(`/projects/${encodeURIComponent(request.parameters.id)}/overview`);
+    case NavigationPage.TEMPLATE_DETAILS:
+      router.goto(`/templates/${encodeURIComponent(request.parameters.id)}/overview`);
       break;
-    case NavigationPage.PROJECT_CREATE:
-      router.goto('/projects/create');
+    case NavigationPage.TEMPLATE_CREATE:
+      router.goto('/templates/create');
       break;
     case NavigationPage.MODELS:
       router.goto('/preferences/models');

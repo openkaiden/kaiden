@@ -82,11 +82,11 @@ export interface NavigationParameters {
   };
   [NavigationPage.MODELS]: never;
   [NavigationPage.SEMANTIC_ROUTERS]: never;
-  [NavigationPage.PROJECTS]: never;
-  [NavigationPage.PROJECT_DETAILS]: {
+  [NavigationPage.TEMPLATES]: never;
+  [NavigationPage.TEMPLATE_DETAILS]: {
     id: string;
   };
-  [NavigationPage.PROJECT_CREATE]: never;
+  [NavigationPage.TEMPLATE_CREATE]: never;
   [NavigationPage.ACP_SESSIONS]: never;
   [NavigationPage.ACP_SESSION_CREATE]: never;
   [NavigationPage.ACP_SESSION_DETAILS]: {

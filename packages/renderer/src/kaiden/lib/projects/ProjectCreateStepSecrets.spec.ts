@@ -103,7 +103,7 @@ describe('checklist panel', () => {
     await expandCustomize();
 
     expect(screen.getByText('Secret Vault')).toBeInTheDocument();
-    expect(screen.getByText('Select secrets from your vault to make available in this project')).toBeInTheDocument();
+    expect(screen.getByText('Select secrets from your vault to make available in this template')).toBeInTheDocument();
   });
 
   test('renders secret items with names and type/description', async () => {

@@ -29,10 +29,10 @@ export function createNavigationProjectsEntry(): NavigationRegistryEntry {
   });
 
   const registry: NavigationRegistryEntry = {
-    name: 'Projects',
+    name: 'Templates',
     icon: { faIcon: { definition: faFolderOpen, size: 'lg' } },
-    link: '/projects',
-    tooltip: 'Projects',
+    link: '/templates',
+    tooltip: 'Templates',
     type: 'entry',
     get counter() {
       return count;
