@@ -2937,6 +2937,81 @@ describe('agent session lifecycle', () => {
       expect(webContents.send).toHaveBeenCalledWith('agent-sandbox:terminal-onData', 10, 'agent ready');
       expect(mock.session.write).toHaveBeenCalledTimes(1);
     });
+
+    // creation is paused on its first upload, after the sandbox became ready; the sandbox is then listed
+    async function startCreationPausedOnUpload(): Promise<{
+      creation: Promise<unknown>;
+      finishUpload: (error?: Error) => void;
+    }> {
+      let finishUpload: (error?: Error) => void = () => {};
+      vi.mocked(openshellSdkFileTransfer.uploadToSandbox).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            finishUpload = (error?: Error): void => (error ? reject(error) : resolve());
+          }),
+      );
+      const creation = manager.create(options);
+      await vi.waitFor(() => expect(openshellSdkFileTransfer.uploadToSandbox).toHaveBeenCalled());
+      mockSdkListSandboxes([
+        {
+          id: 'ws-created',
+          name: 'my-sandbox',
+          phase: 'ready',
+          labels: { [AGENT_LABEL]: 'claude' },
+          resourceVersion: '1',
+        },
+      ]);
+      vi.mocked(agentRegistry.getAgent).mockResolvedValue(mockAgent);
+      return { creation, finishUpload };
+    }
+
+    test.each([
+      'agent',
+      'shell',
+    ] as const)('opening the %s terminal before the creation finished waits for it', async kind => {
+      const { creation, finishUpload } = await startCreationPausedOnUpload();
+
+      const terminal = getTerminalHandler()({}, 'ws-created', 10, kind);
+      await new Promise(r => setTimeout(r, 0));
+      expect(sdkSandbox.execInteractive).not.toHaveBeenCalled();
+
+      finishUpload();
+      await creation;
+
+      await expect(terminal).resolves.toBe(10);
+      const execOrder = vi.mocked(sdkSandbox.execInteractive).mock.invocationCallOrder;
+      expect(vi.mocked(openshellSdkFileTransfer.uploadToSandbox).mock.invocationCallOrder.at(-1)).toBeLessThan(
+        Math.min(...execOrder),
+      );
+      // the agent session is started once, by the creation
+      expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(kind === 'agent' ? 1 : 2);
+    });
+
+    test('a terminal opened before the creation failed rejects without starting the agent', async () => {
+      const { creation, finishUpload } = await startCreationPausedOnUpload();
+
+      const terminal = getTerminalHandler()({}, 'ws-created', 10);
+      await new Promise(r => setTimeout(r, 0));
+      finishUpload(new Error('upload failed'));
+
+      await expect(creation).rejects.toThrow('upload failed');
+      await expect(terminal).rejects.toThrow('creation of sandbox "my-sandbox" failed');
+      expect(sdkSandbox.execInteractive).not.toHaveBeenCalled();
+    });
+
+    test('attachAgentTerminal waits for the creation before attaching to the agent', async () => {
+      const { creation, finishUpload } = await startCreationPausedOnUpload();
+
+      const terminal = manager.attachAgentTerminal('my-sandbox', 'kaiden', { onData: vi.fn(), onEnd: vi.fn() });
+      await new Promise(r => setTimeout(r, 0));
+      expect(sdkSandbox.execInteractive).not.toHaveBeenCalled();
+
+      finishUpload();
+      await creation;
+
+      assert(await terminal);
+      expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
+    });
   });
 
   test('shell terminal opens a plain shell without starting the agent', async () => {
