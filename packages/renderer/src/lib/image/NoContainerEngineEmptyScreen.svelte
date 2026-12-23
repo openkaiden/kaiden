@@ -8,7 +8,7 @@ function gotoResourcesPage(): void {
 }
 
 function gotoExtensionsPage(): void {
-  router.goto('/extensions/');
+  router.goto('/preferences/extensions');
 }
 </script>
 

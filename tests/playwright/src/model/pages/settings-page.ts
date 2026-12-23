@@ -21,6 +21,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { ResourceId } from '/@/model/core/types';
 import { PROVIDERS, TIMEOUTS } from '/@/model/core/types';
 import { SettingsCodingAgentsPage } from '/@/model/pages/settings-coding-agents-tab-page';
+import { SettingsExtensionsPage } from '/@/model/pages/settings-extensions-tab-page';
 import { SettingsMcpPage } from '/@/model/pages/settings-mcp-tab-page';
 import { SettingsModelsPage } from '/@/model/pages/settings-models-tab-page';
 import { SettingsSecretVaultPage } from '/@/model/pages/settings-secret-vault-tab-page';
@@ -41,6 +42,7 @@ export class SettingsPage extends BasePage {
   readonly modelsTab: Locator;
   readonly skillsTab: Locator;
   readonly secretVaultTab: Locator;
+  readonly extensionsTab: Locator;
   readonly preferencesTab: Locator;
   private readonly tabs: Locator[];
 
@@ -55,6 +57,7 @@ export class SettingsPage extends BasePage {
     this.modelsTab = sidebar.getByRole('link', { name: 'Models' });
     this.skillsTab = sidebar.getByRole('link', { name: 'Skills' });
     this.secretVaultTab = sidebar.getByRole('link', { name: 'Secret Vault' });
+    this.extensionsTab = sidebar.getByRole('link', { name: 'Extension Catalog' });
     this.preferencesTab = sidebar.getByRole('link', { name: 'Preferences' });
     this.tabs = [
       this.resourcesTab,
@@ -65,6 +68,7 @@ export class SettingsPage extends BasePage {
       this.modelsTab,
       this.skillsTab,
       this.secretVaultTab,
+      this.extensionsTab,
       this.preferencesTab,
     ];
   }
@@ -82,6 +86,7 @@ export class SettingsPage extends BasePage {
     await expect(this.modelsTab).toBeVisible({ timeout: TIMEOUTS.SHORT });
     await expect(this.skillsTab).toBeVisible({ timeout: TIMEOUTS.SHORT });
     await expect(this.secretVaultTab).toBeVisible({ timeout: TIMEOUTS.SHORT });
+    await expect(this.extensionsTab).toBeVisible({ timeout: TIMEOUTS.SHORT });
     await expect(this.preferencesTab).toBeVisible({ timeout: TIMEOUTS.SHORT });
   }
 
@@ -119,6 +124,10 @@ export class SettingsPage extends BasePage {
 
   async openSecretVault(): Promise<SettingsSecretVaultPage> {
     return this.openTab(this.secretVaultTab, SettingsSecretVaultPage);
+  }
+
+  async openExtensions(): Promise<SettingsExtensionsPage> {
+    return this.openTab(this.extensionsTab, SettingsExtensionsPage);
   }
 
   getAllTabs(): Locator[] {

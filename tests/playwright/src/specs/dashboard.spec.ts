@@ -33,5 +33,8 @@ test.describe
       for (const link of allLinks) {
         await expect(link).toBeVisible({ timeout: TIMEOUTS.DEFAULT });
       }
+
+      // Extensions lives under Settings, not in the main navigation bar
+      await expect(navigationBar.getExtensionsNavLink()).toHaveCount(0);
     });
   });

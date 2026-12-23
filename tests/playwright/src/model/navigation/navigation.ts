@@ -21,15 +21,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { builtInExtensions, ExtensionStatus } from '/@/model/core/types';
 import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
 import type { BasePage } from '/@/model/pages/base-page';
-import { ExtensionsPage } from '/@/model/pages/extensions-page';
 import { KnowledgePage } from '/@/model/pages/knowledge-page';
+import type { SettingsExtensionsPage } from '/@/model/pages/settings-extensions-tab-page';
 import { SettingsPage } from '/@/model/pages/settings-page';
 
 export class NavigationBar {
   readonly page: Page;
   readonly navigationLocator: Locator;
   readonly knowledgesLink: Locator;
-  readonly extensionsLink: Locator;
   readonly sandboxesLink: Locator;
   readonly settingsLink: Locator;
   private readonly links: Locator[];
@@ -38,16 +37,20 @@ export class NavigationBar {
     this.page = page;
     this.navigationLocator = this.page.getByRole('navigation', { name: 'AppNavigation' });
     this.knowledgesLink = this.navigationLocator.getByRole('link', { name: 'Knowledges', exact: true });
-    this.extensionsLink = this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
     this.sandboxesLink = this.navigationLocator.getByRole('link', { name: 'Sandboxes', exact: true });
     this.settingsLink = this.navigationLocator.getByRole('link', { name: 'Settings', exact: true });
     // Knowledges link is conditionally hidden when no RAG/chunk providers exist,
     // so it is excluded from the always-visible links list.
-    this.links = [this.extensionsLink, this.sandboxesLink, this.settingsLink];
+    this.links = [this.sandboxesLink, this.settingsLink];
   }
 
   getAllLinks(): Locator[] {
     return this.links;
+  }
+
+  // Extensions lives under Settings: this link is expected to be absent from the main navigation bar
+  getExtensionsNavLink(): Locator {
+    return this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
   }
 
   private async navigateTo<T extends BasePage>(link: Locator, PageClass: new (page: Page) => T): Promise<T> {
@@ -74,8 +77,9 @@ export class NavigationBar {
     return pageInstance;
   }
 
-  async navigateToExtensionsPage(): Promise<ExtensionsPage> {
-    return this.navigateTo(this.extensionsLink, ExtensionsPage);
+  async navigateToExtensionsPage(): Promise<SettingsExtensionsPage> {
+    const settingsPage = await this.navigateToSettingsPage();
+    return settingsPage.openExtensions();
   }
 
   async ensureExtensionsRunning(): Promise<void> {

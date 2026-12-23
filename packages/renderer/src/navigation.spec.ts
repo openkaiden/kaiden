@@ -305,7 +305,7 @@ test(`Test navigationHandle for ${NavigationPage.EXTENSIONS_CATALOG}`, () => {
   });
 
   expect(vi.mocked(router.goto)).toHaveBeenCalledWith(
-    '/extensions?screen=catalog&searchTerm=not%3Ainstalled%20category%3Afoo%20keyword%3Abar%20red%20hat',
+    '/preferences/extensions?screen=catalog&searchTerm=not%3Ainstalled%20category%3Afoo%20keyword%3Abar%20red%20hat',
   );
 });
 

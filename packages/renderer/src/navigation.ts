@@ -155,7 +155,9 @@ export const handleNavigation = (request: InferredNavigationRequest<NavigationPa
       router.goto('/networks/create');
       break;
     case NavigationPage.EXTENSIONS_CATALOG:
-      router.goto(`/extensions?screen=catalog&searchTerm=${encodeURIComponent(request.parameters.searchTerm ?? '')}`);
+      router.goto(
+        `/preferences/extensions?screen=catalog&searchTerm=${encodeURIComponent(request.parameters.searchTerm ?? '')}`,
+      );
       break;
     case NavigationPage.MCP_DETAILS:
       router.goto(`/preferences/mcps/${encodeURIComponent(request.parameters.id)}/summary`);

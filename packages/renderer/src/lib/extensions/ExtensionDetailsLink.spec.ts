@@ -68,7 +68,7 @@ test('Expect to have link with displayIcon', async () => {
   await fireEvent.click(detailsButton);
 
   // expect the router to be called
-  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/extensions/details/myId/');
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/extensions/details/myId/');
 });
 
 test('Expect to have link with spaces', async () => {
@@ -97,5 +97,5 @@ test('Expect to have link with spaces', async () => {
   await fireEvent.click(detailsButton);
 
   // expect the router to be called
-  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/extensions/details/my%20Id%20with%20spaces/');
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/extensions/details/my%20Id%20with%20spaces/');
 });

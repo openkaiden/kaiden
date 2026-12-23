@@ -56,12 +56,12 @@ onDestroy(() => {
 // receive events from main process to install a new extension
 window.events?.receive('install-extension:from-id', (extensionId: unknown) => {
   const action = async (): Promise<void> => {
-    const redirectPage = `/extensions/details/${extensionId}`;
+    const redirectPage = `/preferences/extensions/details/${extensionId}`;
     // need to open the extension page
     await tick();
     router.goto(redirectPage);
     // make sure the last page is set to the extensions page so breadcrumb will be correct
-    lastPage.set({ name: 'Extensions', path: '/extensions' });
+    lastPage.set({ name: 'Extension Catalog', path: '/preferences/extensions' });
   };
 
   if (!systemReady) {

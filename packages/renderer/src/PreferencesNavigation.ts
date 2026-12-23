@@ -22,6 +22,7 @@ import {
   faCubes,
   faKey,
   faLink,
+  faPuzzlePiece,
   faServer,
   faShield,
   faTerminal,
@@ -64,6 +65,7 @@ export const settingsNavigationEntries: SettingsNavItemConfig[] = [
       { title: 'Secret Vault', href: '/preferences/secret-vault', visible: true, icon: faKey },
     ],
   },
+  { title: 'Extension Catalog', href: '/preferences/extensions', visible: true, icon: faPuzzlePiece },
   {
     title: 'OpenShell',
     href: '/preferences/openshell',

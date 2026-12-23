@@ -26,7 +26,7 @@ import { BasePage } from './base-page';
 import { ExtensionsInstalledPage } from './extensions-installed-tab-page';
 import { InstallCustomExtensionModal } from './install-custom-extension-modal';
 
-export class ExtensionsPage extends BasePage {
+export class SettingsExtensionsPage extends BasePage {
   readonly searchField: Locator;
   readonly installedTab: Locator;
   readonly catalogTab: Locator;
