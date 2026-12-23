@@ -209,7 +209,7 @@ async function createProject(): Promise<void> {
     toast.success(`Template "${projectName}" created successfully`);
     handleNavigation({ page: NavigationPage.TEMPLATES });
   } catch (err: unknown) {
-    console.error('Failed to create project', err);
+    console.error('Failed to create template', err);
     error = err instanceof Error ? err.message : String(err);
   } finally {
     creating = false;
