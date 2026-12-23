@@ -20,6 +20,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { ResourceId } from '/@/model/core/types';
 import { PROVIDERS, TIMEOUTS } from '/@/model/core/types';
+import { KnowledgePage } from '/@/model/pages/knowledge-page';
 import { SettingsCodingAgentsPage } from '/@/model/pages/settings-coding-agents-tab-page';
 import { SettingsMcpPage } from '/@/model/pages/settings-mcp-tab-page';
 import { SettingsModelsPage } from '/@/model/pages/settings-models-tab-page';
@@ -41,6 +42,7 @@ export class SettingsPage extends BasePage {
   readonly modelsTab: Locator;
   readonly skillsTab: Locator;
   readonly secretVaultTab: Locator;
+  readonly knowledgesTab: Locator;
   readonly preferencesTab: Locator;
   private readonly tabs: Locator[];
 
@@ -55,7 +57,10 @@ export class SettingsPage extends BasePage {
     this.modelsTab = sidebar.getByRole('link', { name: 'Models' });
     this.skillsTab = sidebar.getByRole('link', { name: 'Skills' });
     this.secretVaultTab = sidebar.getByRole('link', { name: 'Secret Vault' });
+    this.knowledgesTab = sidebar.getByRole('link', { name: 'Knowledges' });
     this.preferencesTab = sidebar.getByRole('link', { name: 'Preferences' });
+    // Knowledges tab is conditionally hidden when no RAG/chunk providers exist,
+    // so it is excluded from the always-visible tabs list.
     this.tabs = [
       this.resourcesTab,
       this.cliTab,
@@ -119,6 +124,10 @@ export class SettingsPage extends BasePage {
 
   async openSecretVault(): Promise<SettingsSecretVaultPage> {
     return this.openTab(this.secretVaultTab, SettingsSecretVaultPage);
+  }
+
+  async openKnowledges(): Promise<KnowledgePage> {
+    return this.openTab(this.knowledgesTab, KnowledgePage);
   }
 
   getAllTabs(): Locator[] {

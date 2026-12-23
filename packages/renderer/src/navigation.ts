@@ -173,10 +173,10 @@ export const handleNavigation = (request: InferredNavigationRequest<NavigationPa
       router.goto(`/preferences/skills/${encodeURIComponent(request.parameters.name)}/summary`);
       break;
     case NavigationPage.RAG_ENVIRONMENTS:
-      router.goto('/rag-environments/');
+      router.goto('/preferences/rag-environments');
       break;
     case NavigationPage.RAG_ENVIRONMENT_DETAILS:
-      router.goto(`/rag-environments/${encodeURIComponent(request.parameters.name)}/summary`);
+      router.goto(`/preferences/rag-environments/${encodeURIComponent(request.parameters.name)}/summary`);
       break;
     case NavigationPage.SKILLS:
       router.goto('/preferences/skills');

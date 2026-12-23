@@ -28,7 +28,6 @@ import { SettingsPage } from '/@/model/pages/settings-page';
 export class NavigationBar {
   readonly page: Page;
   readonly navigationLocator: Locator;
-  readonly knowledgesLink: Locator;
   readonly extensionsLink: Locator;
   readonly sandboxesLink: Locator;
   readonly settingsLink: Locator;
@@ -37,12 +36,9 @@ export class NavigationBar {
   constructor(page: Page) {
     this.page = page;
     this.navigationLocator = this.page.getByRole('navigation', { name: 'AppNavigation' });
-    this.knowledgesLink = this.navigationLocator.getByRole('link', { name: 'Knowledges', exact: true });
     this.extensionsLink = this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
     this.sandboxesLink = this.navigationLocator.getByRole('link', { name: 'Sandboxes', exact: true });
     this.settingsLink = this.navigationLocator.getByRole('link', { name: 'Settings', exact: true });
-    // Knowledges link is conditionally hidden when no RAG/chunk providers exist,
-    // so it is excluded from the always-visible links list.
     this.links = [this.extensionsLink, this.sandboxesLink, this.settingsLink];
   }
 
@@ -60,10 +56,11 @@ export class NavigationBar {
   }
 
   async navigateToKnowledgePage(): Promise<KnowledgePage> {
-    // Knowledges link may be hidden when no RAG/chunk providers are registered.
-    // Fall back to the application's navigation event when the link is not visible.
-    if (await this.knowledgesLink.isVisible().catch(() => false)) {
-      return this.navigateTo(this.knowledgesLink, KnowledgePage);
+    const settingsPage = await this.navigateToSettingsPage();
+    // Knowledges tab may be hidden when no RAG/chunk providers are registered.
+    // Fall back to the application's navigation event when the tab is not visible.
+    if (await settingsPage.knowledgesTab.isVisible().catch(() => false)) {
+      return settingsPage.openKnowledges();
     }
     await this.page.evaluate(() => {
       const events = (window as unknown as { events: { send(channel: string, data: unknown): void } }).events;

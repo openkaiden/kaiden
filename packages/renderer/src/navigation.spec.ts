@@ -327,6 +327,18 @@ test(`Test navigationHandle for ${NavigationPage.SEMANTIC_ROUTERS}`, () => {
   expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/models/semantic-routers');
 });
 
+test(`Test navigationHandle for ${NavigationPage.RAG_ENVIRONMENTS}`, () => {
+  handleNavigation({ page: NavigationPage.RAG_ENVIRONMENTS });
+
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/rag-environments');
+});
+
+test(`Test navigationHandle for ${NavigationPage.RAG_ENVIRONMENT_DETAILS}`, () => {
+  handleNavigation({ page: NavigationPage.RAG_ENVIRONMENT_DETAILS, parameters: { name: 'my docs' } });
+
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/rag-environments/my%20docs/summary');
+});
+
 test(`Test navigationHandle for ${NavigationPage.SKILL_CREATE}`, () => {
   handleNavigation({ page: NavigationPage.SKILL_CREATE });
 

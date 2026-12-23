@@ -20,6 +20,7 @@ import type { IconDefinition } from '@fortawesome/free-regular-svg-icons';
 import {
   faBrain,
   faCubes,
+  faFileLines,
   faKey,
   faLink,
   faServer,
@@ -29,10 +30,12 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { Component } from 'svelte';
 
+import { hasKnowledgeProviders } from '/@/kaiden/lib/rag/rag-environment-utils';
 import CLIToolsIcon from '/@/lib/images/CLIToolsIcon.svelte';
 import MCPIcon from '/@/lib/images/MCPIcon.svelte';
 import ProxyIcon from '/@/lib/images/ProxyIcon.svelte';
 import ResourcesIcon from '/@/lib/images/ResourcesIcon.svelte';
+import type { ProviderInfo } from '/@api/provider-info';
 
 export interface NavItem {
   id: string;
@@ -43,6 +46,8 @@ export interface SettingsNavItemConfig {
   title: string;
   href: string;
   visible?: boolean;
+  /** When set, a child entry is only displayed if the installed providers satisfy this condition */
+  isSupported?: (providerInfos: ProviderInfo[]) => boolean;
   icon?: IconDefinition | Component | string;
   children?: Omit<SettingsNavItemConfig, 'children'>[];
   expanded?: boolean;
@@ -62,6 +67,13 @@ export const settingsNavigationEntries: SettingsNavItemConfig[] = [
       { title: 'Models', href: '/preferences/models', visible: true, icon: faCubes },
       { title: 'Skills', href: '/preferences/skills', visible: true, icon: faWrench },
       { title: 'Secret Vault', href: '/preferences/secret-vault', visible: true, icon: faKey },
+      {
+        title: 'Knowledges',
+        href: '/preferences/rag-environments',
+        visible: true,
+        icon: faFileLines,
+        isSupported: hasKnowledgeProviders,
+      },
     ],
   },
   {

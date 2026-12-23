@@ -6,6 +6,8 @@ import MCPDetails from '/@/kaiden/lib/mcp/MCPDetails.svelte';
 import McpServerList from '/@/kaiden/lib/mcp/MCPServerList.svelte';
 import ModelsCatalog from '/@/kaiden/lib/models/ModelsCatalog.svelte';
 import SemanticRouterCreate from '/@/kaiden/lib/models/SemanticRouterCreate.svelte';
+import RAGEnvironmentDetails from '/@/kaiden/lib/rag/RAGEnvironmentDetails.svelte';
+import RAGEnvironmentList from '/@/kaiden/lib/rag/RAGEnvironmentList.svelte';
 import SecretVaultCreate from '/@/kaiden/lib/secret-vault/SecretVaultCreate.svelte';
 import SecretVaultDetails from '/@/kaiden/lib/secret-vault/SecretVaultDetails.svelte';
 import SecretVaultList from '/@/kaiden/lib/secret-vault/SecretVaultList.svelte';
@@ -136,6 +138,14 @@ onMount(async () => {
     </Route>
     <Route path="/:id/*" let:meta breadcrumb="Secret Details" navigationHint="details">
       <SecretVaultDetails id={decodeURIComponent(meta.params.id)} />
+    </Route>
+  </Route>
+  <Route path="/rag-environments/*" breadcrumb="Knowledge Databases" navigationHint="root" firstmatch>
+    <Route path="/" breadcrumb="Knowledge Databases" navigationHint="root">
+      <RAGEnvironmentList />
+    </Route>
+    <Route path="/:name/*" let:meta breadcrumb="Knowledge Database Details" navigationHint="details">
+      <RAGEnvironmentDetails name={decodeURIComponent(meta.params.name)} />
     </Route>
   </Route>
   <Route path="/kubernetes-contexts" breadcrumb="Kubernetes Contexts">
