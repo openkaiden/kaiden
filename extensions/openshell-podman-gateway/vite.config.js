@@ -33,9 +33,11 @@ const config = {
     alias: {
       '/@/': join(PACKAGE_ROOT, 'src') + '/',
     },
-    // The extension runs in Node.js: bundle the Node builds of dependencies, not the browser builds selected by Vite's
-    // default conditions (https://github.com/vitejs/vite/issues/16444). The browser build of b4a makes tar-stream
-    // write tar headers with empty numeric fields, which the container engine rejects.
+    // Vite's default resolve conditions include 'browser', so packages that ship both a browser and a Node build get
+    // bundled with the browser one (https://github.com/vitejs/vite/issues/16444). This extension runs in Node.js, so
+    // Vite's Node.js (SSR) defaults are used instead: 'browser' is replaced by 'node', and 'development|production' is
+    // Vite's placeholder for the current mode. Without this, tar-stream uses the browser build of its dependency b4a,
+    // writes tar headers with empty numeric fields (mode, uid, size...), and Podman rejects the archive.
     conditions: ['module', 'node', 'development|production'],
   },
   build: {

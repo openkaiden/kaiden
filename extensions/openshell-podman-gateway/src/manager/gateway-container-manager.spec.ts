@@ -31,7 +31,7 @@ import Dockerode from 'dockerode';
 import { Container } from 'inversify';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { AdmissionHookHelper } from '/@/helper/admission-hook-helper';
 import { MachineHelper } from '/@/helper/machine-helper';
@@ -530,15 +530,22 @@ describe('GatewayContainerManager', () => {
     expect(AdmissionHookHelper.prototype.createHookArchive).toHaveBeenCalledWith(HOOK_DIR, '/kaiden-hook');
     expect(Dockerode.Container.prototype.putArchive).toHaveBeenCalledWith(HOOK_ARCHIVE, { path: '/' });
     expect(vi.mocked(Dockerode.Container.prototype.putArchive).mock.contexts).toContain(gateway);
-    const gatewayCreateCall = vi.mocked(Dockerode.prototype.createContainer).mock.calls[1]?.[0];
-    assert(gatewayCreateCall);
-    expect(gatewayCreateCall.Labels).toEqual(
-      expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
+    expect(Dockerode.prototype.createContainer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        Labels: expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
+        HostConfig: expect.objectContaining({
+          Mounts: expect.not.arrayContaining([expect.objectContaining({ Target: '/kaiden-hook' })]),
+        }),
+      }),
     );
-    expect(gatewayCreateCall.HostConfig?.Mounts).not.toContainEqual(
-      expect.objectContaining({ Target: '/kaiden-hook' }),
+    expect(Dockerode.prototype.createContainer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        Labels: expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
+        HostConfig: expect.objectContaining({
+          Mounts: expect.not.arrayContaining([expect.objectContaining({ Source: HOOK_DIR })]),
+        }),
+      }),
     );
-    expect(gatewayCreateCall.HostConfig?.Mounts).not.toContainEqual(expect.objectContaining({ Source: HOOK_DIR }));
   });
 
   test('should not create any container when the admission hook archive cannot be created', async () => {
@@ -1566,10 +1573,13 @@ describe('GatewayContainerManager', () => {
     const gatewayDir = join('/test/storage', 'gateway');
     expect(rm).toHaveBeenCalledWith(gatewayDir, { recursive: true, force: true });
     expect(mkdir).toHaveBeenCalledWith(gatewayDir, { recursive: true });
-    const certCreateCall = vi.mocked(Dockerode.prototype.createContainer).mock.calls[0]?.[0];
-    assert(certCreateCall);
-    expect(certCreateCall.Cmd).toEqual(expect.arrayContaining(['generate-certs']));
-    expect(certCreateCall.HostConfig?.Mounts).toBeUndefined();
+    // HostConfig is matched exactly: the cert container has no Mounts
+    expect(Dockerode.prototype.createContainer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        Cmd: expect.arrayContaining(['generate-certs']),
+        HostConfig: { SecurityOpt: ['label=disable'] },
+      }),
+    );
   });
 
   test('should copy the generated certificates and the admission hook into the gateway container before starting it', async () => {

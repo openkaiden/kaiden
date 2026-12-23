@@ -107,7 +107,7 @@ async function toArchiveEntry(entry: ReadEntry): Promise<ArchiveEntry> {
   return { path: entry.path, type: entry.type, mode: entry.mode, uid: entry.uid, gid: entry.gid, content };
 }
 
-// Reads the archive with node-tar in strict mode, which rejects malformed headers, checksums and truncated data
+// Reads the archive with tar in strict mode, which rejects malformed headers, checksums and truncated data
 async function readArchive(archive: Buffer): Promise<ArchiveEntry[]> {
   const entries: Promise<ArchiveEntry>[] = [];
   const parser = new Parser({
