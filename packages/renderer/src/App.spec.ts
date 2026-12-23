@@ -23,6 +23,7 @@ import { get, writable } from 'svelte/store';
 import { router } from 'tinro';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import AgentSandboxDetails from '/@/kaiden/lib/agent-sandboxes/AgentSandboxDetails.svelte';
 import * as kubernetesNoCurrentContext from '/@/stores/kubernetes-no-current-context';
 
 import App from './App.svelte';
@@ -52,6 +53,7 @@ vi.mock('./lib/welcome/WelcomePage.svelte', () => ({
 }));
 
 vi.mock(import('./PreferencesNavigation.svelte'));
+vi.mock(import('/@/kaiden/lib/agent-sandboxes/AgentSandboxDetails.svelte'));
 
 vi.mock('./lib/context/ContextKey.svelte', () => ({
   default: vi.fn(),
@@ -238,7 +240,7 @@ describe('route persistence across reloads', () => {
     await tick();
     router.goto('/');
     await tick();
-    expect(get(router).url).toBe('/agent-workspaces');
+    expect(get(router).url).toBe('/agent-sandboxes');
     expect(sessionStorage.getItem(LAST_ROUTE_KEY)).toBeNull();
     expect(sessionStorage.getItem(SETTINGS_PAGE_KEY)).toBeNull();
   });
@@ -247,8 +249,18 @@ describe('route persistence across reloads', () => {
     sessionStorage.setItem(LAST_ROUTE_KEY, '/chat/old-id');
     render(App);
     await tick();
-    expect(get(router).url).toBe('/agent-workspaces');
+    expect(get(router).url).toBe('/agent-sandboxes');
     expect(sessionStorage.getItem(LAST_ROUTE_KEY)).toBeNull();
+  });
+
+  test('legacy /agent-workspaces route in sessionStorage is migrated to /agent-sandboxes on startup', async () => {
+    sessionStorage.setItem(LAST_ROUTE_KEY, '/agent-workspaces/sandbox-1/summary');
+    render(App);
+    expect(sessionStorage.getItem(LAST_ROUTE_KEY)).toBe('/agent-sandboxes/sandbox-1/summary');
+
+    router.goto('/');
+    await vi.waitFor(() => expect(get(router).url).toBe('/agent-sandboxes/sandbox-1/summary'));
+    expect(AgentSandboxDetails).toHaveBeenCalled();
   });
 
   test('navigating to a preferences page saves it without overwriting last regular page', async () => {

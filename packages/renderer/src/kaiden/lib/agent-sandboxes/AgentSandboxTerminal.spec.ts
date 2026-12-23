@@ -45,8 +45,8 @@ const workspace: GatewaySandboxes = {
 vi.mock(import('tinro'));
 
 const routerStore = writable({
-  path: '/agent-workspaces/ws-1/terminal-agent',
-  url: '/agent-workspaces/ws-1/terminal-agent',
+  path: '/agent-sandboxes/ws-1/terminal-agent',
+  url: '/agent-sandboxes/ws-1/terminal-agent',
   from: '/',
   query: {} as Record<string, string>,
   hash: '',
@@ -60,7 +60,7 @@ function setRoute(path: string): void {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  setRoute('/agent-workspaces/ws-1/terminal-agent');
+  setRoute('/agent-sandboxes/ws-1/terminal-agent');
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
   vi.mocked(window.getConfigurationValue).mockImplementation(async (key: string) => {
     if (key === 'terminal.integrated.scrollback') {
@@ -153,7 +153,7 @@ test('calls shellInAgentSandbox when sandbox is running', async () => {
 });
 
 test('requests a plain shell when kind is shell and resizes it on its own route', async () => {
-  setRoute('/agent-workspaces/ws-1/terminal-shell');
+  setRoute('/agent-sandboxes/ws-1/terminal-shell');
   openshellSandboxes.set([getWorkspace('Ready')]);
   shellInAgentSandboxMock.mockResolvedValue(42);
 

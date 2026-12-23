@@ -129,7 +129,7 @@ router.subscribe(route => {
 });
 
 function handleResize(): void {
-  if (currentRouterPath === `/agent-workspaces/${encodeURIComponent(workspaceId)}/terminal-${kind}`) {
+  if (currentRouterPath === `/agent-sandboxes/${encodeURIComponent(workspaceId)}/terminal-${kind}`) {
     fitAddon.fit();
     if (sendCallbackId) {
       window

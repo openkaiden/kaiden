@@ -34,7 +34,7 @@ $effect(() => {
 
 function handleCreateWorkspace(current: SandboxTemplateInfo): void {
   initializeDraftFromProject(current);
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACE_CREATE });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOX_CREATE });
 }
 
 function handleRemove(): void {

@@ -84,7 +84,7 @@ test('Expect clicking navigates to sandbox overview page', async () => {
   const button = screen.getByRole('button');
   await fireEvent.click(button);
 
-  expect(router.goto).toHaveBeenCalledWith('/agent-workspaces/sandbox-123/overview');
+  expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes/sandbox-123/overview');
 });
 
 test('Expect navigation URL encodes sandbox ID', async () => {
@@ -98,7 +98,7 @@ test('Expect navigation URL encodes sandbox ID', async () => {
   const button = screen.getByRole('button');
   await fireEvent.click(button);
 
-  expect(router.goto).toHaveBeenCalledWith('/agent-workspaces/sandbox%2Fwith%2Fslashes/overview');
+  expect(router.goto).toHaveBeenCalledWith('/agent-sandboxes/sandbox%2Fwith%2Fslashes/overview');
 });
 
 test('Expect name is displayed with proper styling', () => {
