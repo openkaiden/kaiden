@@ -25,9 +25,9 @@ import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import ProjectDetailsOverview from './ProjectDetailsOverview.svelte';
+import TemplateDetailsOverview from './TemplateDetailsOverview.svelte';
 
-const sampleProject: SandboxTemplateInfo = {
+const sampleTemplate: SandboxTemplateInfo = {
   id: 'my-project',
   name: 'My Project',
   folder: '/home/user/project',
@@ -46,103 +46,103 @@ beforeEach(() => {
 });
 
 test('Expect project name is displayed in info card', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('My Project')).toBeInTheDocument();
 });
 
 test('Expect folder path is displayed', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('/home/user/project')).toBeInTheDocument();
 });
 
 test('Expect skills are listed in skills card', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('code-review')).toBeInTheDocument();
   expect(screen.getByText('testing')).toBeInTheDocument();
 });
 
 test('Expect MCP servers are listed by name', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('My MCP Server')).toBeInTheDocument();
 });
 
 test('Expect MCP server falls back to id when name is not found', () => {
   mcpRemoteServerInfos.set([]);
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('mcp-server-1')).toBeInTheDocument();
 });
 
 test('Expect knowledge bases are listed', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('knowledge-base-1')).toBeInTheDocument();
 });
 
 test('Expect secrets are listed', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('api-key')).toBeInTheDocument();
 });
 
 test('Expect filesystem mount target is displayed', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   expect(screen.getByText('/mnt/data')).toBeInTheDocument();
   expect(screen.getByText('read-only')).toBeInTheDocument();
 });
 
 test('Expect network label is Deny All when mode is deny', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   const networkCard = screen.getByLabelText('Network card');
   expect(networkCard).toHaveTextContent('Deny All');
 });
 
 test('Expect network label is Unrestricted when mode is allow', () => {
-  render(ProjectDetailsOverview, { project: { ...sampleProject, network: { mode: 'allow' } } });
+  render(TemplateDetailsOverview, { template: { ...sampleTemplate, network: { mode: 'allow' } } });
 
   const networkCard = screen.getByLabelText('Network card');
   expect(networkCard).toHaveTextContent('Unrestricted');
 });
 
 test('Expect no skills message when skills array is empty', () => {
-  render(ProjectDetailsOverview, { project: { ...sampleProject, skills: [] } });
+  render(TemplateDetailsOverview, { template: { ...sampleTemplate, skills: [] } });
 
   expect(screen.getByText('No skills configured')).toBeInTheDocument();
 });
 
 test('Expect no MCP servers message when array is empty', () => {
-  render(ProjectDetailsOverview, { project: { ...sampleProject, mcpServers: [] } });
+  render(TemplateDetailsOverview, { template: { ...sampleTemplate, mcpServers: [] } });
 
   expect(screen.getByText('No MCP servers configured')).toBeInTheDocument();
 });
 
 test('Expect no knowledge message when array is empty', () => {
-  render(ProjectDetailsOverview, { project: { ...sampleProject, knowledges: [] } });
+  render(TemplateDetailsOverview, { template: { ...sampleTemplate, knowledges: [] } });
 
   expect(screen.getByText('No knowledge bases configured')).toBeInTheDocument();
 });
 
 test('Expect no secrets message when array is empty', () => {
-  render(ProjectDetailsOverview, { project: { ...sampleProject, secrets: [] } });
+  render(TemplateDetailsOverview, { template: { ...sampleTemplate, secrets: [] } });
 
   expect(screen.getByText('No secrets configured')).toBeInTheDocument();
 });
 
 test('Expect filesystem badge shows Custom when custom mounts exist', () => {
-  render(ProjectDetailsOverview, { project: sampleProject });
+  render(TemplateDetailsOverview, { template: sampleTemplate });
 
   const fsCard = screen.getByLabelText('Filesystem card');
   expect(fsCard).toHaveTextContent('Custom');
 });
 
 test('Expect filesystem badge shows Strict when no mounts', () => {
-  render(ProjectDetailsOverview, { project: { ...sampleProject, filesystem: { mode: 'allow', mounts: [] } } });
+  render(TemplateDetailsOverview, { template: { ...sampleTemplate, filesystem: { mode: 'allow', mounts: [] } } });
 
   const fsCard = screen.getByLabelText('Filesystem card');
   expect(fsCard).toHaveTextContent('Strict');

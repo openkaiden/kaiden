@@ -21,17 +21,17 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import ProjectCreateStepReview from './ProjectCreateStepReview.svelte';
+import TemplateCreateStepReview from './TemplateCreateStepReview.svelte';
 
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test('project description supports editing multiline text', async () => {
-  render(ProjectCreateStepReview, {
+test('template description supports editing multiline text', async () => {
+  render(TemplateCreateStepReview, {
     analysis: undefined,
-    projectName: 'My project',
-    projectDescription: 'Initial description',
+    templateName: 'My project',
+    templateDescription: 'Initial description',
   });
 
   const description = screen.getByRole('textbox', { name: 'Description' });

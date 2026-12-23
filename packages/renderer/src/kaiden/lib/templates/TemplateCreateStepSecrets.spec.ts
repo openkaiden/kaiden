@@ -26,7 +26,7 @@ import * as secretVaultStore from '/@/kaiden/stores/secret-vault';
 import { handleNavigation } from '/@/navigation';
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 
-import ProjectCreateStepSecrets from './ProjectCreateStepSecrets.svelte';
+import TemplateCreateStepSecrets from './TemplateCreateStepSecrets.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/secret-vault'));
@@ -48,7 +48,7 @@ beforeEach(() => {
 
 describe('summary card', () => {
   test('shows all-included message when all secrets selected', () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: ['github-token', 'anthropic-key'],
     });
 
@@ -57,7 +57,7 @@ describe('summary card', () => {
   });
 
   test('shows partial count when not all secrets selected', () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: ['github-token'],
     });
 
@@ -68,7 +68,7 @@ describe('summary card', () => {
   test('shows empty vault message when no secrets exist', () => {
     vi.mocked(secretVaultStore).secretVaultInfos = writable<readonly SecretVaultInfo[]>([]);
 
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: [],
     });
 
@@ -79,7 +79,7 @@ describe('summary card', () => {
   test('clicking Create a secret link navigates to secret vault', async () => {
     vi.mocked(secretVaultStore).secretVaultInfos = writable<readonly SecretVaultInfo[]>([]);
 
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: [],
     });
 
@@ -96,7 +96,7 @@ describe('checklist panel', () => {
   }
 
   test('renders Secret Vault panel with correct title and subtitle after expanding', async () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: SAMPLE_SECRETS.map(s => s.id),
     });
 
@@ -107,7 +107,7 @@ describe('checklist panel', () => {
   });
 
   test('renders secret items with names and type/description', async () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: SAMPLE_SECRETS.map(s => s.id),
     });
 
@@ -122,7 +122,7 @@ describe('checklist panel', () => {
   test('renders empty message when no secrets available', async () => {
     vi.mocked(secretVaultStore).secretVaultInfos = writable<readonly SecretVaultInfo[]>([]);
 
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: [],
     });
 
@@ -132,7 +132,7 @@ describe('checklist panel', () => {
   });
 
   test('displays Open Vault button after expanding', async () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: SAMPLE_SECRETS.map(s => s.id),
     });
 
@@ -142,7 +142,7 @@ describe('checklist panel', () => {
   });
 
   test('clicking Open Vault navigates to secret vault', async () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: SAMPLE_SECRETS.map(s => s.id),
     });
 
@@ -153,7 +153,7 @@ describe('checklist panel', () => {
   });
 
   test('toggling a secret updates the footer count', async () => {
-    render(ProjectCreateStepSecrets, {
+    render(TemplateCreateStepSecrets, {
       selectedSecretIds: SAMPLE_SECRETS.map(s => s.id),
     });
 

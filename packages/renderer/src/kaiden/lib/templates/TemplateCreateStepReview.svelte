@@ -9,8 +9,8 @@ import { formatGitUrl } from './git-url-utils';
 
 interface Props {
   analysis: SandboxTemplateAnalysis | undefined;
-  projectName: string;
-  projectDescription: string;
+  templateName: string;
+  templateDescription: string;
   isGitSource?: boolean;
   gitRepoDisplay?: string;
   cloneTo?: string;
@@ -20,8 +20,8 @@ interface Props {
 
 let {
   analysis,
-  projectName = $bindable(),
-  projectDescription = $bindable(),
+  templateName = $bindable(),
+  templateDescription = $bindable(),
   isGitSource = false,
   gitRepoDisplay = '',
   cloneTo = $bindable(''),
@@ -53,7 +53,7 @@ let displayFolder = $derived(analysis?.folder ?? '');
     </label>
     <Input
       id="project-name"
-      bind:value={projectName}
+      bind:value={templateName}
       placeholder="My Template"
       class="w-full"
     />
@@ -66,7 +66,7 @@ let displayFolder = $derived(analysis?.folder ?? '');
     <textarea
       id="project-description"
       rows={3}
-      bind:value={projectDescription}
+      bind:value={templateDescription}
       placeholder="Describe your template..."
       class="w-full field-sizing-content min-h-[3.5lh] rounded-sm text-sm bg-(--pd-input-field-bg) text-(--pd-input-field-focused-text) border border-(--pd-input-field-stroke) p-2 resize-none placeholder:text-(--pd-input-field-placeholder-text) focus:bg-(--pd-input-field-focused-bg) focus:border-(--pd-input-field-hover-stroke) focus:outline-none"
     ></textarea>

@@ -29,7 +29,7 @@ import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import ProjectDetails from './ProjectDetails.svelte';
+import TemplateDetails from './TemplateDetails.svelte';
 
 vi.mock(import('tinro'));
 vi.mock(import('/@/navigation'));
@@ -43,9 +43,9 @@ const routerStore = writable({
   hash: '',
 });
 
-const sampleProject: SandboxTemplateInfo = {
-  id: 'my-project',
-  name: 'My Project',
+const sampleTemplate: SandboxTemplateInfo = {
+  id: 'my-template',
+  name: 'My Template',
   folder: '/home/user/project',
   skills: ['skill-a'],
   mcpServers: ['mcp-1'],
@@ -60,42 +60,42 @@ beforeEach(() => {
   vi.mocked(router).subscribe.mockImplementation(routerStore.subscribe);
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
   vi.mocked(window.removeSandboxTemplate).mockResolvedValue(undefined);
-  sandboxTemplateInfos.set([sampleProject]);
+  sandboxTemplateInfos.set([sampleTemplate]);
 });
 
-test('Expect page title to use project name', () => {
-  render(ProjectDetails, { projectId: 'my-project' });
+test('Expect page title to use template name', () => {
+  render(TemplateDetails, { templateId: 'my-template' });
 
-  expect(screen.getByText('My Project')).toBeInTheDocument();
+  expect(screen.getByText('My Template')).toBeInTheDocument();
 });
 
 test('Expect remove button is rendered', () => {
-  render(ProjectDetails, { projectId: 'my-project' });
+  render(TemplateDetails, { templateId: 'my-template' });
 
   expect(screen.getByRole('button', { name: 'Remove Template' })).toBeInTheDocument();
 });
 
-test('create sandbox initializes the displayed project before navigating', async () => {
-  render(ProjectDetails, { projectId: sampleProject.id });
+test('create sandbox initializes the displayed template before navigating', async () => {
+  render(TemplateDetails, { templateId: sampleTemplate.id });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Create sandbox' }));
 
-  expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleProject);
+  expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleTemplate);
   expect(initializeDraftFromProject).toHaveBeenCalledBefore(vi.mocked(handleNavigation));
   expect(handleNavigation).toHaveBeenCalledExactlyOnceWith({
     page: NavigationPage.AGENT_WORKSPACE_CREATE,
   });
 });
 
-test('create sandbox action is hidden when the project is missing', () => {
+test('create sandbox action is hidden when the template is missing', () => {
   sandboxTemplateInfos.set([]);
-  render(ProjectDetails, { projectId: 'missing-project' });
+  render(TemplateDetails, { templateId: 'missing-template' });
 
   expect(screen.queryByRole('button', { name: 'Create sandbox' })).not.toBeInTheDocument();
 });
 
 test('Expect confirmation dialog shown when remove button clicked', async () => {
-  render(ProjectDetails, { projectId: 'my-project' });
+  render(TemplateDetails, { templateId: 'my-template' });
 
   const removeButton = screen.getByRole('button', { name: 'Remove Template' });
   await fireEvent.click(removeButton);
@@ -103,25 +103,25 @@ test('Expect confirmation dialog shown when remove button clicked', async () => 
   expect(window.showMessageBox).toHaveBeenCalledOnce();
 });
 
-test('Expect project removed and navigated to list when user confirms', async () => {
+test('Expect template removed and navigated to list when user confirms', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
 
-  render(ProjectDetails, { projectId: 'my-project' });
+  render(TemplateDetails, { templateId: 'my-template' });
 
   const removeButton = screen.getByRole('button', { name: 'Remove Template' });
   await fireEvent.click(removeButton);
 
   await waitFor(() => {
-    expect(window.removeSandboxTemplate).toHaveBeenCalledWith('my-project');
+    expect(window.removeSandboxTemplate).toHaveBeenCalledWith('my-template');
   });
 
   expect(router.goto).toHaveBeenCalledWith('/templates');
 });
 
-test('Expect project not removed when user cancels', async () => {
+test('Expect template not removed when user cancels', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
 
-  render(ProjectDetails, { projectId: 'my-project' });
+  render(TemplateDetails, { templateId: 'my-template' });
 
   const removeButton = screen.getByRole('button', { name: 'Remove Template' });
   await fireEvent.click(removeButton);
@@ -130,18 +130,18 @@ test('Expect project not removed when user cancels', async () => {
   expect(router.goto).not.toHaveBeenCalled();
 });
 
-test('Expect empty title when project not found', () => {
+test('Expect empty title when template not found', () => {
   sandboxTemplateInfos.set([]);
 
-  render(ProjectDetails, { projectId: 'missing-project' });
+  render(TemplateDetails, { templateId: 'missing-template' });
 
-  expect(screen.queryByText('My Project')).not.toBeInTheDocument();
+  expect(screen.queryByText('My Template')).not.toBeInTheDocument();
 });
 
-test('Expect empty state when project not found', () => {
+test('Expect empty state when template not found', () => {
   sandboxTemplateInfos.set([]);
 
-  render(ProjectDetails, { projectId: 'missing-project' });
+  render(TemplateDetails, { templateId: 'missing-template' });
 
   expect(screen.getByText('Template not found')).toBeInTheDocument();
 });

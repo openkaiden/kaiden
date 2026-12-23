@@ -14,20 +14,20 @@ import Route from '/@/Route.svelte';
 import { NavigationPage } from '/@api/navigation-page';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import ProjectDetailsOverview from './ProjectDetailsOverview.svelte';
+import TemplateDetailsOverview from './TemplateDetailsOverview.svelte';
 
 interface Props {
-  projectId: string;
+  templateId: string;
 }
 
-let { projectId }: Props = $props();
+let { templateId }: Props = $props();
 
-const project = $derived($sandboxTemplateInfos.find(p => p.id === projectId));
+const template = $derived($sandboxTemplateInfos.find(p => p.id === templateId));
 
 let detailsPage = $state<DetailsPage | undefined>();
 
 $effect(() => {
-  if (!project) {
+  if (!template) {
     detailsPage?.close();
   }
 });
@@ -41,21 +41,21 @@ function handleRemove(): void {
   withConfirmation(
     async () => {
       try {
-        await window.removeSandboxTemplate(projectId);
+        await window.removeSandboxTemplate(templateId);
         router.goto('/templates');
       } catch (error: unknown) {
         console.error('Failed to remove project', error);
       }
     },
-    `remove template ${project?.name ?? projectId}`,
+    `remove template ${template?.name ?? templateId}`,
   );
 }
 </script>
 
-<DetailsPage title={project?.name ?? ''} bind:this={detailsPage}>
+<DetailsPage title={template?.name ?? ''} bind:this={detailsPage}>
   {#snippet actionsSnippet()}
-    {#if project}
-      {@const current = project}
+    {#if template}
+      {@const current = template}
       <ListItemButtonIcon title="Create sandbox" icon={faRocket} onClick={(): void => handleCreateWorkspace(current)} />
     {/if}
     <ListItemButtonIcon
@@ -64,9 +64,9 @@ function handleRemove(): void {
       icon={faTrash} />
   {/snippet}
   {#snippet contentSnippet()}
-    {#if project}
+    {#if template}
       <Route path="/overview" breadcrumb="Overview" navigationHint="tab">
-        <ProjectDetailsOverview {project} />
+        <TemplateDetailsOverview {template} />
       </Route>
     {:else}
       <EmptyScreen title="Template not found" message="This template could not be found" icon={NoLogIcon} />

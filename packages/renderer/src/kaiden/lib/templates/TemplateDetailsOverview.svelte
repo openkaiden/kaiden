@@ -15,12 +15,12 @@ import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 interface Props {
-  project: SandboxTemplateInfo;
+  template: SandboxTemplateInfo;
 }
 
-let { project }: Props = $props();
+let { template }: Props = $props();
 
-const networkLabel = $derived(project.network.mode === 'allow' ? 'Unrestricted' : 'Deny All');
+const networkLabel = $derived(template.network.mode === 'allow' ? 'Unrestricted' : 'Deny All');
 
 function mcpServerName(id: string): string {
   return $mcpRemoteServerInfos.find(s => s.id === id)?.name ?? id;
@@ -35,7 +35,7 @@ function secretType(id: string): string | undefined {
 }
 
 const filesystemBadge = $derived.by((): string => {
-  const mounts = project.filesystem.mounts;
+  const mounts = template.filesystem.mounts;
   if (mounts.length === 0) return 'Strict';
   const hasHomeMnt = mounts.some(m => m.host === '$HOME' || m.target === '$HOME');
   if (hasHomeMnt) return 'Home';
@@ -54,10 +54,10 @@ const filesystemBadge = $derived.by((): string => {
         </div>
         <div class="flex-1 min-w-0">
           <h2 class="text-[15px] font-semibold text-[var(--pd-content-card-header-text)] m-0 mb-0.5">
-            {project.name}
+            {template.name}
           </h2>
           <p class="text-xs text-[var(--pd-content-text)] opacity-60 m-0 font-mono truncate">
-            {project.folder}
+            {template.folder}
           </p>
         </div>
       </div>
@@ -84,19 +84,19 @@ const filesystemBadge = $derived.by((): string => {
         <div class="flex flex-col gap-0.5" aria-label="Skills count">
           <div class="text-[10px] text-[var(--pd-content-text)] opacity-60 uppercase tracking-wider">Skills</div>
           <div class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">
-            {project.skills.length}
+            {template.skills.length}
           </div>
         </div>
         <div class="flex flex-col gap-0.5" aria-label="MCP count">
           <div class="text-[10px] text-[var(--pd-content-text)] opacity-60 uppercase tracking-wider">MCP Servers</div>
           <div class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">
-            {project.mcpServers.length}
+            {template.mcpServers.length}
           </div>
         </div>
         <div class="flex flex-col gap-0.5" aria-label="Secrets count">
           <div class="text-[10px] text-[var(--pd-content-text)] opacity-60 uppercase tracking-wider">Secrets</div>
           <div class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)]">
-            {project.secrets.length}
+            {template.secrets.length}
           </div>
         </div>
       </div>
@@ -113,12 +113,12 @@ const filesystemBadge = $derived.by((): string => {
           </h3>
           <span
             class="text-[11px] font-semibold py-0.5 px-2 rounded-[10px] bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-table-border)] text-[var(--pd-link)]">
-            {project.skills.length}
+            {template.skills.length}
           </span>
         </div>
         <div class="flex flex-col gap-1.5">
-          {#if project.skills.length > 0}
-            {#each project.skills as skill (skill)}
+          {#if template.skills.length > 0}
+            {#each template.skills as skill (skill)}
               <div
                 class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg bg-[var(--pd-content-bg)] border border-transparent overflow-hidden">
                 <div
@@ -143,12 +143,12 @@ const filesystemBadge = $derived.by((): string => {
           </h3>
           <span
             class="text-[11px] font-semibold py-0.5 px-2 rounded-[10px] bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-table-border)] text-[var(--pd-link)]">
-            {project.mcpServers.length}
+            {template.mcpServers.length}
           </span>
         </div>
         <div class="flex flex-col gap-1.5">
-          {#if project.mcpServers.length > 0}
-            {#each project.mcpServers as server (server)}
+          {#if template.mcpServers.length > 0}
+            {#each template.mcpServers as server (server)}
               <div
                 class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg bg-[var(--pd-content-bg)] border border-transparent overflow-hidden">
                 <div
@@ -173,12 +173,12 @@ const filesystemBadge = $derived.by((): string => {
           </h3>
           <span
             class="text-[11px] font-semibold py-0.5 px-2 rounded-[10px] bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-table-border)] text-[var(--pd-link)]">
-            {project.knowledges.length}
+            {template.knowledges.length}
           </span>
         </div>
         <div class="flex flex-col gap-1.5">
-          {#if project.knowledges.length > 0}
-            {#each project.knowledges as knowledge (knowledge)}
+          {#if template.knowledges.length > 0}
+            {#each template.knowledges as knowledge (knowledge)}
               <div
                 class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg bg-[var(--pd-content-bg)] border border-transparent overflow-hidden">
                 <div
@@ -203,12 +203,12 @@ const filesystemBadge = $derived.by((): string => {
           </h3>
           <span
             class="text-[11px] font-semibold py-0.5 px-2 rounded-[10px] bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-table-border)] text-[var(--pd-link)]">
-            {project.secrets.length}
+            {template.secrets.length}
           </span>
         </div>
         <div class="flex flex-col gap-1.5">
-          {#if project.secrets.length > 0}
-            {#each project.secrets as secret (secret)}
+          {#if template.secrets.length > 0}
+            {#each template.secrets as secret (secret)}
               <div
                 class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg bg-[var(--pd-content-bg)] border border-transparent overflow-hidden">
                 <div
@@ -240,8 +240,8 @@ const filesystemBadge = $derived.by((): string => {
           </span>
         </div>
         <div class="flex flex-col gap-1.5">
-          {#if project.filesystem.mounts.length > 0}
-            {#each project.filesystem.mounts as mount (`${mount.host}:${mount.target}`)}
+          {#if template.filesystem.mounts.length > 0}
+            {#each template.filesystem.mounts as mount (`${mount.host}:${mount.target}`)}
               <div
                 class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg bg-[var(--pd-content-bg)] border border-transparent overflow-hidden">
                 <div
