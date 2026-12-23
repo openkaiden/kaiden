@@ -208,6 +208,22 @@ jobs:
 
           echo "Windows ${{ matrix.windows_arch }} artifacts look correct"
 
+      # The release is deleted when any platform fails: keep the installers of each platform that built on the run.
+      # An upload failure must not fail the build, which would delete the release.
+      - name: Upload build artifacts
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kaiden-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.flatpak
+            dist/*.tar.gz
+          if-no-files-found: warn
+          retention-days: 7
+
   release:
     needs: [tag, build]
     name: Release
