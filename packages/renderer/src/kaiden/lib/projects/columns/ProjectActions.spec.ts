@@ -61,10 +61,10 @@ test('remove action retains confirmation and deletes only its project', async ()
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
   vi.mocked(window.removeSandboxTemplate).mockResolvedValue(undefined);
   render(ProjectActions, { object: sampleProject });
-  await fireEvent.click(screen.getByRole('button', { name: 'Remove project' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Remove template' }));
   expect(window.showMessageBox).toHaveBeenCalledExactlyOnceWith({
     title: 'Confirmation',
-    message: 'Are you sure you want to remove project My Project?',
+    message: 'Are you sure you want to remove template My Project?',
     buttons: ['Yes', 'Cancel'],
   });
   await vi.waitFor(() => expect(window.removeSandboxTemplate).toHaveBeenCalledWith(sampleProject.id));
@@ -74,7 +74,7 @@ test('remove action retains confirmation and deletes only its project', async ()
 test('remove action does not delete the project when confirmation is cancelled', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
   render(ProjectActions, { object: sampleProject });
-  await fireEvent.click(screen.getByRole('button', { name: 'Remove project' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Remove template' }));
   expect(window.showMessageBox).toHaveBeenCalledOnce();
   expect(window.removeSandboxTemplate).not.toHaveBeenCalled();
 });

@@ -20,11 +20,14 @@ function handleCreateWorkspace(): void {
 }
 
 function handleRemove(): void {
-  withConfirmation(() => window.removeSandboxTemplate(object.id).catch(console.error), `remove project ${object.name}`);
+  withConfirmation(
+    () => window.removeSandboxTemplate(object.id).catch(console.error),
+    `remove template ${object.name}`,
+  );
 }
 </script>
 
 <div class="flex items-center gap-1">
   <ListItemButtonIcon title="Create sandbox" icon={faRocket} onClick={handleCreateWorkspace} />
-  <ListItemButtonIcon title="Remove project" icon={faTrash} onClick={handleRemove} />
+  <ListItemButtonIcon title="Remove template" icon={faTrash} onClick={handleRemove} />
 </div>
