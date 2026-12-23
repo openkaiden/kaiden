@@ -28,7 +28,7 @@ import type { AgentRegistry } from '/@/plugin/agent-registry.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
-import type { AcpSessionCreateOptions, AcpSessionInfo } from '/@api/acp-session-info.js';
+import type { AcpFlowToolCallEvent, AcpSessionCreateOptions, AcpSessionInfo } from '/@api/acp-session-info.js';
 import { ACP_PROMPT_TIMEOUT_SECONDS_DEFAULT } from '/@api/acp-settings.js';
 import type { AgentInfo } from '/@api/agent-info.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
@@ -1386,6 +1386,268 @@ describe('AcpSessionManager', () => {
       expect(updated?.contextUsed).toBe(10_000);
       expect(updated?.contextSize).toBe(128_000);
       expect(apiSender.send).toHaveBeenCalledWith('acp-session-update');
+    });
+  });
+
+  describe('tool call mapping', () => {
+    const SESSION_ID = 'session-tools';
+
+    beforeEach(async () => {
+      vi.mocked(existsSync).mockReturnValue(true);
+      vi.mocked(readdir).mockResolvedValue([`${SESSION_ID}.json` as never]);
+      vi.mocked(readFile).mockResolvedValue(
+        JSON.stringify({
+          info: {
+            id: SESSION_ID,
+            sandboxName: 'sb',
+            sandboxId: 'sb-id',
+            prompt: 'hello',
+            status: 'running',
+            createdAt: 1000,
+            updatedAt: 2000,
+          },
+          events: [],
+        }),
+      );
+      await manager.init();
+    });
+
+    function sendUpdates(updates: acp.SessionUpdate[]): void {
+      for (const update of updates) {
+        manager.triggerSessionUpdate(SESSION_ID, { sessionId: 'acp-1', update });
+      }
+    }
+
+    function getToolCall(toolCallId: string): AcpFlowToolCallEvent {
+      const event = manager
+        .getSessionEvents(SESSION_ID)
+        .find(e => e.kind === 'tool_call' && e.toolCallId === toolCallId);
+      assert(event?.kind === 'tool_call');
+      return event;
+    }
+
+    test.each<{ agent: string; updates: acp.SessionUpdate[] }>([
+      {
+        agent: 'Claude',
+        updates: [
+          {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'tc-cmd',
+            title: '`ls -la`',
+            kind: 'execute',
+            status: 'pending',
+            rawInput: { command: 'ls -la', description: 'List files' },
+            content: [],
+            _meta: { claudeCode: { toolName: 'Bash' } },
+          },
+          {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-cmd',
+            status: 'completed',
+            content: [{ type: 'content', content: { type: 'text', text: 'file-a\nfile-b' } }],
+            _meta: { claudeCode: { toolName: 'Bash' } },
+          },
+        ],
+      },
+      {
+        agent: 'Gemini',
+        updates: [
+          {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'tc-cmd',
+            title: 'ls -la',
+            kind: 'execute',
+            status: 'in_progress',
+            locations: [],
+            rawInput: { command: 'ls -la', description: 'List files' },
+            content: [],
+          },
+          {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-cmd',
+            status: 'completed',
+            content: [{ type: 'content', content: { type: 'text', text: 'file-a\nfile-b' } }],
+          },
+        ],
+      },
+      {
+        agent: 'Goose',
+        updates: [
+          { sessionUpdate: 'tool_call', toolCallId: 'tc-cmd', title: 'shell', status: 'pending' },
+          {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-cmd',
+            kind: 'execute',
+            status: 'in_progress',
+            rawInput: { command: 'ls -la', description: 'List files' },
+          },
+          {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-cmd',
+            status: 'completed',
+            content: [{ type: 'content', content: { type: 'text', text: 'file-a\nfile-b' } }],
+          },
+        ],
+      },
+    ])('maps an execute tool call sent by $agent to command, output and result', ({ updates }) => {
+      sendUpdates(updates);
+
+      const toolCall = getToolCall('tc-cmd');
+      expect(toolCall.toolKind).toBe('execute');
+      expect(toolCall.command).toBe('ls -la');
+      expect(toolCall.description).toBe('List files');
+      expect(toolCall.content).toBe('file-a\nfile-b');
+      expect(toolCall.status).toBe('completed');
+    });
+
+    test.each<{ agent: string; updates: acp.SessionUpdate[] }>([
+      {
+        agent: 'Claude',
+        updates: [
+          {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'tc-read',
+            title: 'Read /src/a.ts',
+            kind: 'read',
+            status: 'pending',
+            rawInput: { file_path: '/src/a.ts' },
+            locations: [{ path: '/src/a.ts', line: 1 }],
+            content: [],
+            _meta: { claudeCode: { toolName: 'Read' } },
+          },
+          {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-read',
+            status: 'completed',
+            _meta: { claudeCode: { toolName: 'Read' } },
+          },
+        ],
+      },
+      {
+        agent: 'Gemini',
+        updates: [
+          {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'tc-read',
+            title: 'src/a.ts',
+            kind: 'read',
+            status: 'in_progress',
+            locations: [{ path: '/src/a.ts', line: 1 }],
+          },
+          { sessionUpdate: 'tool_call_update', toolCallId: 'tc-read', status: 'completed' },
+        ],
+      },
+    ])('maps a read tool call sent by $agent to the files read', ({ updates }) => {
+      sendUpdates(updates);
+
+      const toolCall = getToolCall('tc-read');
+      expect(toolCall.toolKind).toBe('read');
+      expect(toolCall.locations).toEqual([{ path: '/src/a.ts', line: 1 }]);
+      expect(toolCall.status).toBe('completed');
+    });
+
+    test('maps a failed tool call to error status with its output', () => {
+      sendUpdates([
+        {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-fail',
+          title: 'false',
+          kind: 'execute',
+          status: 'in_progress',
+          rawInput: { command: 'false' },
+        },
+        {
+          sessionUpdate: 'tool_call_update',
+          toolCallId: 'tc-fail',
+          status: 'failed',
+          content: [{ type: 'content', content: { type: 'text', text: 'exit code 1' } }],
+        },
+      ]);
+
+      const toolCall = getToolCall('tc-fail');
+      expect(toolCall.status).toBe('error');
+      expect(toolCall.command).toBe('false');
+      expect(toolCall.content).toBe('exit code 1');
+    });
+
+    test('drops locations line when the agent sends null', () => {
+      sendUpdates([
+        {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-loc',
+          title: 'Edit',
+          kind: 'edit',
+          locations: [{ path: '/src/b.ts', line: null }],
+        },
+      ]);
+
+      const toolCall = getToolCall('tc-loc');
+      expect(toolCall.locations).toStrictEqual([{ path: '/src/b.ts', line: undefined }]);
+    });
+
+    test.each<{ label: string; update: acp.SessionUpdate; expected: string | undefined }>([
+      {
+        label: 'standard ACP name',
+        update: { sessionUpdate: 'tool_call', toolCallId: 'tc-name', title: 't', name: 'run_shell_command' },
+        expected: 'run_shell_command',
+      },
+      {
+        label: 'Claude metadata',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-name',
+          title: 't',
+          _meta: { claudeCode: { toolName: 'Bash' } },
+        },
+        expected: 'Bash',
+      },
+      {
+        label: 'malformed Claude metadata',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-name',
+          title: 't',
+          _meta: { claudeCode: { toolName: 42 } },
+        },
+        expected: undefined,
+      },
+    ])('reads the tool name from $label', ({ update, expected }) => {
+      sendUpdates([update]);
+
+      expect(getToolCall('tc-name').toolName).toBe(expected);
+    });
+
+    test('ignores non-string command and description in rawInput', () => {
+      sendUpdates([
+        {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-raw',
+          title: 'Run',
+          kind: 'execute',
+          rawInput: { command: ['ls', '-la'], description: 42 },
+        },
+      ]);
+
+      const toolCall = getToolCall('tc-raw');
+      expect(toolCall.command).toBeUndefined();
+      expect(toolCall.description).toBeUndefined();
+    });
+
+    test('ignores non-text tool call content', () => {
+      sendUpdates([
+        {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-diff',
+          title: 'Edit',
+          kind: 'edit',
+          content: [
+            { type: 'diff', path: '/src/b.ts', oldText: 'a', newText: 'b' },
+            { type: 'content', content: { type: 'text', text: 'edited' } },
+          ],
+        },
+      ]);
+
+      expect(getToolCall('tc-diff').content).toBe('edited');
     });
   });
 

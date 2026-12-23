@@ -121,3 +121,71 @@ test.each([
   expect(output).toHaveClass('whitespace-pre-wrap');
   expect(output.textContent).toContain(content);
 });
+
+test.each<{ agent: string; event: AcpFlowToolCallEvent }>([
+  {
+    agent: 'Claude',
+    event: {
+      ...BASE_TOOL_CALL,
+      title: 'Read /src/a.ts',
+      toolName: 'Read',
+      toolKind: 'read',
+      locations: [{ path: '/src/a.ts', line: 1 }],
+    },
+  },
+  {
+    agent: 'Gemini',
+    event: {
+      ...BASE_TOOL_CALL,
+      title: 'src/a.ts',
+      toolKind: 'read',
+      locations: [{ path: '/src/a.ts', line: 1 }],
+    },
+  },
+])('should list the files read by a $agent tool call', ({ event }) => {
+  render(AcpFlowToolCall, { event, sessionId: 'session-1' });
+  const files = screen.getByRole('list', { name: 'Files' });
+  expect(files).toHaveTextContent('/src/a.ts:1');
+});
+
+test('should render locations without line numbers', () => {
+  const event: AcpFlowToolCallEvent = {
+    ...BASE_TOOL_CALL,
+    locations: [{ path: '/src/a.ts' }, { path: '/src/b.ts' }],
+  };
+  render(AcpFlowToolCall, { event, sessionId: 'session-1' });
+  const items = screen.getAllByRole('listitem');
+  expect(items.map(item => item.textContent)).toEqual(['/src/a.ts', '/src/b.ts']);
+});
+
+test('should not render the files list when there are no locations', () => {
+  render(AcpFlowToolCall, { event: { ...BASE_TOOL_CALL, locations: [] }, sessionId: 'session-1' });
+  expect(screen.queryByRole('list', { name: 'Files' })).not.toBeInTheDocument();
+});
+
+test.each<{ label: string; event: AcpFlowToolCallEvent; badge: string | undefined }>([
+  { label: 'tool name', event: { ...BASE_TOOL_CALL, toolName: 'Bash', toolKind: 'execute' }, badge: 'Bash' },
+  { label: 'tool kind without tool name', event: { ...BASE_TOOL_CALL, toolKind: 'execute' }, badge: 'execute' },
+  { label: 'other tool kind', event: { ...BASE_TOOL_CALL, toolKind: 'other' }, badge: undefined },
+])('should render badge from $label', ({ event, badge }) => {
+  const { container } = render(AcpFlowToolCall, { event, sessionId: 'session-1' });
+  const badgeElement = container.querySelector('span.rounded');
+  expect(badgeElement?.textContent?.trim()).toBe(badge);
+});
+
+test.each<{ status: AcpFlowToolCallEvent['status']; title: string }>([
+  { status: 'completed', title: 'Completed' },
+  { status: 'error', title: 'Failed' },
+  { status: 'running', title: 'Running' },
+])('should expose $status result of a command', ({ status, title }) => {
+  const event: AcpFlowToolCallEvent = {
+    ...BASE_TOOL_CALL,
+    status,
+    toolKind: 'execute',
+    command: 'ls -la',
+    content: 'file-a',
+  };
+  render(AcpFlowToolCall, { event, sessionId: 'session-1' });
+  expect(screen.getByTitle(title)).toBeInTheDocument();
+  expect(screen.getByText('ls -la')).toBeInTheDocument();
+});
