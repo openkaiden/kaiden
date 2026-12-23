@@ -28,7 +28,7 @@ import type { AgentRegistry } from '/@/plugin/agent-registry.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
-import type { AcpSessionCreateOptions, AcpSessionInfo } from '/@api/acp-session-info.js';
+import type { AcpFlowInactivityEvent, AcpSessionCreateOptions, AcpSessionInfo } from '/@api/acp-session-info.js';
 import { ACP_PROMPT_TIMEOUT_SECONDS_DEFAULT } from '/@api/acp-settings.js';
 import type { AgentInfo } from '/@api/agent-info.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
@@ -1663,7 +1663,7 @@ describe('AcpSessionManager', () => {
     });
 
     async function setupSessionWithConnection(opts?: {
-      promptResult?: { stopReason: string };
+      promptResult?: { stopReason: string } | Promise<{ stopReason: string }>;
     }): Promise<{ sessionId: string }> {
       vi.mocked(existsSync).mockReturnValue(true);
       vi.mocked(writeFile).mockResolvedValue();
@@ -1717,22 +1717,159 @@ describe('AcpSessionManager', () => {
       return { sessionId: session.id };
     }
 
-    test('transitions to error status when prompt does not respond within timeout', async () => {
+    function getInactivityEvents(sessionId: string): AcpFlowInactivityEvent[] {
+      return manager.getSessionEvents(sessionId).filter((e): e is AcpFlowInactivityEvent => e.kind === 'inactivity');
+    }
+
+    async function waitForInactivityPrompt(sessionId: string): Promise<AcpFlowInactivityEvent> {
+      let pending: AcpFlowInactivityEvent | undefined;
+      await vi.waitFor(async () => {
+        const session = (await manager.listSessions()).find(s => s.id === sessionId);
+        assert(session);
+        expect(session.status).toBe('waiting_input');
+        pending = getInactivityEvents(sessionId).find(e => !e.resolved);
+        assert(pending);
+      });
+      assert(pending);
+      return pending;
+    }
+
+    test('raises an inactivity prompt instead of an error when the agent is quiet past the timeout', async () => {
       const { sessionId } = await setupSessionWithConnection();
 
       vi.advanceTimersByTime(TIMEOUT_MS);
 
-      await vi.waitFor(async () => {
-        const sessions = await manager.listSessions();
-        const session = sessions.find(s => s.id === sessionId);
-        assert(session);
-        expect(session.status).toBe('error');
-        assert(session.error);
-        expect(session.error).toContain('timed out');
-        expect(session.error).toContain(String(PROMPT_TIMEOUT_SECONDS));
+      const prompt = await waitForInactivityPrompt(sessionId);
+      expect(prompt.quietSeconds).toBe(PROMPT_TIMEOUT_SECONDS);
+
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.error).toBeUndefined();
+      assert(session.lastActivityAt);
+      expect(acp.ClientSideConnection.prototype.cancel).not.toHaveBeenCalled();
+    });
+
+    test('keep waiting returns the session to running and re-arms the inactivity prompt', async () => {
+      const { sessionId } = await setupSessionWithConnection();
+
+      vi.advanceTimersByTime(TIMEOUT_MS);
+      const prompt = await waitForInactivityPrompt(sessionId);
+
+      manager.respondToRequest({
+        sessionId,
+        requestId: prompt.requestId,
+        type: 'inactivity',
+        data: { choice: 'wait' },
+      });
+
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.status).toBe('running');
+      expect(session.error).toBeUndefined();
+      expect(getInactivityEvents(sessionId)).toEqual([expect.objectContaining({ resolved: true, choice: 'wait' })]);
+      expect(acp.ClientSideConnection.prototype.cancel).not.toHaveBeenCalled();
+
+      // Still quiet after another full period: the user is asked again, the session never errors.
+      vi.advanceTimersByTime(TIMEOUT_MS);
+      const secondPrompt = await waitForInactivityPrompt(sessionId);
+      expect(secondPrompt.requestId).not.toBe(prompt.requestId);
+      expect(getInactivityEvents(sessionId)).toHaveLength(2);
+    });
+
+    test('stop the turn cancels the prompt through the existing cancel path', async () => {
+      const { sessionId } = await setupSessionWithConnection();
+
+      vi.advanceTimersByTime(TIMEOUT_MS);
+      const prompt = await waitForInactivityPrompt(sessionId);
+
+      manager.respondToRequest({
+        sessionId,
+        requestId: prompt.requestId,
+        type: 'inactivity',
+        data: { choice: 'stop' },
       });
 
       expect(acp.ClientSideConnection.prototype.cancel).toHaveBeenCalledWith({ sessionId: 'acp-1' });
+      expect(getInactivityEvents(sessionId)).toEqual([expect.objectContaining({ resolved: true, choice: 'stop' })]);
+
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.status).not.toBe('error');
+      expect(session.error).toBeUndefined();
+    });
+
+    test('handles cancel failure gracefully when the user stops the turn', async () => {
+      const { sessionId } = await setupSessionWithConnection();
+      vi.mocked(acp.ClientSideConnection.prototype.cancel).mockRejectedValue(new Error('cancel failed'));
+
+      vi.advanceTimersByTime(TIMEOUT_MS);
+      const prompt = await waitForInactivityPrompt(sessionId);
+
+      manager.respondToRequest({
+        sessionId,
+        requestId: prompt.requestId,
+        type: 'inactivity',
+        data: { choice: 'stop' },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.status).toBe('running');
+      expect(session.error).toBeUndefined();
+    });
+
+    test('dismisses the inactivity prompt when the agent sends an update', async () => {
+      const { sessionId } = await setupSessionWithConnection();
+
+      vi.advanceTimersByTime(TIMEOUT_MS);
+      const prompt = await waitForInactivityPrompt(sessionId);
+
+      manager.triggerSessionUpdate(sessionId, {
+        sessionId: 'acp-1',
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          messageId: 'msg-1',
+          content: { type: 'text', text: 'back again' },
+        },
+      });
+
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.status).toBe('running');
+      expect(getInactivityEvents(sessionId)).toEqual([
+        expect.objectContaining({ requestId: prompt.requestId, resolved: true, choice: undefined }),
+      ]);
+      expect(() =>
+        manager.respondToRequest({
+          sessionId,
+          requestId: prompt.requestId,
+          type: 'inactivity',
+          data: { choice: 'wait' },
+        }),
+      ).toThrow('No pending request');
+    });
+
+    test('dismisses the inactivity prompt when the turn ends', async () => {
+      let resolvePrompt: ((value: { stopReason: string }) => void) | undefined;
+      const pendingTurn = new Promise<{ stopReason: string }>(resolve => {
+        resolvePrompt = resolve;
+      });
+      const { sessionId } = await setupSessionWithConnection({ promptResult: pendingTurn });
+      await vi.advanceTimersByTimeAsync(0);
+
+      vi.advanceTimersByTime(TIMEOUT_MS);
+      await waitForInactivityPrompt(sessionId);
+
+      assert(resolvePrompt);
+      resolvePrompt({ stopReason: 'end_turn' });
+
+      await vi.waitFor(async () => {
+        const session = (await manager.listSessions()).find(s => s.id === sessionId);
+        assert(session);
+        expect(session.status).toBe('completed');
+      });
+      expect(getInactivityEvents(sessionId)).toEqual([expect.objectContaining({ resolved: true, choice: undefined })]);
     });
 
     test('completes successfully when prompt responds before timeout', async () => {
@@ -1758,27 +1895,11 @@ describe('AcpSessionManager', () => {
         expect(updated.status).toBe('completed');
       });
 
+      expect(getInactivityEvents(sessionId)).toHaveLength(0);
       expect(acp.ClientSideConnection.prototype.cancel).not.toHaveBeenCalled();
     });
 
-    test('handles cancel failure gracefully on timeout', async () => {
-      const { sessionId } = await setupSessionWithConnection();
-
-      vi.mocked(acp.ClientSideConnection.prototype.cancel).mockRejectedValue(new Error('cancel failed'));
-
-      vi.advanceTimersByTime(TIMEOUT_MS);
-
-      await vi.waitFor(async () => {
-        const sessions = await manager.listSessions();
-        const session = sessions.find(s => s.id === sessionId);
-        assert(session);
-        expect(session.status).toBe('error');
-        assert(session.error);
-        expect(session.error).toContain('timed out');
-      });
-    });
-
-    test('timeout message wins over stderr when stderr is present', async () => {
+    test('stderr noise during a quiet period does not mark the session as failed', async () => {
       const { sessionId, mockExec } = await setupSdkSession();
 
       // The agent emits stderr noise but never answers the prompt, so the inactivity timer fires.
@@ -1788,18 +1909,13 @@ describe('AcpSessionManager', () => {
 
       vi.advanceTimersByTime(TIMEOUT_MS);
 
-      await vi.waitFor(async () => {
-        const sessions = await manager.listSessions();
-        const updated = sessions.find(s => s.id === sessionId);
-        assert(updated);
-        expect(updated.status).toBe('error');
-        assert(updated.error);
-        expect(updated.error).toContain('timed out');
-        expect(updated.error).not.toContain('noisy stderr');
-      });
+      await waitForInactivityPrompt(sessionId);
+      const updated = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(updated);
+      expect(updated.error).toBeUndefined();
     });
 
-    test('does not time out when agent streams session updates within deadline', async () => {
+    test('does not raise the inactivity prompt when agent streams session updates within deadline', async () => {
       const { sessionId } = await setupSessionWithConnection();
 
       // Advance to just before the timeout, then send a session update to reset the timer
@@ -1821,20 +1937,15 @@ describe('AcpSessionManager', () => {
       const session = sessions.find(s => s.id === sessionId);
       assert(session);
       expect(session.status).toBe('running');
+      expect(getInactivityEvents(sessionId)).toHaveLength(0);
 
       // Now let the full timeout elapse without activity
       vi.advanceTimersByTime(TIMEOUT_MS);
 
-      await vi.waitFor(async () => {
-        const updated = (await manager.listSessions()).find(s => s.id === sessionId);
-        assert(updated);
-        expect(updated.status).toBe('error');
-        assert(updated.error);
-        expect(updated.error).toContain('timed out');
-      });
+      await waitForInactivityPrompt(sessionId);
     });
 
-    test('does not time out during a permission wait', async () => {
+    test('does not raise the inactivity prompt during a permission wait', async () => {
       const { sessionId } = await setupSessionWithConnection();
 
       // Simulate a permission request which should pause the timer
@@ -1855,6 +1966,7 @@ describe('AcpSessionManager', () => {
       assert(session);
       expect(session.status).toBe('waiting_input');
       expect(session.error).toBeUndefined();
+      expect(getInactivityEvents(sessionId)).toHaveLength(0);
 
       // Get the requestId from the session events
       const events = manager.getSessionEvents(sessionId);
@@ -1877,16 +1989,10 @@ describe('AcpSessionManager', () => {
       // After permission resolves, timer should restart - advance past it
       vi.advanceTimersByTime(TIMEOUT_MS);
 
-      await vi.waitFor(async () => {
-        const updated = (await manager.listSessions()).find(s => s.id === sessionId);
-        assert(updated);
-        expect(updated.status).toBe('error');
-        assert(updated.error);
-        expect(updated.error).toContain('timed out');
-      });
+      await waitForInactivityPrompt(sessionId);
     });
 
-    test('sendFollowUp transitions to error on timeout', async () => {
+    test('sendFollowUp raises the inactivity prompt instead of failing when the agent is quiet', async () => {
       const { sessionId } = await setupSessionWithConnection({ promptResult: { stopReason: 'end_turn' } });
       await vi.advanceTimersByTimeAsync(0);
 
@@ -1897,29 +2003,41 @@ describe('AcpSessionManager', () => {
         expect(session.status).toBe('completed');
       });
 
-      vi.mocked(acp.ClientSideConnection.prototype.prompt).mockReturnValue(neverResolve() as never);
+      let resolvePrompt: ((value: { stopReason: string }) => void) | undefined;
+      const pendingTurn = new Promise<{ stopReason: string }>(resolve => {
+        resolvePrompt = resolve;
+      });
+      vi.mocked(acp.ClientSideConnection.prototype.prompt).mockReturnValue(pendingTurn as never);
 
       const followUpPromise = manager.sendFollowUp(sessionId, 'follow up question');
       await vi.advanceTimersByTimeAsync(0);
 
       vi.advanceTimersByTime(TIMEOUT_MS);
 
-      await expect(followUpPromise).rejects.toThrow('timed out');
+      const prompt = await waitForInactivityPrompt(sessionId);
+      const quiet = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(quiet);
+      expect(quiet.error).toBeUndefined();
 
-      await vi.waitFor(async () => {
-        const sessions = await manager.listSessions();
-        const session = sessions.find(s => s.id === sessionId);
-        assert(session);
-        expect(session.status).toBe('error');
-        assert(session.error);
-        expect(session.error).toContain('timed out');
-        expect(session.error).toContain(String(PROMPT_TIMEOUT_SECONDS));
+      manager.respondToRequest({
+        sessionId,
+        requestId: prompt.requestId,
+        type: 'inactivity',
+        data: { choice: 'stop' },
       });
-
       expect(acp.ClientSideConnection.prototype.cancel).toHaveBeenCalledWith({ sessionId: 'acp-1' });
+
+      assert(resolvePrompt);
+      resolvePrompt({ stopReason: 'cancelled' });
+      await followUpPromise;
+
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.status).toBe('completed');
+      expect(session.error).toBeUndefined();
     });
 
-    test('reconnect-retry path transitions to error on timeout after reconnection', async () => {
+    test('reconnect-retry path raises the inactivity prompt instead of failing after reconnection', async () => {
       const { sessionId } = await setupSessionWithConnection({ promptResult: { stopReason: 'end_turn' } });
       await vi.advanceTimersByTimeAsync(0);
 
@@ -1934,21 +2052,17 @@ describe('AcpSessionManager', () => {
         .mockRejectedValueOnce(new Error('connection closed'))
         .mockReturnValue(neverResolve() as never);
 
-      const followUpPromise = manager.sendFollowUp(sessionId, 'follow up question');
+      manager.sendFollowUp(sessionId, 'follow up question').catch((err: unknown) => {
+        throw new Error(`follow-up must not fail on a quiet agent: ${String(err)}`);
+      });
       await vi.advanceTimersByTimeAsync(0);
 
       vi.advanceTimersByTime(TIMEOUT_MS);
 
-      await expect(followUpPromise).rejects.toThrow('timed out');
-
-      await vi.waitFor(async () => {
-        const sessions = await manager.listSessions();
-        const session = sessions.find(s => s.id === sessionId);
-        assert(session);
-        expect(session.status).toBe('error');
-        assert(session.error);
-        expect(session.error).toContain('timed out');
-      });
+      await waitForInactivityPrompt(sessionId);
+      const session = (await manager.listSessions()).find(s => s.id === sessionId);
+      assert(session);
+      expect(session.error).toBeUndefined();
     });
 
     test('does not time out when the configured timeout is 0 (disabled)', async () => {
