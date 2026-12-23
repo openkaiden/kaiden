@@ -23,7 +23,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ChecklistItem } from '/@/lib/ui/ChecklistPanel.svelte';
 
-import ProjectCreateStepSkills from './ProjectCreateStepSkills.svelte';
+import TemplateCreateStepSkills from './TemplateCreateStepSkills.svelte';
 
 vi.mock(import('/@/navigation'));
 
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe('summary card', () => {
   test('shows all-included message when all skills selected', () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: SAMPLE_SKILLS,
       selectedSkillIds: ['code-review', 'testing', 'my-skill'],
     });
@@ -54,7 +54,7 @@ describe('summary card', () => {
   });
 
   test('shows partial count when not all skills selected', () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: SAMPLE_SKILLS,
       selectedSkillIds: ['code-review'],
     });
@@ -64,7 +64,7 @@ describe('summary card', () => {
   });
 
   test('shows no summary text when no skills available', () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: [],
       selectedSkillIds: [],
     });
@@ -80,7 +80,7 @@ describe('checklist panel', () => {
   }
 
   test('renders Skills panel with correct title after expanding', async () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: SAMPLE_SKILLS,
       selectedSkillIds: SAMPLE_SKILLS.map(s => s.id),
     });
@@ -91,7 +91,7 @@ describe('checklist panel', () => {
   });
 
   test('renders empty message when no skills available', async () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: [],
       selectedSkillIds: [],
     });
@@ -102,7 +102,7 @@ describe('checklist panel', () => {
   });
 
   test('renders skill items with names and descriptions', async () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: SAMPLE_SKILLS,
       selectedSkillIds: SAMPLE_SKILLS.map(s => s.id),
     });
@@ -116,7 +116,7 @@ describe('checklist panel', () => {
   });
 
   test('displays Manage Skills button after expanding', async () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: SAMPLE_SKILLS,
       selectedSkillIds: ['code-review'],
     });
@@ -127,7 +127,7 @@ describe('checklist panel', () => {
   });
 
   test('toggling a skill updates the footer count', async () => {
-    render(ProjectCreateStepSkills, {
+    render(TemplateCreateStepSkills, {
       skillItems: SAMPLE_SKILLS,
       selectedSkillIds: ['code-review', 'testing', 'my-skill'],
     });

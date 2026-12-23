@@ -13,11 +13,11 @@ import { NavigationPage } from '/@api/navigation-page';
 import type { SandboxTemplateAnalysis } from '/@api/sandbox-template-info';
 
 import { extractRepoName, extractRepoSlug, formatGitUrl } from './git-url-utils';
-import ProjectCreateStepMcpServers, { type McpServerItem } from './ProjectCreateStepMcpServers.svelte';
-import ProjectCreateStepReview from './ProjectCreateStepReview.svelte';
-import ProjectCreateStepSecrets from './ProjectCreateStepSecrets.svelte';
-import ProjectCreateStepSkills from './ProjectCreateStepSkills.svelte';
-import ProjectCreateStepSource from './ProjectCreateStepSource.svelte';
+import TemplateCreateStepMcpServers, { type McpServerItem } from './TemplateCreateStepMcpServers.svelte';
+import TemplateCreateStepReview from './TemplateCreateStepReview.svelte';
+import TemplateCreateStepSecrets from './TemplateCreateStepSecrets.svelte';
+import TemplateCreateStepSkills from './TemplateCreateStepSkills.svelte';
+import TemplateCreateStepSource from './TemplateCreateStepSource.svelte';
 
 const wizardSteps = [
   { id: 'source', title: 'Source' },
@@ -37,8 +37,8 @@ let analyzing = $state(false);
 let creating = $state(false);
 let analysis = $state<SandboxTemplateAnalysis | undefined>(undefined);
 
-let projectName = $state('');
-let projectDescription = $state('');
+let templateName = $state('');
+let templateDescription = $state('');
 let cloneTo = $state('');
 let error = $state('');
 
@@ -80,9 +80,9 @@ let gitRepoDisplay = $derived(formatGitUrl(gitUrl));
 let isSourceStepComplete = $derived(sourcePath.trim() !== '' || gitUrl.trim() !== '');
 let isReviewStepComplete = $derived.by(() => {
   if (isGitSource) {
-    return projectName.trim() !== '' && cloneTo.trim() !== '';
+    return templateName.trim() !== '' && cloneTo.trim() !== '';
   }
-  return projectName.trim() !== '';
+  return templateName.trim() !== '';
 });
 
 function goBack(): void {
@@ -110,8 +110,8 @@ async function handleBrowseSource(): Promise<void> {
     if (selected) {
       sourcePath = selected;
       analysis = undefined;
-      projectName = '';
-      projectDescription = '';
+      templateName = '';
+      templateDescription = '';
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
@@ -143,8 +143,8 @@ function initializeSecretSelection(): void {
 
 async function handleAnalyze(): Promise<void> {
   if (isGitSource) {
-    projectName = extractRepoName(gitUrl);
-    projectDescription = 'Cloned from remote repository.';
+    templateName = extractRepoName(gitUrl);
+    templateDescription = 'Cloned from remote repository.';
     cloneTo = '';
     analysis = undefined;
     initializeSkillSelection();
@@ -160,8 +160,8 @@ async function handleAnalyze(): Promise<void> {
   try {
     const result = await window.analyzeSandboxTemplate(path);
     analysis = result;
-    projectName = result.name;
-    projectDescription = result.description ?? '';
+    templateName = result.name;
+    templateDescription = result.description ?? '';
     initializeSkillSelection();
     initializeSecretSelection();
     currentStepIndex = 1;
@@ -177,8 +177,8 @@ function cancel(): void {
   handleNavigation({ page: NavigationPage.TEMPLATES });
 }
 
-async function createProject(): Promise<void> {
-  if (!projectName.trim()) return;
+async function createTemplate(): Promise<void> {
+  if (!templateName.trim()) return;
 
   error = '';
   creating = true;
@@ -196,8 +196,8 @@ async function createProject(): Promise<void> {
     }
 
     await window.createSandboxTemplate({
-      name: projectName.trim(),
-      description: projectDescription.trim() || undefined,
+      name: templateName.trim(),
+      description: templateDescription.trim() || undefined,
       folder,
       skills: [...selectedSkillIds],
       mcpServers: [...selectedMcpIds],
@@ -206,7 +206,7 @@ async function createProject(): Promise<void> {
       filesystem: { mode: 'project', mounts: [] },
       network: { mode: 'allow' },
     });
-    toast.success(`Template "${projectName}" created successfully`);
+    toast.success(`Template "${templateName}" created successfully`);
     handleNavigation({ page: NavigationPage.TEMPLATES });
   } catch (err: unknown) {
     console.error('Failed to create template', err);
@@ -237,21 +237,21 @@ async function createProject(): Promise<void> {
           <!-- Step content -->
           <div class="rounded-xl border border-(--pd-content-card-border) bg-(--pd-content-card-inset-bg) p-6">
             {#if currentStepId === 'source'}
-              <ProjectCreateStepSource
+              <TemplateCreateStepSource
                 bind:sourcePath={sourcePath}
                 bind:gitUrl={gitUrl}
                 onBrowseSource={handleBrowseSource}
               />
             {:else if currentStepId === 'skills'}
-              <ProjectCreateStepSkills
+              <TemplateCreateStepSkills
                 {skillItems}
                 bind:selectedSkillIds={selectedSkillIds}
               />
             {:else if currentStepId === 'review'}
-              <ProjectCreateStepReview
+              <TemplateCreateStepReview
                 {analysis}
-                bind:projectName={projectName}
-                bind:projectDescription={projectDescription}
+                bind:templateName={templateName}
+                bind:templateDescription={templateDescription}
                 {isGitSource}
                 {gitRepoDisplay}
                 bind:cloneTo={cloneTo}
@@ -259,12 +259,12 @@ async function createProject(): Promise<void> {
                 {error}
               />
             {:else if currentStepId === 'mcp-servers'}
-              <ProjectCreateStepMcpServers
+              <TemplateCreateStepMcpServers
                 {mcpItems}
                 bind:selectedMcpIds={selectedMcpIds}
               />
             {:else if currentStepId === 'secrets'}
-              <ProjectCreateStepSecrets
+              <TemplateCreateStepSecrets
                 bind:selectedSecretIds={selectedSecretIds}
               />
             {/if}
@@ -285,7 +285,7 @@ async function createProject(): Promise<void> {
                   {analyzing ? 'Analyzing...' : 'Analyze'}
                 </Button>
               {:else if isLastStep}
-                <Button disabled={!isReviewStepComplete || creating} onclick={createProject}>
+                <Button disabled={!isReviewStepComplete || creating} onclick={createTemplate}>
                   {#if creating}
                     {isGitSource ? 'Cloning & Creating...' : 'Creating...'}
                   {:else}

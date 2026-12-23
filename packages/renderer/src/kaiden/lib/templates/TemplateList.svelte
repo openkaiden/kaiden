@@ -8,50 +8,50 @@ import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import ProjectActions from './columns/ProjectActions.svelte';
-import ProjectFolder from './columns/ProjectFolder.svelte';
-import ProjectName from './columns/ProjectName.svelte';
-import ProjectResources from './columns/ProjectResources.svelte';
-import ProjectEmptyScreen from './ProjectEmptyScreen.svelte';
+import TemplateActions from './columns/TemplateActions.svelte';
+import TemplateFolder from './columns/TemplateFolder.svelte';
+import TemplateName from './columns/TemplateName.svelte';
+import TemplateResources from './columns/TemplateResources.svelte';
+import TemplateEmptyScreen from './TemplateEmptyScreen.svelte';
 
 function navigateToCreate(): void {
   handleNavigation({ page: NavigationPage.TEMPLATE_CREATE });
 }
 
-type ProjectSelectable = SandboxTemplateInfo & { selected: boolean };
+type TemplateSelectable = SandboxTemplateInfo & { selected: boolean };
 
 let searchTerm = $state('');
 
-const filteredProjects: ProjectSelectable[] = $derived.by(() => {
+const filteredTemplates: TemplateSelectable[] = $derived.by(() => {
   const term = searchTerm.trim().toLowerCase();
   return $sandboxTemplateInfos
     .filter(p => !term || p.name.toLowerCase().includes(term) || p.folder.toLowerCase().includes(term))
     .map(p => ({ ...p, selected: false }));
 });
 
-const row = new TableRow<ProjectSelectable>({});
+const row = new TableRow<TemplateSelectable>({});
 
-const nameColumn = new TableColumn<ProjectSelectable>('Name', {
+const nameColumn = new TableColumn<TemplateSelectable>('Name', {
   width: '2fr',
-  renderer: ProjectName,
+  renderer: TemplateName,
   comparator: (a, b): number => a.name.localeCompare(b.name),
 });
 
-const folderColumn = new TableColumn<ProjectSelectable>('Folder', {
+const folderColumn = new TableColumn<TemplateSelectable>('Folder', {
   width: '2fr',
-  renderer: ProjectFolder,
+  renderer: TemplateFolder,
   comparator: (a, b): number => a.folder.localeCompare(b.folder),
 });
 
-const resourcesColumn = new TableColumn<ProjectSelectable>('Resources', {
+const resourcesColumn = new TableColumn<TemplateSelectable>('Resources', {
   width: '2fr',
-  renderer: ProjectResources,
+  renderer: TemplateResources,
 });
 
-const actionsColumn = new TableColumn<ProjectSelectable>('', {
+const actionsColumn = new TableColumn<TemplateSelectable>('', {
   align: 'right',
   width: '80px',
-  renderer: ProjectActions,
+  renderer: TemplateActions,
   overflow: true,
 });
 
@@ -65,16 +65,16 @@ const columns = [nameColumn, folderColumn, resourcesColumn, actionsColumn];
 
   {#snippet content()}
     <div class="flex min-w-full h-full">
-      {#if filteredProjects.length === 0}
+      {#if filteredTemplates.length === 0}
         {#if searchTerm}
           <FilteredEmptyScreen icon={NoLogIcon} kind="templates" bind:searchTerm={searchTerm} />
         {:else}
-          <ProjectEmptyScreen />
+          <TemplateEmptyScreen />
         {/if}
       {:else}
         <Table
           kind="templates"
-          data={filteredProjects}
+          data={filteredTemplates}
           columns={columns}
           row={row}
           defaultSortColumn="Name"

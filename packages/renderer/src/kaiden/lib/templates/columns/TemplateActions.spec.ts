@@ -26,14 +26,14 @@ import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
-import ProjectActions from './ProjectActions.svelte';
+import TemplateActions from './TemplateActions.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/agent-workspace-create-draft.svelte'));
 
-const sampleProject: SandboxTemplateInfo = {
-  id: 'my-project',
-  name: 'My Project',
+const sampleTemplate: SandboxTemplateInfo = {
+  id: 'my-template',
+  name: 'My Template',
   folder: '/home/user/project',
   skills: ['skill-a'],
   mcpServers: ['mcp-1'],
@@ -47,33 +47,33 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test('create sandbox initializes the row project before navigating', async () => {
-  render(ProjectActions, { object: sampleProject });
+test('create sandbox initializes the row template before navigating', async () => {
+  render(TemplateActions, { object: sampleTemplate });
   await fireEvent.click(screen.getByRole('button', { name: 'Create sandbox' }));
-  expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleProject);
+  expect(initializeDraftFromProject).toHaveBeenCalledExactlyOnceWith(sampleTemplate);
   expect(initializeDraftFromProject).toHaveBeenCalledBefore(vi.mocked(handleNavigation));
   expect(handleNavigation).toHaveBeenCalledExactlyOnceWith({
     page: NavigationPage.AGENT_WORKSPACE_CREATE,
   });
 });
 
-test('remove action retains confirmation and deletes only its project', async () => {
+test('remove action retains confirmation and deletes only its template', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
   vi.mocked(window.removeSandboxTemplate).mockResolvedValue(undefined);
-  render(ProjectActions, { object: sampleProject });
+  render(TemplateActions, { object: sampleTemplate });
   await fireEvent.click(screen.getByRole('button', { name: 'Remove template' }));
   expect(window.showMessageBox).toHaveBeenCalledExactlyOnceWith({
     title: 'Confirmation',
-    message: 'Are you sure you want to remove template My Project?',
+    message: 'Are you sure you want to remove template My Template?',
     buttons: ['Yes', 'Cancel'],
   });
-  await vi.waitFor(() => expect(window.removeSandboxTemplate).toHaveBeenCalledWith(sampleProject.id));
+  await vi.waitFor(() => expect(window.removeSandboxTemplate).toHaveBeenCalledWith(sampleTemplate.id));
   expect(handleNavigation).not.toHaveBeenCalled();
 });
 
-test('remove action does not delete the project when confirmation is cancelled', async () => {
+test('remove action does not delete the template when confirmation is cancelled', async () => {
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 1 });
-  render(ProjectActions, { object: sampleProject });
+  render(TemplateActions, { object: sampleTemplate });
   await fireEvent.click(screen.getByRole('button', { name: 'Remove template' }));
   expect(window.showMessageBox).toHaveBeenCalledOnce();
   expect(window.removeSandboxTemplate).not.toHaveBeenCalled();

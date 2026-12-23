@@ -21,8 +21,8 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import type { McpServerItem } from './ProjectCreateStepMcpServers.svelte';
-import ProjectCreateStepMcpServers from './ProjectCreateStepMcpServers.svelte';
+import type { McpServerItem } from './TemplateCreateStepMcpServers.svelte';
+import TemplateCreateStepMcpServers from './TemplateCreateStepMcpServers.svelte';
 
 const recommendedItems: McpServerItem[] = [
   { id: 'mcp-github', name: 'GitHub', description: 'Repository access, PRs, issues', recommended: true },
@@ -41,26 +41,26 @@ beforeEach(() => {
 });
 
 test('Expect description text is shown', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
 
   expect(screen.getByText(/we recommend the following MCP servers/)).toBeInTheDocument();
 });
 
 test('Expect recommended section header and badges are shown', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
 
   const matches = screen.getAllByText('Recommended');
   expect(matches.length).toBeGreaterThanOrEqual(1);
 });
 
 test('Expect available section header is shown', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
 
   expect(screen.getByText('Available')).toBeInTheDocument();
 });
 
 test('Expect all server names are rendered', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
 
   expect(screen.getByText('GitHub')).toBeInTheDocument();
   expect(screen.getByText('Filesystem')).toBeInTheDocument();
@@ -69,28 +69,28 @@ test('Expect all server names are rendered', () => {
 });
 
 test('Expect server descriptions are rendered', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
 
   expect(screen.getByText('Repository access, PRs, issues')).toBeInTheDocument();
   expect(screen.getByText('Execute shell commands and manage processes')).toBeInTheDocument();
 });
 
 test('Expect recommended badges are shown for recommended items', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: recommendedItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: recommendedItems, selectedMcpIds: [] });
 
   const badges = screen.getAllByText('Recommended');
   expect(badges.length).toBe(3);
 });
 
 test('Expect optional badges are shown for available items', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: availableItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: availableItems, selectedMcpIds: [] });
 
   const badges = screen.getAllByText('Optional');
   expect(badges.length).toBe(2);
 });
 
 test('Expect clicking a server toggles selection', async () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: [] });
 
   const checkbox = screen.getByRole('checkbox', { name: 'GitHub' });
   await fireEvent.click(checkbox);
@@ -99,7 +99,7 @@ test('Expect clicking a server toggles selection', async () => {
 });
 
 test('Expect clicking a selected server deselects it', async () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: ['mcp-github'] });
+  render(TemplateCreateStepMcpServers, { mcpItems: allItems, selectedMcpIds: ['mcp-github'] });
 
   const checkbox = screen.getByRole('checkbox', { name: 'GitHub' });
   await fireEvent.click(checkbox);
@@ -108,19 +108,19 @@ test('Expect clicking a selected server deselects it', async () => {
 });
 
 test('Expect empty state when no MCP servers available', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: [], selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: [], selectedMcpIds: [] });
 
   expect(screen.getByText('No MCP servers available. Set up servers in the MCP section first.')).toBeInTheDocument();
 });
 
 test('Expect no recommended section when no recommended items', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: availableItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: availableItems, selectedMcpIds: [] });
 
   expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
 });
 
 test('Expect no available section when no available items', () => {
-  render(ProjectCreateStepMcpServers, { mcpItems: recommendedItems, selectedMcpIds: [] });
+  render(TemplateCreateStepMcpServers, { mcpItems: recommendedItems, selectedMcpIds: [] });
 
   expect(screen.queryByText('Available')).not.toBeInTheDocument();
 });

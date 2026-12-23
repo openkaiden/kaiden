@@ -28,7 +28,7 @@ import type { SandboxTemplateAnalysis, SandboxTemplateInfo } from '/@api/sandbox
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 import type { SkillInfo } from '/@api/skill/skill-info';
 
-import ProjectCreate from './ProjectCreate.svelte';
+import TemplateCreate from './TemplateCreate.svelte';
 
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/skills'));
@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 test('wizard displays 5 steps in stepper', () => {
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   expect(screen.getAllByText('Source').length).toBeGreaterThanOrEqual(1);
   expect(screen.getByText('Review')).toBeInTheDocument();
@@ -67,7 +67,7 @@ test('wizard displays 5 steps in stepper', () => {
 });
 
 test('step counter shows Step 1 of 5', () => {
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   expect(screen.getByText('Step 1 of 5')).toBeInTheDocument();
 });
@@ -80,7 +80,7 @@ test('navigates to review step after analyze with local path', async () => {
   };
   vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
 
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   const input = screen.getByPlaceholderText('/home/user/dev/my-project');
   await fireEvent.input(input, { target: { value: '/home/user/my-project' } });
@@ -100,7 +100,7 @@ test('secrets step shows all vault secrets selected by default', async () => {
   };
   vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
 
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   const input = screen.getByPlaceholderText('/home/user/dev/my-project');
   await fireEvent.input(input, { target: { value: '/home/user/my-project' } });
@@ -131,7 +131,7 @@ test('skills step shows all enabled skills selected by default', async () => {
   };
   vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
 
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   const input = screen.getByPlaceholderText('/home/user/dev/my-project');
   await fireEvent.input(input, { target: { value: '/home/user/my-project' } });
@@ -168,7 +168,7 @@ test('passes selected skills and secrets to createWorkspaceProject', async () =>
   vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
   vi.mocked(window.createSandboxTemplate).mockResolvedValue({} as unknown as SandboxTemplateInfo);
 
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   const input = screen.getByPlaceholderText('/home/user/dev/my-project');
   await fireEvent.input(input, { target: { value: '/home/user/my-project' } });
@@ -216,7 +216,7 @@ test('passes deselected secrets to createWorkspaceProject', async () => {
   vi.mocked(window.analyzeSandboxTemplate).mockResolvedValue(analysisResult);
   vi.mocked(window.createSandboxTemplate).mockResolvedValue({} as unknown as SandboxTemplateInfo);
 
-  render(ProjectCreate);
+  render(TemplateCreate);
 
   const input = screen.getByPlaceholderText('/home/user/dev/my-project');
   await fireEvent.input(input, { target: { value: '/home/user/my-project' } });

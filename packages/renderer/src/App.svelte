@@ -11,11 +11,11 @@ import AcpSessionList from '/@/kaiden/lib/acp-sessions/AcpSessionList.svelte';
 import AgentSandboxCreate from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreate.svelte';
 import AgentSandboxDetails from '/@/kaiden/lib/agent-sandboxes/AgentSandboxDetails.svelte';
 import AgentSandboxList from '/@/kaiden/lib/agent-sandboxes/AgentSandboxList.svelte';
-import ProjectCreate from '/@/kaiden/lib/projects/ProjectCreate.svelte';
-import ProjectDetails from '/@/kaiden/lib/projects/ProjectDetails.svelte';
-import ProjectList from '/@/kaiden/lib/projects/ProjectList.svelte';
 import RAGEnvironmentDetails from '/@/kaiden/lib/rag/RAGEnvironmentDetails.svelte';
 import RAGEnvironmentList from '/@/kaiden/lib/rag/RAGEnvironmentList.svelte';
+import TemplateCreate from '/@/kaiden/lib/templates/TemplateCreate.svelte';
+import TemplateDetails from '/@/kaiden/lib/templates/TemplateDetails.svelte';
+import TemplateList from '/@/kaiden/lib/templates/TemplateList.svelte';
 import { parseExtensionListRequest } from '/@/lib/extensions/extension-list';
 import KubernetesRoot from '/@/lib/kube/KubernetesRoot.svelte';
 import PinActions from '/@/lib/statusbar/PinActions.svelte';
@@ -249,13 +249,13 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
 
         <Route path="/templates/*" breadcrumb="Templates" navigationHint="root" firstmatch>
           <Route path="/" breadcrumb="Templates" navigationHint="root">
-            <ProjectList />
+            <TemplateList />
           </Route>
           <Route path="/create" breadcrumb="New Template">
-            <ProjectCreate />
+            <TemplateCreate />
           </Route>
           <Route path="/:id/*" breadcrumb="Template Details" let:meta navigationHint="details">
-            <ProjectDetails projectId={decodeURIComponent(meta.params.id)} />
+            <TemplateDetails templateId={decodeURIComponent(meta.params.id)} />
           </Route>
         </Route>
 
