@@ -31,7 +31,7 @@ Kaiden is an Electron application written in TypeScript with a Svelte renderer. 
 - `packages/renderer` — Svelte UI.
 - `packages/preload`, `packages/preload-webview` — IPC bridge between main and renderer.
 - `packages/extension-api` — TypeScript API surface for extensions.
-- `extensions/` — built-in extensions: `claude`, `gemini`, `mistral`, `openai-compatible`, `openshift-ai`, `ollama`, `ramalama`, `goose`, `mcp-registries`, `milvus`, `docling`, `container`, `kdn`.
+- `extensions/` — built-in extensions: `claude`, `gemini`, `mistral`, `openai-compatible`, `openshift-ai`, `ollama`, `ramalama`, `goose`, `host-presets`, `mcp-registries`, `milvus`, `docling`, `container`, `kdn`.
 
 See [`AGENTS.md`](./AGENTS.md) for a deeper walkthrough of the plugin system, IPC patterns, and extension lifecycle.
 
