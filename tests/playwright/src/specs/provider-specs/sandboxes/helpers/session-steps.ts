@@ -19,6 +19,7 @@
  * .agents/skills/playwright-testing/scenario-lifecycle-e2e.md
  ***********************************************************************/
 
+import assert from 'node:assert';
 import { basename } from 'node:path';
 
 import { expect } from '/@/fixtures/provider-fixtures';
@@ -60,13 +61,15 @@ export function createSessionStep(config: {
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.initialPrompt);
 
-      await expect(agentSessionDetailPage.getFlowText(config.initialPrompt)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(config.initialPrompt).last()).toBeVisible();
 
-      ctx.sessionLabel = ctx.sandboxName;
+      const title = (await agentSessionDetailPage.sessionTitle.textContent())?.trim();
+      assert(title, 'new session has no title');
+      ctx.sessionLabel = title;
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
 
       if (config.expectedResponse) {
-        await expect(agentSessionDetailPage.getFlowText(config.expectedResponse)).toBeVisible();
+        await expect(agentSessionDetailPage.agentMessage.last()).toContainText(config.expectedResponse);
       }
     },
   };
@@ -86,12 +89,12 @@ export function followUpSessionStep(config: {
 
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.followUpPrompt);
-      await expect(agentSessionDetailPage.getFlowText(config.followUpPrompt)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(config.followUpPrompt).last()).toBeVisible();
 
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
 
       if (config.expectedResponse) {
-        await expect(agentSessionDetailPage.getFlowText(config.expectedResponse)).toBeVisible();
+        await expect(agentSessionDetailPage.agentMessage.last()).toContainText(config.expectedResponse);
       }
     },
   };
@@ -112,15 +115,17 @@ export function attachFileSessionStep(config: {
       await openExistingSession(navigationBar, agentSessionsPage, agentSessionDetailPage, ctx.sessionLabel);
 
       const fileName = basename(config.file);
+      const repliesBefore = await agentSessionDetailPage.agentMessage.count();
       await agentSessionDetailPage.attachFile(config.file, electronApp);
       await expect(agentSessionDetailPage.getAttachmentChip(fileName)).toBeVisible();
 
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.followUpPrompt);
-      await expect(agentSessionDetailPage.getFlowText(config.followUpPrompt)).toBeVisible();
-      await expect(agentSessionDetailPage.getFlowText(fileName)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(config.followUpPrompt).last()).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(fileName).last()).toBeVisible();
 
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
+      await expect.poll(() => agentSessionDetailPage.agentMessage.count()).toBeGreaterThan(repliesBefore);
     },
   };
 }
@@ -134,14 +139,23 @@ export function stopSessionStep(config: { longRunningPrompt: string; timeout?: n
       await openExistingSession(navigationBar, agentSessionsPage, agentSessionDetailPage, ctx.sessionLabel);
 
       await agentSessionDetailPage.installStopObserver();
-      await agentSessionDetailPage.sendFollowUp(config.longRunningPrompt);
-      await agentSessionDetailPage.waitForStopClicked(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
+      try {
+        await agentSessionDetailPage.sendFollowUp(config.longRunningPrompt);
+        await agentSessionDetailPage.waitForStopClicked(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
+      } finally {
+        await agentSessionDetailPage.removeStopObserver();
+      }
       await expect(agentSessionDetailPage.sendButton).toBeVisible({ timeout: TIMEOUTS.STANDARD });
     },
   };
 }
 
-export function permissionApproveSessionStep(config: { prompt: string; timeout?: number }): ScenarioStep<SessionCtx> {
+export function permissionApproveSessionStep(config: {
+  prompt: string;
+  /** Text the agent's reply must contain once the approved tool ran. */
+  expectedResponse?: string | RegExp;
+  timeout?: number;
+}): ScenarioStep<SessionCtx> {
   return {
     id: 'ACP-PERMISSION-01',
     title: 'Approving a tool-call permission request lets the agent continue',
@@ -155,9 +169,12 @@ export function permissionApproveSessionStep(config: { prompt: string; timeout?:
       await expect(agentSessionDetailPage.getPendingPermissionCard()).toBeVisible({
         timeout: config.timeout ?? TIMEOUTS.MODEL_RESPONSE,
       });
-      await agentSessionDetailPage.getPermissionOption(/allow/i).click();
+      await agentSessionDetailPage.getPermissionOption(/^allow( once)?$/i).click();
 
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
+      if (config.expectedResponse) {
+        await expect(agentSessionDetailPage.agentMessage.last()).toContainText(config.expectedResponse);
+      }
     },
   };
 }
@@ -176,9 +193,9 @@ export function permissionDenySessionStep(config: { prompt: string; timeout?: nu
       await expect(agentSessionDetailPage.getPendingPermissionCard()).toBeVisible({
         timeout: config.timeout ?? TIMEOUTS.MODEL_RESPONSE,
       });
-      await agentSessionDetailPage.getPermissionOption(/deny|reject/i).click();
+      await agentSessionDetailPage.getPermissionOption(/^(deny|reject)( once)?$/i).click();
 
-      await expect(agentSessionDetailPage.getFlowText('Denied')).toBeVisible({
+      await expect(agentSessionDetailPage.flowContainer.getByText('Denied', { exact: true })).toBeVisible({
         timeout: TIMEOUTS.STANDARD,
       });
 

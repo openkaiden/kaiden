@@ -30,15 +30,17 @@ export class AgentSessionDetailPage extends BasePage {
   readonly attachButton: Locator;
   readonly staleSandboxBanner: Locator;
   readonly agentMessage: Locator;
+  readonly sessionTitle: Locator;
 
   constructor(page: Page) {
     super(page);
     this.flowContainer = page.getByTestId('acp-session-flow');
+    this.sessionTitle = page.getByTestId('acp-session-title');
     this.agentMessage = this.flowContainer.getByTestId('acp-agent-message');
     this.followUpTextarea = page.getByLabel('Follow-up message');
     this.sendButton = page.getByRole('button', { name: 'Send' });
     this.attachButton = page.getByRole('button', { name: 'Attach' });
-    this.staleSandboxBanner = page.getByText(/no longer exists\. This session is read-only\./);
+    this.staleSandboxBanner = page.getByText(/is unavailable\. This session is read-only\./);
   }
 
   async waitForLoad(): Promise<void> {
@@ -82,6 +84,11 @@ export class AgentSessionDetailPage extends BasePage {
       win.__acpTurnDone = false;
       let sawStop = false;
       const observer = new MutationObserver(() => {
+        // a permission request pauses the turn (Stop gives way to Send); the agent resumes after it
+        if (document.querySelector('[data-testid="acp-pending-permission"]')) {
+          sawStop = false;
+          return;
+        }
         const stop = document.querySelector('button[title="Stop"]');
         const send = document.querySelector('button[title="Send"]');
         if (stop) sawStop = true;
@@ -107,7 +114,7 @@ export class AgentSessionDetailPage extends BasePage {
   async installStopObserver(): Promise<void> {
     await this.page.evaluate(() => {
       (window as unknown as Record<string, unknown>).__acpStopClicked = false;
-      const observer = new MutationObserver(() => {
+      const observer: MutationObserver = new MutationObserver(() => {
         const stop = document.querySelector('button[title="Stop"]') as HTMLButtonElement | null;
         if (stop && !(window as unknown as Record<string, unknown>).__acpStopClicked) {
           (window as unknown as Record<string, unknown>).__acpStopClicked = true;
@@ -115,7 +122,17 @@ export class AgentSessionDetailPage extends BasePage {
           observer.disconnect();
         }
       });
+      (window as unknown as Record<string, unknown>).__acpStopObserver = observer;
       observer.observe(document.body, { childList: true, subtree: true });
+    });
+  }
+
+  /** Disconnects the observer from installStopObserver() so it cannot click Stop in a later turn. */
+  async removeStopObserver(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as Record<string, unknown>;
+      (win.__acpStopObserver as MutationObserver | undefined)?.disconnect();
+      win.__acpStopObserver = undefined;
     });
   }
 

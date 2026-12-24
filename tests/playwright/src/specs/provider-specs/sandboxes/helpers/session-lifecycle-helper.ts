@@ -104,7 +104,7 @@ export function registerSessionLifecycleTests(test: typeof providerTest, config:
     return { sandboxName: sandboxSetup.sandboxName, sessionLabel: '' };
   };
 
-  const teardown = async (_ctx: SessionCtx, fixtures: EngineWorkerFixtures): Promise<void> => {
+  const teardown = async (_ctx: SessionCtx | undefined, fixtures: EngineWorkerFixtures): Promise<void> => {
     if (sandboxSetup.requiredResource) {
       await deleteRequiredResource(fixtures, sandboxSetup.requiredResource);
     }
