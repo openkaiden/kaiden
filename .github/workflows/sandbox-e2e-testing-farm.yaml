@@ -67,7 +67,12 @@ jobs:
         # target, filesystem-network included, runs all three legs. The whole
         # matrix is one JSON value because a static include entry would re-add
         # the local legs for goose.
-        include: ${{ fromJSON(inputs.npm_target == 'test:e2e:sandboxes:goose' && '[{"inference":"cloud-providers"}]' || '[{"inference":"cloud-providers"},{"inference":"ollama","ollama_model":"granite3.2:2b"},{"inference":"ramalama","ramalama_model":"granite3.2:2b"}]') }}
+        include:
+          - inference: cloud-providers
+          - inference: ollama
+            ollama_model: qwen2.5:3b
+          - inference: ramalama
+            ramalama_model: qwen2.5:3b
     # Run only on the upstream repo: forks lack TEST_FARM_TOKEN and the
     # openkaiden/* allow-list means a fork dispatch could only test upstream
     # code anyway, so it could only fail.
