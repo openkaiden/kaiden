@@ -100,11 +100,13 @@ export function followUpSessionStep(config: {
 export function attachFileSessionStep(config: {
   file: string;
   followUpPrompt: string;
+  /** Step ID; set a distinct one per attached file. Default `ACP-ATTACH-01`. */
+  id?: string;
   timeout?: number;
 }): ScenarioStep<SessionCtx> {
   return {
-    id: 'ACP-ATTACH-01',
-    title: 'Attaching a file includes it in the sent prompt',
+    id: config.id ?? 'ACP-ATTACH-01',
+    title: `Attaching ${basename(config.file)} includes it in the sent prompt`,
     run: async (fixtures: EngineTestFixtures, ctx: SessionCtx): Promise<void> => {
       const { navigationBar, agentSessionsPage, agentSessionDetailPage, electronApp } = fixtures;
       await openExistingSession(navigationBar, agentSessionsPage, agentSessionDetailPage, ctx.sessionLabel);

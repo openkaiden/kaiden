@@ -16,11 +16,15 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { test } from '/@/fixtures/provider-fixtures';
 import { CODING_AGENT } from '/@/model/core/types';
 
 import { registerSessionLifecycleTests } from './helpers/session-lifecycle-helper';
 import {
+  attachFileSessionStep,
   createSessionStep,
   deleteSessionStep,
   followUpSessionStep,
@@ -34,6 +38,9 @@ import {
 
 const MODEL_RESPONSE_TIMEOUT = 120_000;
 
+const RESOURCES = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../resources');
+const ATTACHMENTS = ['test-doc.md', 'test-doc.html', 'test-config.json', 'test-manifest.yaml', 'test-script.py'];
+
 registerSessionLifecycleTests(test, {
   describeName: 'Agent session lifecycle on an OpenCode+Ollama sandbox',
   tags: ['@sandbox-provider'],
@@ -43,7 +50,7 @@ registerSessionLifecycleTests(test, {
     sandboxLabel: 'OpenCode+Ollama',
     agent: CODING_AGENT.OPENCODE,
     requiredResource: 'ollama',
-    selectModel: createPage => createPage.searchAndSelectByRuntime('gemma4', 'Ollama'),
+    selectModel: createPage => createPage.searchAndSelectByRuntime('qwen2.5', 'Ollama'),
   },
   steps: [
     createSessionStep({
@@ -70,6 +77,14 @@ registerSessionLifecycleTests(test, {
       prompt: 'Use a shell tool to run `echo goodbye-world` and tell me the exact output.',
       timeout: MODEL_RESPONSE_TIMEOUT,
     }),
+    ...ATTACHMENTS.map((file, index) =>
+      attachFileSessionStep({
+        id: `ACP-ATTACH-0${index + 1}`,
+        file: resolve(RESOURCES, file),
+        followUpPrompt: 'What is this file about? Reply in one sentence.',
+        timeout: MODEL_RESPONSE_TIMEOUT,
+      }),
+    ),
     renameSessionStep({ newLabel: 'ACP smoke session' }),
     searchFilterSessionStep(),
     staleSandboxSessionStep(),
