@@ -59,9 +59,7 @@ export function createSessionStep(config: {
       await navigationBar.navigateToAgentsPage();
       await agentSessionsPage.startNewSession(ctx.sandboxName);
       await agentSessionDetailPage.installTurnObserver();
-      await agentSessionDetailPage.sendFollowUp(config.initialPrompt);
-
-      await expect(agentSessionDetailPage.getFlowText(config.initialPrompt).last()).toBeVisible();
+      await agentSessionDetailPage.sendFirstPrompt(config.initialPrompt);
 
       const title = (await agentSessionDetailPage.sessionTitle.textContent())?.trim();
       assert(title, 'new session has no title');

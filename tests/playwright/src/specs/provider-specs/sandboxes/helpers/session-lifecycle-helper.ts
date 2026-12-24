@@ -72,6 +72,8 @@ function provisionSessionSandboxStep(setup: SessionSandboxSetup): ScenarioStep<S
 
       await agentSandboxesPage.expectSandboxCreated(setup.sandboxName);
       await agentSandboxesPage.waitForSandboxStatus(setup.sandboxName, SANDBOX_STATUS.RUNNING, TIMEOUTS.SANDBOX_READY);
+      // Running shows before creation ends (agent config upload and start, openkaiden/kaiden#3192)
+      await agentSandboxesPage.waitForCreationTask(setup.sandboxName);
 
       await navigationBar.navigateToAgentsPage();
       await expect(agentSessionsPage.createButton).toBeEnabled({ timeout: TIMEOUTS.SANDBOX_READY });
