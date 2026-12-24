@@ -47,6 +47,22 @@ export class AgentSessionDetailPage extends BasePage {
     await expect(this.flowContainer).toBeVisible({ timeout: TIMEOUTS.STANDARD });
   }
 
+  /**
+   * Sends the first prompt of a new session. Its ACP connection is set up in the background with no UI
+   * signal, and until then the app rejects the prompt with "Session ... not initialized"; resend until
+   * the prompt is accepted.
+   */
+  async sendFirstPrompt(text: string, timeout: number = TIMEOUTS.STANDARD): Promise<void> {
+    await this.followUpTextarea.fill(text);
+    const notInitialized = this.page.getByText(/Session ".*" not initialized/);
+    await expect(async () => {
+      await expect(this.sendButton).toBeEnabled({ timeout: TIMEOUTS.SHORT });
+      await this.sendButton.click();
+      await expect(this.flowContainer.getByText(text).last()).toBeVisible({ timeout: TIMEOUTS.SHORT });
+    }).toPass({ timeout });
+    await expect(notInitialized).toBeHidden();
+  }
+
   async sendFollowUp(text: string): Promise<void> {
     await this.followUpTextarea.fill(text);
     await expect(this.sendButton).toBeEnabled();
