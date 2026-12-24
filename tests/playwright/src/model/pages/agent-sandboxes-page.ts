@@ -50,8 +50,8 @@ export class AgentSandboxesPage extends BaseTablePage {
     await expect(this.heading).toBeVisible({ timeout: TIMEOUTS.SHORT });
   }
 
-  async expectSandboxCreated(sandboxName: string): Promise<void> {
-    await this.waitForLoad();
+  /** Dismisses the creation error dialog, if shown, and fails with its message. */
+  private async throwIfCreationFailed(): Promise<void> {
     const creationError = this.page.getByText(/Error while creating sandbox/i);
     if (await creationError.isVisible()) {
       const detail = (await creationError.textContent()) ?? 'unknown error';
@@ -61,6 +61,11 @@ export class AgentSandboxesPage extends BaseTablePage {
       }
       throw new Error(`Sandbox creation failed: ${detail}`);
     }
+  }
+
+  async expectSandboxCreated(sandboxName: string): Promise<void> {
+    await this.waitForLoad();
+    await this.throwIfCreationFailed();
     await this.ensureRowExists(sandboxName, TIMEOUTS.SANDBOX_READY);
   }
 
@@ -190,6 +195,12 @@ export class AgentSandboxesPage extends BaseTablePage {
     if (!row) {
       return;
     }
+    const removeButton = row.getByRole('button', { name: 'Remove sandbox' });
+    if (await removeButton.isDisabled()) {
+      // a removal is already in progress
+      await this.waitForSandboxRemoved(name);
+      return;
+    }
     await this.removeSandbox(name);
   }
 
@@ -199,6 +210,7 @@ export class AgentSandboxesPage extends BaseTablePage {
     await expect
       .poll(
         async () => {
+          await this.throwIfCreationFailed();
           const statusText = await row.getByText(displayStatus, { exact: true }).count();
           return statusText > 0;
         },

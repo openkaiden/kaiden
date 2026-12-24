@@ -112,7 +112,7 @@ async function handleDeleteSession(e: MouseEvent, id: string): Promise<void> {
 
 <div class="flex h-full w-full bg-[var(--pd-content-bg)]">
   <!-- Session list sidebar -->
-  <div class="w-64 shrink-0 flex flex-col border-r border-[var(--pd-content-divider)] bg-[var(--pd-content-card-bg)]">
+  <div data-testid="acp-session-sidebar" class="w-64 shrink-0 flex flex-col border-r border-[var(--pd-content-divider)] bg-[var(--pd-content-card-bg)]">
     <div class="flex items-center justify-between px-3 py-2 border-b border-[var(--pd-content-divider)]">
       <span class="text-xs font-semibold uppercase tracking-wider text-[var(--pd-content-header-text)]">Sessions</span>
       <Button icon={faPlus} type="link" padding="p-0.5" disabled={!hasReadySandboxes} onclick={(): void => { router.goto('/acp-sessions/new'); }} title="New Session" />
@@ -120,7 +120,7 @@ async function handleDeleteSession(e: MouseEvent, id: string): Promise<void> {
     <div class="flex-1 overflow-auto">
       {#snippet sessionRow(s: AcpSessionInfo)}
         {@const unavailable = isWorkspaceUnavailable(s)}
-        <div class="group flex items-center hover:bg-[var(--pd-content-card-hover-bg)] transition-colors
+        <div data-testid="acp-session-row" class="group flex items-center hover:bg-[var(--pd-content-card-hover-bg)] transition-colors
           {s.id === currentSessionId ? 'bg-[var(--pd-content-card-inset-bg)] border-l-2 border-l-[var(--pd-button-primary-bg)]' : 'border-l-2 border-l-transparent'}
           {unavailable ? 'opacity-50' : ''}">
           {#if renamingSessionId === s.id}
