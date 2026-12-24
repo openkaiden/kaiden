@@ -22,7 +22,7 @@
 import { basename } from 'node:path';
 
 import { expect } from '/@/fixtures/provider-fixtures';
-import { PERMISSION_ACTION, TIMEOUTS } from '/@/model/core/types';
+import { TIMEOUTS } from '/@/model/core/types';
 import type { NavigationBar } from '/@/model/navigation/navigation';
 import type { AgentSessionDetailPage } from '/@/model/pages/agent-session-detail-page';
 import type { AgentSessionsPage } from '/@/model/pages/agent-sessions-page';
@@ -59,9 +59,8 @@ export function createSessionStep(config: {
       await agentSessionsPage.startNewSession(ctx.sandboxName);
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.initialPrompt);
-      await agentSessionDetailPage.markTurnSent();
 
-      await expect(agentSessionDetailPage.getPromptEvent(config.initialPrompt)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(config.initialPrompt)).toBeVisible();
 
       ctx.sessionLabel = ctx.sandboxName;
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
@@ -87,8 +86,7 @@ export function followUpSessionStep(config: {
 
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.followUpPrompt);
-      await agentSessionDetailPage.markTurnSent();
-      await expect(agentSessionDetailPage.getPromptEvent(config.followUpPrompt)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(config.followUpPrompt)).toBeVisible();
 
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
 
@@ -117,8 +115,7 @@ export function attachFileSessionStep(config: {
 
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.followUpPrompt);
-      await agentSessionDetailPage.markTurnSent();
-      await expect(agentSessionDetailPage.getPromptEvent(config.followUpPrompt)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(config.followUpPrompt)).toBeVisible();
       await expect(agentSessionDetailPage.getFlowText(fileName)).toBeVisible();
 
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
@@ -152,12 +149,11 @@ export function permissionApproveSessionStep(config: { prompt: string; timeout?:
 
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.prompt);
-      await agentSessionDetailPage.markTurnSent();
 
       await expect(agentSessionDetailPage.getPendingPermissionCard()).toBeVisible({
         timeout: config.timeout ?? TIMEOUTS.MODEL_RESPONSE,
       });
-      await agentSessionDetailPage.getPermissionOption(PERMISSION_ACTION.ALLOW).click();
+      await agentSessionDetailPage.getPermissionOption(/allow/i).click();
 
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
     },
@@ -174,12 +170,11 @@ export function permissionDenySessionStep(config: { prompt: string; timeout?: nu
 
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(config.prompt);
-      await agentSessionDetailPage.markTurnSent();
 
       await expect(agentSessionDetailPage.getPendingPermissionCard()).toBeVisible({
         timeout: config.timeout ?? TIMEOUTS.MODEL_RESPONSE,
       });
-      await agentSessionDetailPage.getPermissionOption(PERMISSION_ACTION.DENY).click();
+      await agentSessionDetailPage.getPermissionOption(/deny|reject/i).click();
 
       await expect(agentSessionDetailPage.getFlowText('Denied')).toBeVisible({
         timeout: TIMEOUTS.STANDARD,

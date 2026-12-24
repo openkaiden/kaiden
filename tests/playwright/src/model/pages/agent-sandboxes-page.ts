@@ -50,8 +50,8 @@ export class AgentSandboxesPage extends BaseTablePage {
     await expect(this.heading).toBeVisible({ timeout: TIMEOUTS.SHORT });
   }
 
-  async expectSandboxCreated(sandboxName: string): Promise<void> {
-    await this.waitForLoad();
+  /** Dismisses the creation error dialog, if shown, and fails with its message. */
+  private async throwIfCreationFailed(): Promise<void> {
     const creationError = this.page.getByText(/Error while creating sandbox/i);
     if (await creationError.isVisible()) {
       const detail = (await creationError.textContent()) ?? 'unknown error';
@@ -61,6 +61,11 @@ export class AgentSandboxesPage extends BaseTablePage {
       }
       throw new Error(`Sandbox creation failed: ${detail}`);
     }
+  }
+
+  async expectSandboxCreated(sandboxName: string): Promise<void> {
+    await this.waitForLoad();
+    await this.throwIfCreationFailed();
     await this.ensureRowExists(sandboxName, TIMEOUTS.SANDBOX_READY);
   }
 
@@ -192,6 +197,8 @@ export class AgentSandboxesPage extends BaseTablePage {
     }
     const removeButton = row.getByRole('button', { name: 'Remove sandbox' });
     if (await removeButton.isDisabled()) {
+      // a removal is already in progress
+      await this.waitForSandboxRemoved(name);
       return;
     }
     await this.removeSandbox(name);
@@ -200,16 +207,10 @@ export class AgentSandboxesPage extends BaseTablePage {
   async waitForSandboxStatus(name: string, status: string, timeout: number = TIMEOUTS.SANDBOX_READY): Promise<void> {
     const displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
     const row = this.table.getByRole('row').filter({ hasText: name });
-    const errorDialog = this.page.getByText(/Error while creating sandbox/i);
     await expect
       .poll(
         async () => {
-          if (await errorDialog.isVisible()) {
-            const detail = (await errorDialog.textContent()) ?? 'unknown error';
-            const okButton = this.page.getByRole('button', { name: 'OK' });
-            if (await okButton.isVisible()) await okButton.click();
-            throw new Error(`Sandbox creation failed: ${detail}`);
-          }
+          await this.throwIfCreationFailed();
           const statusText = await row.getByText(displayStatus, { exact: true }).count();
           return statusText > 0;
         },

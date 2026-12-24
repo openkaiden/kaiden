@@ -42,7 +42,7 @@ export interface ScenarioStep<TCtx> {
 
 export interface ScenarioLifecycleConfig<TCtx> {
   setup: (fixtures: EngineWorkerFixtures) => Promise<TCtx>;
-  teardown?: (ctx: TCtx, fixtures: EngineWorkerFixtures) => Promise<void>;
+  teardown: (ctx: TCtx, fixtures: EngineWorkerFixtures) => Promise<void>;
   steps: ScenarioStep<TCtx>[];
 }
 
@@ -56,12 +56,9 @@ export function registerScenarioLifecycleTests<TCtx>(
     ctx = await config.setup({ workerNavigationBar });
   });
 
-  if (config.teardown) {
-    const teardown = config.teardown;
-    test.afterAll(async ({ workerNavigationBar }) => {
-      await teardown(ctx, { workerNavigationBar });
-    });
-  }
+  test.afterAll(async ({ workerNavigationBar }) => {
+    await config.teardown(ctx, { workerNavigationBar });
+  });
 
   test.beforeEach(async ({ page }) => {
     await waitForNavigationReady(page);

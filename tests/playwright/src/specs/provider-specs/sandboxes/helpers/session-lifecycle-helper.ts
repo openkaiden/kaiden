@@ -55,7 +55,6 @@ function provisionSessionSandboxStep(setup: SessionSandboxSetup): ScenarioStep<S
     id: 'ACP-SETUP-01',
     title: `Provisions a Ready ${setup.sandboxLabel} sandbox for ACP session tests`,
     run: async ({ navigationBar, agentSandboxesPage, agentSessionsPage }): Promise<void> => {
-      await navigationBar.ensureExtensionsRunning();
       await navigationBar.navigateToSandboxesPage();
       await agentSandboxesPage.removeSandboxIfPresent(setup.sandboxName);
 

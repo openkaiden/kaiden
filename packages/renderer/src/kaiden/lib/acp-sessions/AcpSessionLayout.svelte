@@ -120,7 +120,7 @@ async function handleDeleteSession(e: MouseEvent, id: string): Promise<void> {
     <div class="flex-1 overflow-auto">
       {#snippet sessionRow(s: AcpSessionInfo)}
         {@const unavailable = isWorkspaceUnavailable(s)}
-        <div class="group flex items-center hover:bg-[var(--pd-content-card-hover-bg)] transition-colors
+        <div data-testid="acp-session-row" class="group flex items-center hover:bg-[var(--pd-content-card-hover-bg)] transition-colors
           {s.id === currentSessionId ? 'bg-[var(--pd-content-card-inset-bg)] border-l-2 border-l-[var(--pd-button-primary-bg)]' : 'border-l-2 border-l-transparent'}
           {unavailable ? 'opacity-50' : ''}">
           {#if renamingSessionId === s.id}

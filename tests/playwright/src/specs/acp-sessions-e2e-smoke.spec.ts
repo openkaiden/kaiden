@@ -93,9 +93,8 @@ test.describe
       await agentSessionsPage.startNewSession(SANDBOX_NAME);
       await agentSessionDetailPage.installTurnObserver();
       await agentSessionDetailPage.sendFollowUp(prompt);
-      await agentSessionDetailPage.markTurnSent();
 
-      await expect(agentSessionDetailPage.getPromptEvent(prompt)).toBeVisible();
+      await expect(agentSessionDetailPage.getFlowText(prompt)).toBeVisible();
 
       sessionLabel = SANDBOX_NAME;
       await agentSessionDetailPage.waitForTurnCompletion(MODEL_RESPONSE_TIMEOUT);
@@ -119,7 +118,6 @@ test.describe
 
         await agentSessionDetailPage.installTurnObserver();
         await agentSessionDetailPage.sendFollowUp('What is this file about? Reply in one sentence.');
-        await agentSessionDetailPage.markTurnSent();
 
         await agentSessionDetailPage.waitForTurnCompletion(MODEL_RESPONSE_TIMEOUT);
       });

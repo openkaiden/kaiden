@@ -19,18 +19,14 @@
 import type { Locator, Page } from '@playwright/test';
 
 export class AgentSessionSidebar {
-  readonly page: Page;
   readonly root: Locator;
-  readonly newSessionButton: Locator;
 
   constructor(page: Page) {
-    this.page = page;
     this.root = page.getByTestId('acp-session-sidebar');
-    this.newSessionButton = this.root.getByTitle('New Session', { exact: true });
   }
 
   getSessionRow(nameOrPromptSnippet: string): Locator {
-    return this.root.locator('div.group').filter({ hasText: nameOrPromptSnippet });
+    return this.root.getByTestId('acp-session-row').filter({ hasText: nameOrPromptSnippet });
   }
 
   async openSession(nameOrPromptSnippet: string): Promise<void> {

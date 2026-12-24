@@ -106,26 +106,18 @@ const PRESET_REGISTRY_HOST = 'registry.npmjs.org';
 const BLOCKED_PROBE_HOST = 'example.com';
 const SOURCES_PREFIX = '$SOURCES/';
 
-/** Mirrors the original lifecycleStepTitle/sandboxStepTitle split: sandbox-matrix runs get
- * short numeric IDs with fixed labels; standalone provider suites get testIdPrefix-based IDs. */
-function stepIdAndTitle(
-  config: SandboxLifecycleConfig,
-  step: string,
-  legacyTitle: string,
-): { id: string; title: string } {
-  if (config.sandbox && config.scenarioId) {
-    return { id: step, title: SANDBOX_STEP_LABELS[step] ?? step };
-  }
-  return { id: `${config.testIdPrefix}-${step}`, title: legacyTitle };
-}
-
+/** Sandbox-matrix runs get short numeric IDs with fixed labels; standalone provider suites get
+ * testIdPrefix-based IDs with the given title. */
 function buildStep(
   config: SandboxLifecycleConfig,
   step: string,
   legacyTitle: string,
   run: ScenarioStep<SandboxCtx>['run'],
 ): ScenarioStep<SandboxCtx> {
-  return { ...stepIdAndTitle(config, step, legacyTitle), run };
+  if (config.sandbox && config.scenarioId) {
+    return { id: step, title: SANDBOX_STEP_LABELS[step] ?? step, run };
+  }
+  return { id: `${config.testIdPrefix}-${step}`, title: legacyTitle, run };
 }
 
 export function registerSandboxLifecycleTests(
@@ -144,7 +136,7 @@ export function registerSandboxLifecycleTests(
 
   const stepNumbers = hasSandbox
     ? { terminal: '03', prompt: '04', remove: '06' }
-    : { statAfterCreate: '03', terminal: '04', prompt: '05', remove: '06', statAfterRemove: '07' };
+    : { terminal: '04', prompt: '05', remove: '06' };
 
   const manageResource = config.manageResource !== false;
 
@@ -155,18 +147,15 @@ export function registerSandboxLifecycleTests(
       await createRequiredResource(fixtures, config.requiredResource);
     }
 
-    const ctx: SandboxCtx = { mountDirs: [], mountHostPaths: [] };
-    if (!config.noProjectFolder) {
-      ctx.workingDir = mkdtempSync(join(homedir(), '.kdn-e2e-'));
-    }
-    const workingDir = ctx.workingDir;
+    const workingDir = config.noProjectFolder ? undefined : mkdtempSync(join(homedir(), '.kdn-e2e-'));
+    let mountDirs: string[] = [];
+    let mountHostPaths: string[] = [];
 
     if (sandbox?.fileAccess === FILE_ACCESS_LEVEL.CUSTOM_PATHS && sandbox.customMounts?.length) {
       const mounts = sandbox.customMounts;
-      const mountDirs = mounts.map(mount => (mount.host === '' ? mkdtempSync(join(homedir(), '.kdn-e2e-mount-')) : ''));
-      ctx.mountDirs = mountDirs;
+      mountDirs = mounts.map(mount => (mount.host === '' ? mkdtempSync(join(homedir(), '.kdn-e2e-mount-')) : ''));
 
-      const mountHostPaths = mounts.map((mount, index) => {
+      mountHostPaths = mounts.map((mount, index) => {
         if (mount.host === '') {
           const tempDir = mountDirs[index];
           assert(tempDir, `${config.scenarioId}: no temp dir for custom mount ${index}`);
@@ -178,7 +167,6 @@ export function registerSandboxLifecycleTests(
         }
         return mount.host;
       });
-      ctx.mountHostPaths = mountHostPaths;
       for (const [index, mount] of mounts.entries()) {
         if (mount.host.startsWith(SOURCES_PREFIX)) {
           const hostPath = mountHostPaths[index];
@@ -188,7 +176,7 @@ export function registerSandboxLifecycleTests(
       }
     }
 
-    return ctx;
+    return { workingDir, mountDirs, mountHostPaths };
   };
 
   const teardown = async (ctx: SandboxCtx, fixtures: EngineWorkerFixtures): Promise<void> => {
@@ -430,45 +418,39 @@ export function registerSandboxLifecycleTests(
     },
   );
 
-  const steps: ScenarioStep<SandboxCtx>[] = [createStep, runningStatusStep];
+  const statAfterCreateStep = buildStep(
+    config,
+    '03',
+    'Stat cards reflect the new sandbox',
+    async ({ navigationBar, agentSandboxesPage }, ctx) => {
+      assert(ctx.countsBefore, 'stat counts not captured during creation');
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.waitForStatCounts({
+        totalSessions: ctx.countsBefore.totalSessions + 1,
+        activeSessions: ctx.countsBefore.activeSessions + 1,
+      });
+      const countsAfter = await agentSandboxesPage.getStatCounts();
+      expect(countsAfter.configuredAgents).toBeGreaterThanOrEqual(ctx.countsBefore.configuredAgents);
+    },
+  );
 
-  if (!hasSandbox) {
-    steps.push({
-      id: `${config.testIdPrefix}-${stepNumbers.statAfterCreate}`,
-      title: 'Stat cards reflect the new sandbox',
-      run: async ({ navigationBar, agentSandboxesPage }, ctx): Promise<void> => {
-        assert(ctx.countsBefore, 'stat counts not captured during creation');
-        await navigationBar.navigateToSandboxesPage();
-        await agentSandboxesPage.waitForStatCounts({
-          totalSessions: ctx.countsBefore.totalSessions + 1,
-          activeSessions: ctx.countsBefore.activeSessions + 1,
-        });
-        const countsAfter = await agentSandboxesPage.getStatCounts();
-        expect(countsAfter.configuredAgents).toBeGreaterThanOrEqual(ctx.countsBefore.configuredAgents);
-      },
-    });
-  }
+  const statAfterRemoveStep = buildStep(
+    config,
+    '07',
+    'Stat cards reflect sandbox removal',
+    async ({ navigationBar, agentSandboxesPage }, ctx) => {
+      assert(ctx.countsBefore, 'stat counts not captured during creation');
+      await navigationBar.navigateToSandboxesPage();
+      await agentSandboxesPage.waitForStatCounts({
+        totalSessions: ctx.countsBefore.totalSessions,
+        activeSessions: ctx.countsBefore.activeSessions,
+      });
+    },
+  );
 
-  steps.push(terminalStep, promptStep);
-  if (hasSandbox) {
-    steps.push(policyStep);
-  }
-  steps.push(removeStep);
-
-  if (!hasSandbox) {
-    steps.push({
-      id: `${config.testIdPrefix}-${stepNumbers.statAfterRemove}`,
-      title: 'Stat cards reflect sandbox removal',
-      run: async ({ navigationBar, agentSandboxesPage }, ctx): Promise<void> => {
-        assert(ctx.countsBefore, 'stat counts not captured during creation');
-        await navigationBar.navigateToSandboxesPage();
-        await agentSandboxesPage.waitForStatCounts({
-          totalSessions: ctx.countsBefore.totalSessions,
-          activeSessions: ctx.countsBefore.activeSessions,
-        });
-      },
-    });
-  }
+  const steps = hasSandbox
+    ? [createStep, runningStatusStep, terminalStep, promptStep, policyStep, removeStep]
+    : [createStep, runningStatusStep, statAfterCreateStep, terminalStep, promptStep, removeStep, statAfterRemoveStep];
 
   registerScenarioLifecycleTests(test, { setup, teardown, steps });
 }

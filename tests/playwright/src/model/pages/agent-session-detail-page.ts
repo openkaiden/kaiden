@@ -27,7 +27,6 @@ export class AgentSessionDetailPage extends BasePage {
   readonly flowContainer: Locator;
   readonly followUpTextarea: Locator;
   readonly sendButton: Locator;
-  readonly stopButton: Locator;
   readonly attachButton: Locator;
   readonly staleSandboxBanner: Locator;
   readonly agentMessage: Locator;
@@ -38,7 +37,6 @@ export class AgentSessionDetailPage extends BasePage {
     this.agentMessage = this.flowContainer.getByTestId('acp-agent-message');
     this.followUpTextarea = page.getByLabel('Follow-up message');
     this.sendButton = page.getByRole('button', { name: 'Send' });
-    this.stopButton = page.getByRole('button', { name: 'Stop' });
     this.attachButton = page.getByRole('button', { name: 'Attach' });
     this.staleSandboxBanner = page.getByText(/no longer exists\. This session is read-only\./);
   }
@@ -51,10 +49,6 @@ export class AgentSessionDetailPage extends BasePage {
     await this.followUpTextarea.fill(text);
     await expect(this.sendButton).toBeEnabled();
     await this.sendButton.click();
-  }
-
-  getPromptEvent(promptText: string): Locator {
-    return this.flowContainer.getByText(promptText);
   }
 
   getAttachmentChip(fileName: string): Locator {
@@ -86,7 +80,6 @@ export class AgentSessionDetailPage extends BasePage {
       if (prev) prev.disconnect();
 
       win.__acpTurnDone = false;
-      win.__acpTurnSent = false;
       let sawStop = false;
       const observer = new MutationObserver(() => {
         const stop = document.querySelector('button[title="Stop"]');
@@ -103,33 +96,12 @@ export class AgentSessionDetailPage extends BasePage {
     });
   }
 
-  async markTurnSent(): Promise<void> {
-    await this.page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__acpTurnSent = true;
-    });
-  }
-
+  /** Resolves once the observer from installTurnObserver() saw Stop appear and Send come back. */
   async waitForTurnCompletion(timeout: number): Promise<void> {
-    await this.page.waitForFunction(
-      () => {
-        const win = window as unknown as Record<string, unknown>;
-        if (win.__acpTurnDone === true) return true;
-        if (win.__acpTurnSent !== true) return false;
-        const stop = document.querySelector('button[title="Stop"]');
-        const send = document.querySelector('button[title="Send"]');
-        if (stop) win.__acpSawStop = true;
-        if (win.__acpSawStop && !stop && send) {
-          const obs = win.__acpTurnObserver as MutationObserver | undefined;
-          if (obs) obs.disconnect();
-          win.__acpTurnObserver = undefined;
-          win.__acpTurnDone = true;
-          return true;
-        }
-        return false;
-      },
-      null,
-      { timeout },
-    );
+    await this.page.waitForFunction(() => (window as unknown as Record<string, unknown>).__acpTurnDone === true, null, {
+      timeout,
+      polling: 250,
+    });
   }
 
   async installStopObserver(): Promise<void> {
