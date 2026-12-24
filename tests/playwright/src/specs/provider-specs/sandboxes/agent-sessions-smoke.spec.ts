@@ -42,7 +42,7 @@ const RESOURCES = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../
 const ATTACHMENTS = ['test-doc.md', 'test-doc.html', 'test-config.json', 'test-manifest.yaml', 'test-script.py'];
 
 registerSessionLifecycleTests(test, {
-  describeName: 'Agent session lifecycle on an OpenCode+Ollama sandbox',
+  describeName: 'Agent session lifecycle on an OpenCode sandbox with Ollama model',
   tags: ['@sandbox-provider'],
   sandboxSetup: {
     sandboxName: 'acp-e2e-sandbox',
