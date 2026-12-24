@@ -20,7 +20,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TIMEOUTS } from '/@/model/core/types';
 
-import { AgentSessionCreateDialog } from './agent-session-create-dialog';
 import { AgentSessionSidebar } from './agent-session-sidebar';
 import { BasePage } from './base-page';
 
@@ -35,6 +34,8 @@ export class AgentSessionsPage extends BasePage {
   readonly filteredEmptyMessage: Locator;
   readonly clearFilterButton: Locator;
   readonly sidebar: AgentSessionSidebar;
+  readonly draftSandboxSelect: Locator;
+  readonly sessionComposer: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -48,18 +49,29 @@ export class AgentSessionsPage extends BasePage {
     this.filteredEmptyMessage = this.content.getByRole('heading', { name: /No sessions matching/ });
     this.clearFilterButton = this.content.getByRole('button', { name: 'Clear filter' });
     this.sidebar = new AgentSessionSidebar(page);
+    this.draftSandboxSelect = this.page.getByRole('combobox', { name: 'Sandbox', exact: true });
+    this.sessionComposer = this.page.getByLabel('Follow-up message');
   }
 
   async waitForLoad(): Promise<void> {
     await expect(this.heading).toBeVisible({ timeout: TIMEOUTS.SHORT });
   }
 
-  async openCreateDialog(): Promise<AgentSessionCreateDialog> {
+  /**
+   * Opens the inline new-session draft and picks `sandboxName` when the app did not auto-select it
+   * (it only does with a single Ready sandbox). Selecting a sandbox creates the session, named after
+   * the sandbox, and opens it; resolves once its composer accepts input.
+   */
+  async startNewSession(sandboxName: string): Promise<void> {
     await expect(this.createButton).toBeEnabled();
     await this.createButton.click();
-    const dialog = new AgentSessionCreateDialog(this.page);
-    await dialog.waitForLoad();
-    return dialog;
+    await expect(async () => {
+      if ((await this.draftSandboxSelect.isVisible()) && (await this.draftSandboxSelect.inputValue()) === '') {
+        await this.draftSandboxSelect.selectOption(sandboxName);
+      }
+      await expect(this.draftSandboxSelect).toBeHidden({ timeout: TIMEOUTS.SHORT });
+      await expect(this.sessionComposer).toBeEnabled({ timeout: TIMEOUTS.SHORT });
+    }).toPass({ timeout: TIMEOUTS.SANDBOX_READY });
   }
 
   getSessionRowByText(text: string): Locator {

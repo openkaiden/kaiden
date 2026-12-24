@@ -90,16 +90,14 @@ test.describe
       await expect(agentSessionsPage.createButton).toBeEnabled({ timeout: TIMEOUTS.SANDBOX_READY });
 
       const prompt = 'Reply with exactly the single word "pong". Do not use any tools or read any files.';
-      const createDialog = await agentSessionsPage.openCreateDialog();
-      await createDialog.fillPrompt(prompt);
+      await agentSessionsPage.startNewSession(SANDBOX_NAME);
       await agentSessionDetailPage.installTurnObserver();
-      await createDialog.submit();
+      await agentSessionDetailPage.sendFollowUp(prompt);
       await agentSessionDetailPage.markTurnSent();
 
-      await agentSessionDetailPage.waitForLoad();
       await expect(agentSessionDetailPage.getPromptEvent(prompt)).toBeVisible();
 
-      sessionLabel = prompt.slice(0, 40);
+      sessionLabel = SANDBOX_NAME;
       await agentSessionDetailPage.waitForTurnCompletion(MODEL_RESPONSE_TIMEOUT);
       await expect(agentSessionDetailPage.agentMessage.first()).toBeVisible({ timeout: MODEL_RESPONSE_TIMEOUT });
     });

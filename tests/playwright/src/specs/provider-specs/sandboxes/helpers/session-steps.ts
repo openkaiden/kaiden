@@ -56,16 +56,14 @@ export function createSessionStep(config: {
     run: async (fixtures: EngineTestFixtures, ctx: SessionCtx): Promise<void> => {
       const { navigationBar, agentSessionsPage, agentSessionDetailPage } = fixtures;
       await navigationBar.navigateToAgentsPage();
-      const createDialog = await agentSessionsPage.openCreateDialog();
-      await createDialog.fillPrompt(config.initialPrompt);
+      await agentSessionsPage.startNewSession(ctx.sandboxName);
       await agentSessionDetailPage.installTurnObserver();
-      await createDialog.submit();
+      await agentSessionDetailPage.sendFollowUp(config.initialPrompt);
       await agentSessionDetailPage.markTurnSent();
 
-      await agentSessionDetailPage.waitForLoad();
       await expect(agentSessionDetailPage.getPromptEvent(config.initialPrompt)).toBeVisible();
 
-      ctx.sessionLabel = config.initialPrompt.slice(0, 40);
+      ctx.sessionLabel = ctx.sandboxName;
       await agentSessionDetailPage.waitForTurnCompletion(config.timeout ?? TIMEOUTS.MODEL_RESPONSE);
 
       if (config.expectedResponse) {
