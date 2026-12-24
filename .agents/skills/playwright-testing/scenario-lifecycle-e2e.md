@@ -62,9 +62,12 @@ auto-appends a cleanup step around the caller's `steps` (mirroring how
 sandbox's create/remove steps are baked into its own helper rather than
 supplied by the caller).
 
+The Testing Farm local-runtime legs select scenarios by name (`--grep 'with Ollama model'` /
+`'with RamaLama model'`), so keep that suffix in `describeName` or the suite never runs there.
+
 ```ts
 registerSessionLifecycleTests(test, {
-  describeName: 'Agent session lifecycle on an OpenCode+Ollama sandbox',
+  describeName: 'Agent session lifecycle on an OpenCode sandbox with Ollama model',
   tags: ['@sandbox-provider'],
   sandboxSetup: {
     sandboxName: 'acp-e2e-sandbox',
