@@ -26,7 +26,9 @@ export class AgentSessionSidebar {
   }
 
   getSessionRow(nameOrPromptSnippet: string): Locator {
-    return this.root.getByTestId('acp-session-row').filter({ hasText: nameOrPromptSnippet });
+    return this.root
+      .getByTestId('acp-session-row')
+      .filter({ has: this.root.page().getByText(nameOrPromptSnippet, { exact: true }) });
   }
 
   async openSession(nameOrPromptSnippet: string): Promise<void> {

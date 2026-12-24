@@ -19,6 +19,8 @@
  * E2E helpers. See .agents/skills/playwright-testing/scenario-lifecycle-e2e.md
  ***********************************************************************/
 
+import assert from 'node:assert';
+
 import type { TestType } from '@playwright/test';
 
 import type { test as providerTest } from '/@/fixtures/provider-fixtures';
@@ -42,7 +44,8 @@ export interface ScenarioStep<TCtx> {
 
 export interface ScenarioLifecycleConfig<TCtx> {
   setup: (fixtures: EngineWorkerFixtures) => Promise<TCtx>;
-  teardown: (ctx: TCtx, fixtures: EngineWorkerFixtures) => Promise<void>;
+  /** Runs even when setup failed, with `ctx` undefined, so it can still release what setup created. */
+  teardown: (ctx: TCtx | undefined, fixtures: EngineWorkerFixtures) => Promise<void>;
   steps: ScenarioStep<TCtx>[];
 }
 
@@ -50,7 +53,7 @@ export function registerScenarioLifecycleTests<TCtx>(
   test: typeof providerTest,
   config: ScenarioLifecycleConfig<TCtx>,
 ): void {
-  let ctx: TCtx;
+  let ctx: TCtx | undefined;
 
   test.beforeAll(async ({ workerNavigationBar }) => {
     ctx = await config.setup({ workerNavigationBar });
@@ -71,7 +74,13 @@ export function registerScenarioLifecycleTests<TCtx>(
       agentSessionsPage,
       agentSessionDetailPage,
       electronApp,
-    }) => step.run({ navigationBar, agentSandboxesPage, agentSessionsPage, agentSessionDetailPage, electronApp }, ctx));
+    }) => {
+      assert(ctx, 'scenario setup did not complete');
+      await step.run(
+        { navigationBar, agentSandboxesPage, agentSessionsPage, agentSessionDetailPage, electronApp },
+        ctx,
+      );
+    });
   }
 }
 

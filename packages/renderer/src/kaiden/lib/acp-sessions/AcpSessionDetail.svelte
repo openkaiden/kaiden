@@ -762,7 +762,7 @@ function handleKeyDown(e: KeyboardEvent): void {
 <div class="flex items-center justify-between px-4 py-2 border-b border-[var(--pd-content-divider)]">
   <div class="flex items-center gap-2 min-w-0">
     <span class="w-2 h-2 rounded-full shrink-0 {headerDotClass}"></span>
-    <span class="text-sm font-medium text-[var(--pd-content-header-text)] truncate">
+    <span data-testid="acp-session-title" class="text-sm font-medium text-[var(--pd-content-header-text)] truncate">
       {#if isDraft}
         New Session
       {:else}

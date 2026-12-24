@@ -71,6 +71,7 @@ registerSessionLifecycleTests(test, {
     }),
     permissionApproveSessionStep({
       prompt: 'Use a shell tool to run `echo hello-world` and tell me the exact output.',
+      expectedResponse: 'hello-world',
       timeout: MODEL_RESPONSE_TIMEOUT,
     }),
     permissionDenySessionStep({

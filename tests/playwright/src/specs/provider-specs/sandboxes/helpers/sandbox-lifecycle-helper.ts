@@ -179,13 +179,13 @@ export function registerSandboxLifecycleTests(
     return { workingDir, mountDirs, mountHostPaths };
   };
 
-  const teardown = async (ctx: SandboxCtx, fixtures: EngineWorkerFixtures): Promise<void> => {
-    for (const mountDir of ctx.mountDirs) {
+  const teardown = async (ctx: SandboxCtx | undefined, fixtures: EngineWorkerFixtures): Promise<void> => {
+    for (const mountDir of ctx?.mountDirs ?? []) {
       if (mountDir) {
         rmSync(mountDir, { recursive: true, force: true });
       }
     }
-    if (ctx.workingDir) {
+    if (ctx?.workingDir) {
       rmSync(ctx.workingDir, { recursive: true, force: true });
     }
     if (manageResource && config.requiredResource) {
