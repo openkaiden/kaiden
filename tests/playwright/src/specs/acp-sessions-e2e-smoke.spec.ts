@@ -20,7 +20,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, workerTest as test } from '/@/fixtures/electron-app';
-import { CODING_AGENT, SANDBOX_STATUS,TIMEOUTS, WIZARD_STEP } from '/@/model/core/types';
+import { CODING_AGENT, SANDBOX_STATUS, TIMEOUTS, WIZARD_STEP } from '/@/model/core/types';
 import { waitForNavigationReady } from '/@/utils/app-ready';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

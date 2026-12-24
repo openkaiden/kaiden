@@ -21,7 +21,7 @@
 
 import type { test as providerTest } from '/@/fixtures/provider-fixtures';
 import { expect } from '/@/fixtures/provider-fixtures';
-import { type CodingAgent, type ResourceId, SANDBOX_STATUS,TIMEOUTS, WIZARD_STEP } from '/@/model/core/types';
+import { type CodingAgent, type ResourceId, SANDBOX_STATUS, TIMEOUTS, WIZARD_STEP } from '/@/model/core/types';
 import type { AgentSandboxCreatePage } from '/@/model/pages/agent-sandbox-create-page';
 
 import {
