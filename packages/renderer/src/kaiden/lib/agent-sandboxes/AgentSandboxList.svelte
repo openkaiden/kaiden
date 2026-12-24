@@ -50,7 +50,7 @@ $effect(() => {
 });
 
 function navigateToCreate(): void {
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACE_CREATE });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOX_CREATE });
 }
 
 function clearGatewayFilter(): void {

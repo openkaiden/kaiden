@@ -160,11 +160,11 @@ export const handleNavigation = (request: InferredNavigationRequest<NavigationPa
     case NavigationPage.MCP_DETAILS:
       router.goto(`/preferences/mcps/${encodeURIComponent(request.parameters.id)}/summary`);
       break;
-    case NavigationPage.AGENT_WORKSPACES:
-      router.goto('/agent-workspaces');
+    case NavigationPage.AGENT_SANDBOXES:
+      router.goto('/agent-sandboxes');
       break;
-    case NavigationPage.AGENT_WORKSPACE_CREATE:
-      router.goto('/agent-workspaces/create');
+    case NavigationPage.AGENT_SANDBOX_CREATE:
+      router.goto('/agent-sandboxes/create');
       break;
     case NavigationPage.CODING_AGENTS:
       router.goto('/preferences/coding-agents');

@@ -7,7 +7,7 @@ import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
 
 function navigateToCreate(): void {
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACE_CREATE });
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOX_CREATE });
 }
 </script>
 

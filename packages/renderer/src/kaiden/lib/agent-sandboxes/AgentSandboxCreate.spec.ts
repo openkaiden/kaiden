@@ -2131,7 +2131,7 @@ test('Expect navigation still called when startAsIs fails', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
   await vi.waitFor(() => {
-    expect(handleNavigation).toHaveBeenCalledWith({ page: 'agent-workspaces' });
+    expect(handleNavigation).toHaveBeenCalledWith({ page: 'agent-sandboxes' });
   });
 });
 
@@ -2148,7 +2148,7 @@ test('Expect navigation still called when startWorkspace fails', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   await vi.waitFor(() => {
-    expect(handleNavigation).toHaveBeenCalledWith({ page: 'agent-workspaces' });
+    expect(handleNavigation).toHaveBeenCalledWith({ page: 'agent-sandboxes' });
   });
 });
 

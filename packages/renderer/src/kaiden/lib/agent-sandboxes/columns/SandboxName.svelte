@@ -14,7 +14,7 @@ const isDeleting = $derived(object.phase === 'Deleting');
 
 function openDetails(): void {
   if (!isDeleting) {
-    router.goto(`/agent-workspaces/${encodeURIComponent(object.id)}/overview`);
+    router.goto(`/agent-sandboxes/${encodeURIComponent(object.id)}/overview`);
   }
 }
 </script>

@@ -53,5 +53,5 @@ test('clicking Create Sandbox navigates to sandbox creation', async () => {
   const button = screen.getByRole('button', { name: 'Create Sandbox' });
   await fireEvent.click(button);
 
-  expect(handleNavigation).toHaveBeenCalledWith({ page: NavigationPage.AGENT_WORKSPACE_CREATE });
+  expect(handleNavigation).toHaveBeenCalledWith({ page: NavigationPage.AGENT_SANDBOX_CREATE });
 });

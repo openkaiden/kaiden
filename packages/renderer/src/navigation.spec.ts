@@ -309,10 +309,10 @@ test(`Test navigationHandle for ${NavigationPage.EXTENSIONS_CATALOG}`, () => {
   );
 });
 
-test(`Test navigationHandle for ${NavigationPage.AGENT_WORKSPACES}`, () => {
-  handleNavigation({ page: NavigationPage.AGENT_WORKSPACES });
+test(`Test navigationHandle for ${NavigationPage.AGENT_SANDBOXES}`, () => {
+  handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
 
-  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/agent-workspaces');
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/agent-sandboxes');
 });
 
 test(`Test navigationHandle for ${NavigationPage.MODELS}`, () => {
