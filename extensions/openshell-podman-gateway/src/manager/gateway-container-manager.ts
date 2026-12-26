@@ -33,7 +33,7 @@ import { MachineHelper } from '/@/helper/machine-helper';
 import { ContainerExtensionAPISymbol, ExtensionContextSymbol } from '/@/inject/symbol';
 
 export const GATEWAY_IMAGE =
-  'quay.io/ai-openshell/gateway:0.1.12@sha256:c171c95261db6e0d9e245057f21b70896ac9c435d2bc383415914ee72fab3a8c';
+  'quay.io/ai-openshell/gateway:0.1.14@sha256:cfb6297d0d09857f8a1677a9c5bc264f49e0a8ed1c4bf01b0eb671aa74fd00d3';
 const GATEWAY_LABEL = 'ai.openkaiden.openshell-podman-gateway';
 const GATEWAY_PORT_LABEL = 'ai.openkaiden.openshell-podman-gateway.port';
 const GATEWAY_NAME = 'kaiden';
