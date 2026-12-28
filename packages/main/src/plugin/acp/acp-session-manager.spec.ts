@@ -96,7 +96,7 @@ const directories: Directories = {
   getDataDirectory: vi.fn(),
   getManagedDefaultsDirectory: vi.fn(),
   getSkillsDirectory: vi.fn(),
-  getWorkspaceProjectsDirectory: vi.fn(),
+  getSandboxTemplatesDirectory: vi.fn(),
   getSemanticRoutersDirectory: vi.fn(),
   getAgentWorkspacesConfigDirectory: vi.fn(),
 } as unknown as Directories;

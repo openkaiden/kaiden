@@ -60,7 +60,7 @@ export class SandboxTemplateManager {
   ) {}
 
   async init(): Promise<void> {
-    const dir = this.directories.getWorkspaceProjectsDirectory();
+    const dir = this.directories.getSandboxTemplatesDirectory();
     if (!existsSync(dir)) {
       await mkdir(dir, { recursive: true });
     }
@@ -299,7 +299,7 @@ export class SandboxTemplateManager {
   }
 
   private async loadFromDisk(): Promise<void> {
-    const dir = this.directories.getWorkspaceProjectsDirectory();
+    const dir = this.directories.getSandboxTemplatesDirectory();
     if (!existsSync(dir)) {
       return;
     }
@@ -373,7 +373,7 @@ export class SandboxTemplateManager {
 
   private getFilePath(id: string): string {
     const safeId = this.getSafeId(id);
-    return join(this.directories.getWorkspaceProjectsDirectory(), `${safeId}.json`);
+    return join(this.directories.getSandboxTemplatesDirectory(), `${safeId}.json`);
   }
 
   @preDestroy()

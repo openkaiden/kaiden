@@ -52,7 +52,7 @@ const apiSender: ApiSenderType = {
 const ipcHandle: IPCHandle = vi.fn();
 
 const directories = {
-  getWorkspaceProjectsDirectory: vi.fn().mockReturnValue(PROJECTS_DIR),
+  getSandboxTemplatesDirectory: vi.fn().mockReturnValue(PROJECTS_DIR),
 } as unknown as Directories;
 
 const skillManager = {
@@ -139,7 +139,7 @@ beforeEach(() => {
     return { dispose: vi.fn() };
   });
 
-  vi.mocked(directories.getWorkspaceProjectsDirectory).mockReturnValue(PROJECTS_DIR);
+  vi.mocked(directories.getSandboxTemplatesDirectory).mockReturnValue(PROJECTS_DIR);
 
   vi.mocked(skillManager.listSkills).mockReturnValue([
     { name: 'skill-a', description: 'Skill A', path: '/skills/a', enabled: true, managed: true },

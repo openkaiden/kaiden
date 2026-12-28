@@ -39,7 +39,7 @@ export class LinuxXDGDirectories implements Directories {
   private readonly contributionStorageDirectory: string;
   private readonly safeStorageDirectory: string;
   private readonly skillsDirectory: string;
-  private readonly workspaceProjectsDirectory: string;
+  private readonly sandboxTemplatesDirectory: string;
   private readonly semanticRoutersDirectory: string;
   private readonly agentWorkspacesConfigDirectory: string;
   private readonly acpSessionsDirectory: string;
@@ -63,7 +63,8 @@ export class LinuxXDGDirectories implements Directories {
     this.contributionStorageDirectory = path.resolve(this.dataDirectory, 'contributions');
     this.safeStorageDirectory = path.resolve(this.dataDirectory, 'safe-storage');
     this.skillsDirectory = path.resolve(this.dataDirectory, 'skills');
-    this.workspaceProjectsDirectory = path.resolve(this.dataDirectory, 'workspace-projects');
+    // folder keeps its former name so that existing templates are still found
+    this.sandboxTemplatesDirectory = path.resolve(this.dataDirectory, 'workspace-projects');
     this.semanticRoutersDirectory = path.resolve(this.dataDirectory, 'semantic-routers');
     this.agentWorkspacesConfigDirectory = path.resolve(this.dataDirectory, 'agent-workspaces');
     this.acpSessionsDirectory = path.resolve(this.dataDirectory, 'acp-sessions');
@@ -112,8 +113,8 @@ export class LinuxXDGDirectories implements Directories {
     return this.skillsDirectory;
   }
 
-  getWorkspaceProjectsDirectory(): string {
-    return this.workspaceProjectsDirectory;
+  getSandboxTemplatesDirectory(): string {
+    return this.sandboxTemplatesDirectory;
   }
 
   getSemanticRoutersDirectory(): string {
