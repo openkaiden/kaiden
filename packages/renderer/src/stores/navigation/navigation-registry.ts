@@ -23,8 +23,8 @@ import type { IconSize } from 'svelte-fa';
 
 import { createNavigationAcpSessionsEntry } from '/@/kaiden/stores/navigation/navigation-registry-acp-sessions.svelte';
 import { createNavigationAgentWorkspacesEntry } from '/@/kaiden/stores/navigation/navigation-registry-agent-workspaces.svelte';
-import { createNavigationProjectsEntry } from '/@/kaiden/stores/navigation/navigation-registry-projects.svelte';
 import { createNavigationRagEntry } from '/@/kaiden/stores/navigation/navigation-registry-rag.svelte';
+import { createNavigationTemplatesEntry } from '/@/kaiden/stores/navigation/navigation-registry-templates.svelte';
 import { configurationProperties } from '/@/stores/configurationProperties';
 import { EventStore } from '/@/stores/event-store';
 
@@ -63,7 +63,7 @@ let initialized = false;
 const init = (): void => {
   values.push(createNavigationAcpSessionsEntry());
   values.push(createNavigationAgentWorkspacesEntry());
-  values.push(createNavigationProjectsEntry());
+  values.push(createNavigationTemplatesEntry());
   values.push(createNavigationRagEntry());
   values.push(createNavigationExtensionEntry());
   values.push(createNavigationExtensionGroup());

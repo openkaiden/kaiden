@@ -23,9 +23,9 @@ import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-re
 
 let count = $state(0);
 
-export function createNavigationProjectsEntry(): NavigationRegistryEntry {
-  sandboxTemplateInfos.subscribe(projects => {
-    count = projects.length;
+export function createNavigationTemplatesEntry(): NavigationRegistryEntry {
+  sandboxTemplateInfos.subscribe(templates => {
+    count = templates.length;
   });
 
   const registry: NavigationRegistryEntry = {
