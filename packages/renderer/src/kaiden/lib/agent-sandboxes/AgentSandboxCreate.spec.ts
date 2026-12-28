@@ -2672,15 +2672,10 @@ describe('addons', () => {
     vi.mocked(addonsStore).addons.update(addons =>
       addons.map(addon => (addon.id === 'git' ? { ...addon, category: 'agents' } : addon)),
     );
-    await vi.waitFor(() => {
-      expect(screen.getByRole('button', { name: /Addons \(0 selected\)/ })).toBeInTheDocument();
-    });
+    expect(await screen.findByRole('button', { name: /Addons \(0 selected\)/ })).toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await vi.waitFor(() => {
-      expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
-    });
-    await fireEvent.click(screen.getByRole('button', { name: button }));
+    await fireEvent.click(await screen.findByRole('button', { name: button }));
 
     expect(window.createAgentSandbox).toHaveBeenCalledWith(expect.objectContaining({ addonImages: [] }));
   });
@@ -2692,10 +2687,7 @@ describe('addons', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
 
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await vi.waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Start sandbox as-is' }));
 
     expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({ agent: 'opencode', addonImages: ['ghcr.io/addons/git@sha256:2'] }),
