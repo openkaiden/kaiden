@@ -38,7 +38,7 @@ const listSandboxTemplates = (): Promise<readonly SandboxTemplateInfo[]> => {
 };
 
 export const sandboxTemplatesEventStore = new EventStore<readonly SandboxTemplateInfo[]>(
-  'workspace-projects',
+  'sandbox-templates',
   sandboxTemplateInfos,
   checkForUpdate,
   ['sandbox-template-update'],
