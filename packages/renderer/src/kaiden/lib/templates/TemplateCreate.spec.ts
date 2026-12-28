@@ -160,7 +160,7 @@ test('skills step shows all enabled skills selected by default', async () => {
   });
 });
 
-test('passes selected skills and secrets to createWorkspaceProject', async () => {
+test('passes selected skills and secrets to createSandboxTemplate', async () => {
   const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     folder: '/home/user/my-project',
@@ -208,7 +208,7 @@ test('passes selected skills and secrets to createWorkspaceProject', async () =>
   });
 });
 
-test('passes deselected secrets to createWorkspaceProject', async () => {
+test('passes deselected secrets to createSandboxTemplate', async () => {
   const analysisResult: SandboxTemplateAnalysis = {
     name: 'my-project',
     folder: '/home/user/my-project',
