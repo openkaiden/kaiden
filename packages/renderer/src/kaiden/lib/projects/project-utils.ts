@@ -69,8 +69,7 @@ export function formatGitRemote(url: string): string {
     .replace(/^[^/]*@/, '');
 }
 
-/** Whether the URL is the page of the project, or one of its sub-pages. */
-export function isProjectUrl(url: string, name: string): boolean {
-  const projectUrl = `/projects/${encodeURIComponent(name)}`;
-  return url === projectUrl || url.startsWith(`${projectUrl}/`);
+/** Whether the URL is the given page, or one of its sub-pages. */
+export function isPageOpen(url: string, page: string): boolean {
+  return url === page || url.startsWith(`${page}/`);
 }

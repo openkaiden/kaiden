@@ -24,7 +24,7 @@ import {
   findProjectByFolder,
   formatGitRemote,
   getProjectNameError,
-  isProjectUrl,
+  isPageOpen,
   suggestProjectName,
 } from './project-utils';
 
@@ -84,6 +84,6 @@ test.each([
   { url: '/projects/api/settings', expected: true },
   { url: '/projects/api-2', expected: false },
   { url: '/', expected: false },
-])('isProjectUrl is $expected for "$url"', ({ url, expected }) => {
-  expect(isProjectUrl(url, 'api')).toBe(expected);
+])('isPageOpen is $expected for "$url"', ({ url, expected }) => {
+  expect(isPageOpen(url, '/projects/api')).toBe(expected);
 });

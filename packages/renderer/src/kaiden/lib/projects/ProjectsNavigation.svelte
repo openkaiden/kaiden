@@ -1,21 +1,31 @@
 <script lang="ts">
-import { faFolder } from '@fortawesome/free-regular-svg-icons';
 import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
+import { acpSessions } from '/@/kaiden/stores/acp-sessions.svelte';
+import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import { projectInfos } from '/@/kaiden/stores/projects';
 
-import { isProjectUrl } from './project-utils';
+import { buildProjectTree, loadCollapsedProjects, saveCollapsedProjects } from './project-tree';
 import ProjectAddDialog from './ProjectAddDialog.svelte';
+import ProjectNavigationItem from './ProjectNavigationItem.svelte';
 
 interface Props {
-  /** Current URL, to highlight the open project. */
+  /** Current URL, to highlight the open project or sandbox. */
   url: string;
 }
 
 let { url }: Props = $props();
 
 let adding = $state(false);
+let collapsed = $state(loadCollapsedProjects());
+
+const tree = $derived(buildProjectTree($projectInfos, $allOpenshellSandboxes, $acpSessions));
+
+function toggle(name: string): void {
+  collapsed = collapsed.includes(name) ? collapsed.filter(other => other !== name) : [...collapsed, name];
+  saveCollapsedProjects(collapsed);
+}
 </script>
 
 <section class="flex flex-col grow min-h-0 mt-3 text-sm text-(--pd-global-nav-icon)" aria-labelledby="projects-navigation-title">
@@ -33,23 +43,12 @@ let adding = $state(false);
     </button>
   </div>
   <ul class="overflow-y-auto min-h-0">
-    {#each $projectInfos as project (project.name)}
-      {@const selected = isProjectUrl(url, project.name)}
-      <li>
-        <a
-          href="/projects/{encodeURIComponent(project.name)}"
-          title={project.path}
-          aria-current={selected ? 'page' : undefined}
-          class={[
-            'flex items-center gap-2 pl-4 pr-2 py-1.5',
-            selected
-              ? 'text-(--pd-global-nav-icon-selected) bg-(--pd-global-nav-icon-selected-bg)'
-              : 'hover:text-(--pd-global-nav-icon-hover) hover:bg-(--pd-global-nav-icon-hover-bg)',
-          ]}>
-          <Icon icon={faFolder} size="sm" />
-          <span class="truncate">{project.displayName}</span>
-        </a>
-      </li>
+    {#each tree as node (node.project.name)}
+      <ProjectNavigationItem
+        node={node}
+        url={url}
+        collapsed={collapsed.includes(node.project.name)}
+        ontoggle={(): void => toggle(node.project.name)} />
     {/each}
   </ul>
 </section>
