@@ -18,7 +18,7 @@
 
 import { strict as assert } from 'node:assert';
 import type { Stats } from 'node:fs';
-import { lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -43,6 +43,7 @@ import { OpenshellPolicyManager } from '/@/plugin/openshell-cli/openshell-policy
 import type { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
+import { ProjectManager } from '/@/plugin/project/project-manager.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
@@ -59,6 +60,7 @@ import {
   MCP_PROVIDERS_LABEL,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
+  PROJECT_LABEL,
   SECRET_LABEL,
   TEMPLATE_LABEL,
   WORKSPACE_LABEL,
@@ -77,6 +79,7 @@ vi.mock(import('/@/plugin/agent-sandbox/sandbox-mcp-credentials.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-file-transfer.js'));
+vi.mock(import('/@/plugin/project/project-manager.js'));
 
 const TEST_SHELL_COMMAND = ['/test/shell'];
 
@@ -282,6 +285,7 @@ function getSandboxUploads(): Array<{ local: string; remote: string }> {
 }
 
 const sandboxMcpCredentials: SandboxMcpCredentials = Object.create(SandboxMcpCredentials.prototype);
+const projectManager: ProjectManager = Object.create(ProjectManager.prototype);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -358,6 +362,7 @@ beforeEach(() => {
     new SandboxConfigWriter(HostPresetRegistry.prototype),
     new AgentSandboxValidator(),
     sandboxMcpCredentials,
+    projectManager,
   );
   manager.init();
 });
@@ -754,6 +759,55 @@ describe('create – OpenShell mode', () => {
         },
       }),
     );
+  });
+
+  describe('with a project', () => {
+    beforeEach(() => {
+      vi.mocked(projectManager.get).mockReturnValue({ name: 'api', displayName: 'My API', path: '/code/api' });
+      vi.mocked(stat, { partial: true }).mockResolvedValue({ isDirectory: () => true });
+    });
+
+    test.each([undefined, '/tmp/my-project'])('uses the project folder when sourcePath is %s', async sourcePath => {
+      await manager.create({ ...defaultOptions, sourcePath, project: 'api' });
+
+      expect(projectManager.get).toHaveBeenCalledWith('api');
+      expect(sdkSandbox.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          labels: {
+            gateway: 'kaiden',
+            ...encodeWorkspaceLabels('/code/api'),
+            [AGENT_LABEL]: 'claude',
+            ...encodeWorkspaceLabels('api', PROJECT_LABEL),
+          },
+        }),
+      );
+      expect(getSandboxUploads()).toContainEqual({ local: '/code/api', remote: '.' });
+    });
+
+    test('rejects an unknown project before creating secrets or the sandbox', async () => {
+      vi.mocked(projectManager.get).mockImplementation(() => {
+        throw new Error('Project "unknown" not found');
+      });
+
+      await expect(manager.create({ ...defaultOptions, project: 'unknown' })).rejects.toThrow(
+        'Project "unknown" not found',
+      );
+
+      expect(mockTask.status).toBe('failure');
+      expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
+      expect(sdkSandbox.create).not.toHaveBeenCalled();
+    });
+
+    test('rejects a project whose folder is missing, without creating it', async () => {
+      vi.mocked(stat).mockRejectedValue(mockEnoent());
+
+      await expect(manager.create({ ...defaultOptions, project: 'api' })).rejects.toThrow(
+        /^The folder of project "api" is not available$/,
+      );
+
+      expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).not.toHaveBeenCalled();
+      expect(sdkSandbox.create).not.toHaveBeenCalled();
+    });
   });
 
   test('stores the agent and selected addon images, without duplicates, as an encoded addon images label', async () => {
@@ -2033,6 +2087,22 @@ describe('list', () => {
     expect(result[0].sandboxes.map(s => [s.id, s.template, s.sourcePath])).toEqual([
       ['ws-1', 'My Café Project', undefined],
       ['ws-2', undefined, '/tmp/ws2'],
+    ]);
+  });
+
+  test('decodes the project label into the project field, separately from the template', async () => {
+    const sandbox = { phase: 'ready', resourceVersion: '1' };
+    mockSdkListSandboxes([
+      { ...sandbox, id: 'ws-1', name: 'with-project', labels: encodeWorkspaceLabels('api', PROJECT_LABEL) },
+      { ...sandbox, id: 'ws-2', name: 'with-template', labels: encodeWorkspaceLabels('go', TEMPLATE_LABEL) },
+    ]);
+
+    const result = await manager.listOpenshellSandboxes(TEST_GATEWAY.name);
+
+    assert(result[0]);
+    expect(result[0].sandboxes.map(({ id, project, template }) => [id, project, template])).toEqual([
+      ['ws-1', 'api', undefined],
+      ['ws-2', undefined, 'go'],
     ]);
   });
 
