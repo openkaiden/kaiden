@@ -105,6 +105,7 @@ import { SkillManager } from '/@/plugin/skill/skill-manager.js';
 import { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import { Uri } from '/@/plugin/types/uri.js';
 import { Updater } from '/@/plugin/updater.js';
+import { AtomicFileWriterFactory } from '/@/plugin/util/atomic-file-writer-factory.js';
 import { Properties } from '/@/plugin/util/properties.js';
 import { Welcome } from '/@/plugin/welcome.js';
 import type { AgentInfo } from '/@api/agent-info.js';
@@ -658,6 +659,7 @@ export class PluginSystem {
     container.bind<SecretManager>(SecretManager).toSelf().inSingletonScope();
     container.bind<SkillManager>(SkillManager).toSelf().inSingletonScope();
     container.bind<SandboxTemplateManager>(SandboxTemplateManager).toSelf().inSingletonScope();
+    container.bind<AtomicFileWriterFactory>(AtomicFileWriterFactory).toSelf().inSingletonScope();
     container.bind<SemanticRouterManager>(SemanticRouterManager).toSelf().inSingletonScope();
     container.bind<TrayMenuRegistry>(TrayMenuRegistry).toSelf().inSingletonScope();
     container.bind<InputQuickPickRegistry>(InputQuickPickRegistry).toSelf().inSingletonScope();
