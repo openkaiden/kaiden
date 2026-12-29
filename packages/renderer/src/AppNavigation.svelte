@@ -7,6 +7,7 @@ import type { TinroRouteMeta } from 'tinro';
 import { NavigationPage } from '/@api/navigation-page';
 
 import { AppearanceSettings } from '../../main/src/plugin/appearance-settings';
+import ProjectsNavigation from './kaiden/lib/projects/ProjectsNavigation.svelte';
 import { CommandRegistry } from './lib/CommandRegistry';
 import SettingsIcon from './lib/images/SettingsIcon.svelte';
 import NavItem from './lib/ui/NavItem.svelte';
@@ -27,8 +28,6 @@ const iconSize = '22';
 const NAV_BAR_LAYOUT = `${AppearanceSettings.SectionName}.${AppearanceSettings.NavigationAppearance}`;
 
 onDidChangeConfiguration.addEventListener(NAV_BAR_LAYOUT, onDidChangeConfigurationCallback);
-
-let minNavbarWidth = $derived(iconWithTitle ? 'min-w-fit' : 'min-w-leftnavbar');
 
 onMount(async () => {
   const commandRegistry = new CommandRegistry();
@@ -60,7 +59,8 @@ function onDidChangeConfigurationCallback(e: Event): void {
 
 <svelte:window />
 <nav
-  class="group w-leftnavbar {minNavbarWidth} flex flex-col hover:overflow-y-none bg-[var(--pd-global-nav-bg)] border-[var(--pd-global-nav-bg-border)] border-r-[1px]"
+  class="group w-leftnavbar min-w-leftnavbar flex flex-col hover:overflow-y-none bg-[var(--pd-global-nav-bg)] border-[var(--pd-global-nav-bg-border)] border-r-[1px]"
+  data-nav-expanded={iconWithTitle ? true : undefined}
   aria-label="AppNavigation">
   {#each $navigationRegistry as navigationRegistryItem, index (index)}
     {#if navigationRegistryItem.items && navigationRegistryItem.type === 'group'}
@@ -73,12 +73,16 @@ function onDidChangeConfigurationCallback(e: Event): void {
     {/if}
   {/each}
 
-  <div class="grow"></div>
+  {#if iconWithTitle}
+    <ProjectsNavigation url={meta.url} />
+  {:else}
+    <div class="grow"></div>
+  {/if}
 
-  <NavItem href="/preferences" tooltip="Settings" bind:meta={meta} onClick={handleClick}>
+  <NavItem href="/preferences" tooltip="Settings" expanded={iconWithTitle} bind:meta={meta} onClick={handleClick}>
     <SettingsIcon size={iconSize} />
     {#if iconWithTitle}
-      <div class="text-xs text-center ml-[2px]" aria-label="Settings title">
+      <div class="text-sm truncate" aria-label="Settings title">
         Settings
       </div>
     {/if}

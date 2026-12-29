@@ -18,7 +18,7 @@
 
 import { expect, test } from 'vitest';
 
-import { formatGitDetails, formatGitRemote } from './project-utils';
+import { formatGitDetails, formatGitRemote, isProjectUrl } from './project-utils';
 
 test.each([
   'https://github.com/acme/api.git',
@@ -46,4 +46,13 @@ test.each([
 
 test('formatGitDetails returns undefined without an analysis', () => {
   expect(formatGitDetails(undefined)).toBeUndefined();
+});
+
+test.each([
+  { url: '/projects/api', expected: true },
+  { url: '/projects/api/settings', expected: true },
+  { url: '/projects/api-2', expected: false },
+  { url: '/', expected: false },
+])('isProjectUrl is $expected for "$url"', ({ url, expected }) => {
+  expect(isProjectUrl(url, 'api')).toBe(expected);
 });

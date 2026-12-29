@@ -34,3 +34,9 @@ export function formatGitDetails(analysis: ProjectFolderAnalysis | undefined): s
   }
   return branch ? `git branch ${branch}` : undefined;
 }
+
+/** Whether the URL is the page of the project, or one of its sub-pages. */
+export function isProjectUrl(url: string, name: string): boolean {
+  const projectUrl = `/projects/${encodeURIComponent(name)}`;
+  return url === projectUrl || url.startsWith(`${projectUrl}/`);
+}
