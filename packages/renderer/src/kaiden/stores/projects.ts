@@ -30,14 +30,8 @@ export const projectsByName: Readable<ReadonlyMap<string, ProjectInfo>> = derive
   $projectInfos => new Map($projectInfos.map(project => [project.name, project])),
 );
 
-let readyToUpdate = false;
-
-async function checkForUpdate(eventName: string): Promise<boolean> {
-  if ('system-ready' === eventName) {
-    readyToUpdate = true;
-  }
-  return readyToUpdate;
-}
+// no need to wait for system-ready: project-update is only sent once projects can be listed
+const checkForUpdate = async (): Promise<boolean> => true;
 
 const listProjects = (): Promise<readonly ProjectInfo[]> => {
   return window.listProjects();
