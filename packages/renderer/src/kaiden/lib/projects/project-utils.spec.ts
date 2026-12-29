@@ -20,7 +20,13 @@ import { describe, expect, test } from 'vitest';
 
 import type { ProjectInfo } from '/@api/project-info';
 
-import { findProjectByFolder, formatGitRemote, getProjectNameError, suggestProjectName } from './project-utils';
+import {
+  findProjectByFolder,
+  formatGitRemote,
+  getProjectNameError,
+  isProjectUrl,
+  suggestProjectName,
+} from './project-utils';
 
 describe('suggestProjectName', () => {
   test.each([
@@ -71,4 +77,13 @@ test.each([
 
 test('formatGitRemote removes the user of a short SSH url', () => {
   expect(formatGitRemote('git@github.com:acme/api.git')).toBe('github.com:acme/api');
+});
+
+test.each([
+  { url: '/projects/api', expected: true },
+  { url: '/projects/api/settings', expected: true },
+  { url: '/projects/api-2', expected: false },
+  { url: '/', expected: false },
+])('isProjectUrl is $expected for "$url"', ({ url, expected }) => {
+  expect(isProjectUrl(url, 'api')).toBe(expected);
 });
