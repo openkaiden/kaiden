@@ -31,6 +31,8 @@ export interface BuildImageOptions {
   from: string;
   /** OCI addon images copied into the built image, applied in order. */
   addons?: string[];
+  /** Path of the rootfs tarball written by the `vm` runtime. Defaults to a name derived from the tag in `cwd`. */
+  vmOutput?: string;
   /** Working directory for the process. */
   cwd?: string;
 }
@@ -45,6 +47,7 @@ export interface BuildImageOptions {
  *   --runtime <RUNTIME>     Backend to build the image with (podman, docker, container, vm)
  *   --from <IMAGE>          Project image to build from (name, tag, or digest)
  *   --addon <IMAGE>         OCI addon image to copy into the built image (repeatable, in order)
+ *   --vm-output <FILE>      Path for the rootfs tarball produced by --runtime vm
  *   -v / -vv                Log verbosity
  */
 @injectable()
@@ -81,6 +84,10 @@ export class OpenshellImageBuilder {
 
     for (const addon of options.addons ?? []) {
       args.push('--addon', addon);
+    }
+
+    if (options.vmOutput) {
+      args.push('--vm-output', options.vmOutput);
     }
 
     args.push(tag);
