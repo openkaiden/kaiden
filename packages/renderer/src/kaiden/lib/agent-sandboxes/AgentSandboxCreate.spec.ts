@@ -146,6 +146,7 @@ beforeEach(() => {
       command: 'opencode',
       tags: ['Recommended'],
       destinationSkillsFolder: '/home/test/.opencode/skills',
+      supportsAddons: false,
       supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
     },
     {
@@ -155,6 +156,7 @@ beforeEach(() => {
       command: 'claude',
       tags: ['Cloud'],
       destinationSkillsFolder: '/home/test/.claude/skills',
+      supportsAddons: false,
       supportedModelTypes: [{ name: 'anthropic' }],
     },
     {
@@ -163,6 +165,7 @@ beforeEach(() => {
       description: 'Autonomous coding agent.',
       command: 'goose',
       destinationSkillsFolder: '/home/test/.agents/skills',
+      supportsAddons: false,
       supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
     },
   ]);
@@ -2526,6 +2529,7 @@ describe('addons', () => {
         command: 'opencode',
         destinationSkillsFolder: '/home/test/.opencode/skills',
         addonImages: ['ghcr.io/addons/opencode@sha256:1'],
+        supportsAddons: true,
         supportedModelTypes: [{ name: 'anthropic' }],
       },
     ]);
@@ -2587,14 +2591,14 @@ describe('addons', () => {
     expect(screen.queryByRole('button', { name: 'Add Codex' })).not.toBeInTheDocument();
   });
 
-  test('places the addons section between the container image override and the model', async () => {
+  test('places the addons section between the project image and the model', async () => {
     render(AgentSandboxCreate);
     await openAddons();
 
-    const imageOverride = screen.getByRole('button', { name: 'Container image override' });
+    const projectImage = screen.getByRole('button', { name: 'Project image' });
     const addons = screen.getByRole('button', { name: /Addons \(\d+ selected\)/ });
     const model = screen.getByRole('heading', { name: 'Model for sandbox' });
-    expect(imageOverride.compareDocumentPosition(addons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(projectImage.compareDocumentPosition(addons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(addons.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -2645,6 +2649,30 @@ describe('addons', () => {
     expect(screen.queryByRole('button', { name: 'Add Node.js 24' })).not.toBeInTheDocument();
   });
 
+  test('hides the addons and drops the added ones for an agent that is not provided as an addon', async () => {
+    vi.mocked(agentsStore).agentInfos.update(agents => [
+      ...agents,
+      {
+        id: 'goose',
+        name: 'Goose',
+        description: 'Autonomous coding agent.',
+        command: 'goose',
+        destinationSkillsFolder: '/home/test/.agents/skills',
+        supportsAddons: false,
+        supportedModelTypes: [{ name: 'anthropic' }],
+      },
+    ]);
+    render(AgentSandboxCreate);
+    await openAddons();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
+
+    await fireEvent.click(screen.getByRole('option', { name: /Goose/ }));
+    expect(screen.queryByRole('button', { name: /Addons \(\d+ selected\)/ })).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('option', { name: /Open-source agent/ }));
+    expect(screen.getByRole('button', { name: /Addons \(0 selected\)/ })).toBeInTheDocument();
+  });
+
   test('creates the sandbox with the images of the added addons', async () => {
     render(AgentSandboxCreate);
     await openAddons();
@@ -2678,6 +2706,41 @@ describe('addons', () => {
     await fireEvent.click(await screen.findByRole('button', { name: button }));
 
     expect(window.createAgentSandbox).toHaveBeenCalledWith(expect.objectContaining({ addonImages: [] }));
+  });
+
+  test.each([
+    { path: 'create', configExists: false, button: 'Use all defaults and create sandbox' },
+    { path: 'start as-is', configExists: true, button: 'Start sandbox as-is' },
+  ])('$path skips the added addons when the default agent does not support them', async ({ configExists, button }) => {
+    vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(configExists);
+    vi.mocked(agentsStore).agentInfos.update(agents => [
+      ...agents,
+      {
+        id: 'goose',
+        name: 'Goose',
+        description: 'Autonomous coding agent.',
+        command: 'goose',
+        destinationSkillsFolder: '/home/test/.agents/skills',
+        supportsAddons: false,
+        supportedModelTypes: [{ name: 'anthropic' }],
+      },
+    ]);
+    // the settings arrive after the addon is added
+    const settings = Promise.withResolvers<unknown>();
+    vi.mocked(window.getConfigurationValue).mockReturnValue(settings.promise);
+    render(AgentSandboxCreate);
+    await openAddons();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Git' }));
+
+    settings.resolve({ defaultAgent: 'goose' });
+    await waitFor(() => expect(wizard.draft.selectedAgent).toBe('goose'));
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.click(await screen.findByRole('button', { name: button }));
+
+    expect(window.createAgentSandbox).toHaveBeenCalledWith(
+      expect.objectContaining({ agent: 'goose', addonImages: [] }),
+    );
   });
 
   test('starts the sandbox as-is with the images of the added addons', async () => {

@@ -33,6 +33,10 @@ export interface AgentInfo {
   acp?: AcpConfigurationInfo;
   baseImage?: string;
   addonImages?: string[];
+  /**
+   * True when the agent is itself installed from addons, so that other addons can be added next to it.
+   */
+  supportsAddons: boolean;
   destinationSkillsFolder: string;
   supportedModelTypes?: ReadonlyArray<ModelType>;
 }

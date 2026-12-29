@@ -57,6 +57,8 @@ let allModels: CatalogModelInfo[] = $derived.by(() => {
 });
 
 let selectedAgentInfo = $derived(filteredAgents.find(a => a.id === selectedAgent));
+// addons can't be added to an agent that is not provided as an addon itself
+let supportsAddons = $derived(!selectedAgentInfo || selectedAgentInfo.supportsAddons);
 let agentAddons = $derived(addonUtils.getAgentAddons($addons, selectedAgentInfo?.addonImages));
 let agentFilteredModels: CatalogModelInfo[] = $derived(
   getCompatibleModels(allModels, selectedAgentInfo?.supportedModelTypes),
@@ -76,6 +78,9 @@ function selectAgent(value: string): void {
   if (selectedAgent === value) return;
   selectedAgent = value;
   customImage = '';
+  if (!supportsAddons) {
+    selectedAddonIds = [];
+  }
 }
 
 function toggleCustomImageField(): void {
@@ -144,13 +149,13 @@ $effect(() => {
     </div>
   </div>
 
-  <!-- Container image override -->
+  <!-- Project image -->
   <div class="rounded-xl border border-[var(--pd-content-card-border)]/85 bg-[var(--pd-content-card-bg)]/35 overflow-hidden">
     <button
       class="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-[var(--pd-modal-text)] hover:bg-[var(--pd-content-card-inset-bg)]/50 transition-colors cursor-pointer"
       onclick={toggleCustomImageField}>
       <span>
-        Container image override
+        Project image
       </span>
       <span
         class="transition-transform duration-150 {customImageFieldOpen ? 'rotate-180' : ''}"
@@ -161,12 +166,16 @@ $effect(() => {
     {#if customImageFieldOpen}
       <div class="px-4 pb-4">
         <label for="workspace-custom-image" class="block text-xs text-[var(--pd-content-card-text)] opacity-60 mb-1.5">
-          Leave empty to use the agent's default image.
+          {#if supportsAddons}
+            The agent and addons are added to this image. Leave empty to use the default base image.
+          {:else}
+            This image replaces the agent's own image, so it must contain the agent. Leave empty to use the agent's image.
+          {/if}
         </label>
         <Input
           id="workspace-custom-image"
           bind:value={customImage}
-          placeholder={selectedAgentInfo?.baseImage ?? 'Default agent image'}
+          placeholder="registry.example.com/my-project:latest"
           class="w-full font-mono text-sm"
         />
       </div>
@@ -174,11 +183,13 @@ $effect(() => {
   </div>
 
   <!-- Addons -->
-  <AgentSandboxCreateAddons
-    addons={catalogAddons}
-    bind:selectedAddonIds
-    agentName={selectedAgentInfo?.name}
-    {agentAddons} />
+  {#if supportsAddons}
+    <AgentSandboxCreateAddons
+      addons={catalogAddons}
+      bind:selectedAddonIds
+      agentName={selectedAgentInfo?.name}
+      {agentAddons} />
+  {/if}
 
   <!-- Model catalog -->
   {#if selectedAgent}

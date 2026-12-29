@@ -68,6 +68,7 @@ beforeEach(() => {
       description: 'coder-v1',
       command: 'coder-v1',
       destinationSkillsFolder: '.coder-v1/skiils',
+      supportsAddons: false,
     },
   ]);
   vi.mocked(modelsStore).catalogModels = writable<CatalogModelInfo[]>([]);

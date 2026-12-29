@@ -198,6 +198,12 @@ function getEffectiveWorkspaceNameFromSnapshot(draft: { sessionName: string; sou
   return draft.sessionName.trim() || getDefaultSessionName(draft.sourcePath);
 }
 
+// the addons stay selected when the default settings change the agent, so they are filtered when submitting
+function getAddonImages(draft: { selectedAgent: string; selectedAddonIds: string[] }): string[] {
+  const agent = $agentInfos.find(a => a.id === draft.selectedAgent);
+  return agent?.supportsAddons ? new AddonUtils().getSelectedAddonImages($addons, draft.selectedAddonIds) : [];
+}
+
 function isWorkspaceNameValid(): boolean {
   return agentSandboxValidator.getSandboxNameValidationError(getEffectiveWorkspaceName()) === undefined;
 }
@@ -448,7 +454,7 @@ function startAsIs(): void {
       name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
       description: draftSnapshot.description || undefined,
       template: draftSnapshot.selectedProjectId,
-      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
+      addonImages: getAddonImages(draftSnapshot),
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -523,7 +529,7 @@ function startWorkspace(): void {
       sandboxConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
       replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
       template: draftSnapshot.selectedProjectId,
-      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
+      addonImages: getAddonImages(draftSnapshot),
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {

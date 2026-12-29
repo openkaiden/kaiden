@@ -27,6 +27,12 @@ updates:
     ignore:
       - dependency-name: "fullsend-ai/*"
 
+  # default base image of the agent sandboxes
+  - package-ecosystem: "docker"
+    directory: "/packages/main/src/plugin/agent-sandbox"
+    schedule:
+      interval: "weekly"
+
   - package-ecosystem: "npm"
     directory: "/" # adjust if your package.json is in a subfolder
     schedule:

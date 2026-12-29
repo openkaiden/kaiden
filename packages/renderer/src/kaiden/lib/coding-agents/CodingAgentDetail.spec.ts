@@ -46,6 +46,7 @@ const mockAgentInfo: AgentInfo = {
   command: 'opencode',
   tags: ['Recommended', 'Cloud'],
   destinationSkillsFolder: '/home/test/.opencode/skills',
+  supportsAddons: false,
   supportedModelTypes: [{ name: 'anthropic' }, { name: 'ollama' }],
 };
 
