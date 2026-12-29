@@ -33,6 +33,8 @@ export interface BuildImageOptions {
   addons?: string[];
   /** Path of the rootfs tarball written by the `vm` runtime. Defaults to a name derived from the tag in `cwd`. */
   vmOutput?: string;
+  /** Memory of the build VM in MiB, for the `vm` runtime. Defaults to the builder's own default (4096). */
+  vmMemory?: number;
   /** Working directory for the process. */
   cwd?: string;
 }
@@ -48,6 +50,7 @@ export interface BuildImageOptions {
  *   --from <IMAGE>          Project image to build from (name, tag, or digest)
  *   --addon <IMAGE>         OCI addon image to copy into the built image (repeatable, in order)
  *   --vm-output <FILE>      Path for the rootfs tarball produced by --runtime vm
+ *   --vm-memory <MIB>       Memory given to the build VM of --runtime vm
  *   -v / -vv                Log verbosity
  */
 @injectable()
@@ -88,6 +91,10 @@ export class OpenshellImageBuilder {
 
     if (options.vmOutput) {
       args.push('--vm-output', options.vmOutput);
+    }
+
+    if (options.vmMemory) {
+      args.push('--vm-memory', String(options.vmMemory));
     }
 
     args.push(tag);

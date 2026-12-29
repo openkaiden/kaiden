@@ -121,6 +121,16 @@ describe('buildImage', () => {
     );
   });
 
+  test('passes the VM memory before the tag', async () => {
+    await imageBuilder.buildImage('my-image:latest', { runtime: 'vm', from: 'base:1.0', vmMemory: 8192 });
+
+    expect(exec.exec).toHaveBeenCalledWith(
+      REGISTERED_PATH,
+      ['--runtime', 'vm', '--from', 'base:1.0', '--vm-memory', '8192', 'my-image:latest'],
+      { cwd: undefined },
+    );
+  });
+
   test('passes runtime, base image, addons in order and the tag', async () => {
     await imageBuilder.buildImage('my-image:latest', {
       runtime: 'podman',
