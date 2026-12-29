@@ -48,15 +48,24 @@ export class AtomicFileWriter implements IAsyncDisposable {
    * Errors are logged but do not break the chain.
    */
   schedule(): void {
-    this.#writeChain = this.#writeChain
-      .then(async () => {
-        const tmpPath = `${this.#filePath}.tmp-${randomUUID()}`;
-        await writeFile(tmpPath, this.#getData(), this.#encoding);
-        await rename(tmpPath, this.#filePath);
-      })
-      .catch((error: unknown) => {
-        console.error(`Unable to persist ${this.#filePath}`, error);
-      });
+    this.write().catch((error: unknown) => {
+      console.error(`Unable to persist ${this.#filePath}`, error);
+    });
+  }
+
+  /**
+   * Same as {@link schedule}, but the returned promise settles with the outcome of this write,
+   * so the caller handles the error. A failure does not break the chain.
+   */
+  write(): Promise<void> {
+    const result = this.#writeChain.then(async () => {
+      const tmpPath = `${this.#filePath}.tmp-${randomUUID()}`;
+      await writeFile(tmpPath, this.#getData(), this.#encoding);
+      await rename(tmpPath, this.#filePath);
+    });
+    // the error is reported through the returned promise
+    this.#writeChain = result.catch(() => {});
+    return result;
   }
 
   /** Wait for all pending writes to complete. */

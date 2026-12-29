@@ -101,6 +101,16 @@ test('should recover after a write failure', async () => {
   expect(vi.mocked(rename)).toHaveBeenCalledTimes(1);
 });
 
+test('write should report a failure to the caller and accept the next write', async () => {
+  vi.mocked(writeFile).mockRejectedValueOnce(new Error('disk full'));
+
+  await expect(writer.write()).rejects.toThrow('disk full');
+  expect(rename).not.toHaveBeenCalled();
+
+  await writer.write();
+  expect(rename).toHaveBeenCalledWith('/fake/data.json.tmp-test-uuid', filePath);
+});
+
 test('asyncDispose should flush pending writes', async () => {
   data = { disposed: 'true' };
   writer.schedule();
