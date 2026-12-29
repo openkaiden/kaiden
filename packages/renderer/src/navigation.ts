@@ -202,6 +202,9 @@ export const handleNavigation = (request: InferredNavigationRequest<NavigationPa
     case NavigationPage.TEMPLATE_CREATE:
       router.goto('/templates/create');
       break;
+    case NavigationPage.PROJECT_DETAILS:
+      router.goto(`/projects/${encodeURIComponent(request.parameters.name)}`);
+      break;
     case NavigationPage.MODELS:
       router.goto('/preferences/models');
       break;
