@@ -92,6 +92,7 @@ import { OpenshellProfileSynchronizer } from '/@/plugin/openshell-cli/openshell-
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
 import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
+import { ProjectManager } from '/@/plugin/project/project-manager.js';
 import { RagEnvironmentRegistry } from '/@/plugin/rag-environment-registry.js';
 import { SandboxTemplateManager } from '/@/plugin/sandbox-template/sandbox-template-manager.js';
 import { SchedulerRegistry } from '/@/plugin/scheduler/scheduler-registry.js';
@@ -660,6 +661,7 @@ export class PluginSystem {
     container.bind<SkillManager>(SkillManager).toSelf().inSingletonScope();
     container.bind<SandboxTemplateManager>(SandboxTemplateManager).toSelf().inSingletonScope();
     container.bind<AtomicFileWriterFactory>(AtomicFileWriterFactory).toSelf().inSingletonScope();
+    container.bind<ProjectManager>(ProjectManager).toSelf().inSingletonScope();
     container.bind<SemanticRouterManager>(SemanticRouterManager).toSelf().inSingletonScope();
     container.bind<TrayMenuRegistry>(TrayMenuRegistry).toSelf().inSingletonScope();
     container.bind<InputQuickPickRegistry>(InputQuickPickRegistry).toSelf().inSingletonScope();
@@ -980,6 +982,9 @@ export class PluginSystem {
 
     const sandboxTemplateManager = container.get<SandboxTemplateManager>(SandboxTemplateManager);
     await sandboxTemplateManager.init();
+
+    const projectManager = container.get<ProjectManager>(ProjectManager);
+    await projectManager.init();
 
     const semanticRouterManager = container.get<SemanticRouterManager>(SemanticRouterManager);
     await semanticRouterManager.init();

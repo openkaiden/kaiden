@@ -173,6 +173,24 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
     expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-sandbox:deleteOpenshellGateway', 'local-dev');
   });
 
+  test.each([
+    { bridge: 'listProjects', channel: 'project-manager:list', args: [] },
+    { bridge: 'getProject', channel: 'project-manager:get', args: ['api'] },
+    { bridge: 'createProject', channel: 'project-manager:create', args: [{ name: 'api', path: '/code/api' }] },
+    { bridge: 'updateProject', channel: 'project-manager:update', args: ['api', { displayName: 'My API' }] },
+    { bridge: 'removeProject', channel: 'project-manager:remove', args: ['api'] },
+  ])('$bridge calls $channel and reports its errors', async ({ bridge, channel, args }) => {
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: 'result' });
+
+    const result = await getInMainWorld(bridge)(...args);
+
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel, ...args);
+    expect(result).toBe('result');
+
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ error: { name: 'Error', message: 'refused' } });
+    await expect(getInMainWorld(bridge)(...args)).rejects.toThrow('refused');
+  });
+
   test('saveDialog', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ error: undefined, result: undefined });
 
