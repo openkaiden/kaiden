@@ -95,6 +95,18 @@ describe('getVersion', () => {
 });
 
 describe('buildImage', () => {
+  test('reports the end of the builder output', async () => {
+    vi.mocked(exec.exec).mockRejectedValue(
+      Object.assign(new Error('Command execution failed with exit code 1'), {
+        stderr: 'STEP 1\n[vm-build] Hint: retry with a larger --vm-memory value\n\nError: VM build failed\n',
+      }),
+    );
+
+    await expect(imageBuilder.buildImage('my-image:latest', { runtime: 'vm', from: 'base:1.0' })).rejects.toThrow(
+      /^Command execution failed with exit code 1: \[vm-build\] Hint: retry with a larger --vm-memory value\nError: VM build failed$/,
+    );
+  });
+
   test('passes runtime, base image, addons in order and the tag', async () => {
     await imageBuilder.buildImage('my-image:latest', {
       runtime: 'podman',

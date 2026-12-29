@@ -90,9 +90,16 @@ export class OpenshellImageBuilder {
     try {
       await this.exec.exec(cliPath, args, { cwd: options.cwd });
     } catch (err: unknown) {
-      const detail = err instanceof Error ? err.message : String(err);
-      console.error(`openshell-build-image failed: ${cliPath} ${args.join(' ')} — ${detail}`);
-      throw new Error(detail);
+      const message = err instanceof Error ? err.message : String(err);
+      const stderr = err instanceof Error && 'stderr' in err && typeof err.stderr === 'string' ? err.stderr : '';
+      console.error(`openshell-build-image failed: ${cliPath} ${args.join(' ')} — ${message}\n${stderr}`);
+      // the reason is at the end of the output, after the build steps
+      const reason = stderr
+        .split('\n')
+        .filter(line => line.trim())
+        .slice(-2)
+        .join('\n');
+      throw new Error(reason ? `${message}: ${reason}` : message);
     }
   }
 }
