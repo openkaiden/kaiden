@@ -19,14 +19,13 @@
 import { get } from 'svelte/store';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 
+import { allEventStoresInfo } from '/@/stores/event-store-manager';
 import type { ProjectInfo } from '/@api/project-info';
 
-import type * as ProjectsStore from './projects';
+import { projectInfos, projectsByName, projectsEventStore } from './projects';
 
 const api: ProjectInfo = { name: 'api', displayName: 'My API', path: '/code/api' };
 const web: ProjectInfo = { name: 'web', displayName: 'Web', path: '/code/web' };
-
-let store: typeof ProjectsStore;
 
 function sendProjectUpdate(): void {
   const listener = vi.mocked(window.events.receive).mock.calls.find(([channel]) => channel === 'project-update')?.[1];
@@ -37,37 +36,35 @@ function sendProjectUpdate(): void {
 async function loadProjects(projects: ProjectInfo[]): Promise<void> {
   vi.mocked(window.listProjects).mockResolvedValue(projects);
   window.dispatchEvent(new Event('system-ready'));
-  await vi.waitFor(() => expect(get(store.projectInfos)).toEqual(projects));
+  await vi.waitFor(() => expect(get(projectInfos)).toEqual(projects));
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetAllMocks();
   // not a method, so not mocked by the shared setup
   Object.defineProperty(window, 'events', { value: { receive: vi.fn() }, configurable: true });
-  // the store remembers that the system is ready: start each test with a new one
-  vi.resetModules();
-  store = await import('./projects');
+  projectInfos.set([]);
+  // window.events did not exist yet when the store was imported
+  projectsEventStore.setup();
 });
 
-test('ignores updates received before the system is ready', async () => {
-  vi.mocked(window.listProjects).mockResolvedValue([api]);
+// keep this test first: once the system is ready, the store stays ready
+test('loads the projects only once the system is ready', async () => {
+  vi.mocked(window.listProjects).mockResolvedValue([api, web]);
 
   sendProjectUpdate();
 
   // the skipped event is recorded once it has been handled
-  const { allEventStoresInfo } = await import('/@/stores/event-store-manager');
   await vi.waitFor(() => {
     const info = get(allEventStoresInfo).find(({ name }) => name === 'projects');
     expect(info?.bufferEvents).toEqual([expect.objectContaining({ name: 'project-update', skipped: true })]);
   });
   expect(window.listProjects).not.toHaveBeenCalled();
-  expect(get(store.projectInfos)).toEqual([]);
-});
+  expect(get(projectInfos)).toEqual([]);
 
-test('loads the projects when the system is ready', async () => {
-  await loadProjects([api, web]);
+  window.dispatchEvent(new Event('system-ready'));
 
-  expect(get(store.projectInfos)).toEqual([api, web]);
+  await vi.waitFor(() => expect(get(projectInfos)).toEqual([api, web]));
 });
 
 test('refreshes the projects on project-update', async () => {
@@ -76,14 +73,14 @@ test('refreshes the projects on project-update', async () => {
 
   sendProjectUpdate();
 
-  await vi.waitFor(() => expect(get(store.projectInfos)).toEqual([api, web]));
+  await vi.waitFor(() => expect(get(projectInfos)).toEqual([api, web]));
 });
 
 test('looks up a project by name', async () => {
   await loadProjects([api, web]);
 
-  expect(get(store.projectsByName).get('web')).toEqual(web);
-  expect(get(store.projectsByName).get('unknown')).toBeUndefined();
+  expect(get(projectsByName).get('web')).toEqual(web);
+  expect(get(projectsByName).get('unknown')).toBeUndefined();
 });
 
 test('no longer finds a removed project', async () => {
@@ -92,6 +89,6 @@ test('no longer finds a removed project', async () => {
 
   sendProjectUpdate();
 
-  await vi.waitFor(() => expect(get(store.projectsByName).get('web')).toBeUndefined());
-  expect(get(store.projectsByName).get('api')).toEqual(api);
+  await vi.waitFor(() => expect(get(projectsByName).get('web')).toBeUndefined());
+  expect(get(projectsByName).get('api')).toEqual(api);
 });
