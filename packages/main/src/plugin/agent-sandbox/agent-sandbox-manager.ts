@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { lstat, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, posix, resolve } from 'node:path';
 
@@ -43,6 +43,7 @@ import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
 import { mapSdkSandboxRef } from '/@/plugin/openshell-cli/openshell-sdk-sandbox-mapper.js';
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
+import { ProjectManager } from '/@/plugin/project/project-manager.js';
 import { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import { type SandboxSecretResult, SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import { TaskManager } from '/@/plugin/tasks/task-manager.js';
@@ -75,6 +76,7 @@ import {
   MCP_PROVIDERS_LABEL,
   MIN_GATEWAY_VERSION,
   PROFILE_LABEL,
+  PROJECT_LABEL,
   SECRET_LABEL,
   TEMPLATE_LABEL,
   WORKSPACE_LABEL,
@@ -196,6 +198,8 @@ export class AgentSandboxManager implements Disposable {
     private readonly agentWorkspaceValidator: AgentSandboxValidator,
     @inject(SandboxMcpCredentials)
     private readonly sandboxMcpCredentials: SandboxMcpCredentials,
+    @inject(ProjectManager)
+    private readonly projectManager: ProjectManager,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -211,7 +215,9 @@ export class AgentSandboxManager implements Disposable {
     task.state = 'running';
     task.status = 'in-progress';
     try {
-      if (options.sourcePath) {
+      if (options.project !== undefined) {
+        options.sourcePath = await this.getProjectFolder(options.project);
+      } else if (options.sourcePath) {
         options.sourcePath = resolveHomePath(options.sourcePath);
       }
       if (!options.model) {
@@ -317,6 +323,21 @@ export class AgentSandboxManager implements Disposable {
     }
   }
 
+  /** Checks that the folder still exists, otherwise writing the sandbox configuration would create an empty one. */
+  private async getProjectFolder(name: string): Promise<string> {
+    const { path } = this.projectManager.get(name);
+    let isDirectory = false;
+    try {
+      isDirectory = (await stat(path)).isDirectory();
+    } catch (err: unknown) {
+      console.error(`Unable to access the folder of project "${name}": ${path}`, err);
+    }
+    if (!isDirectory) {
+      throw new Error(`The folder of project "${name}" is not available`);
+    }
+    return path;
+  }
+
   /** Agent addon images first, then the selected ones, without duplicates. */
   protected getWorkspaceAddonImages(agent: Agent, selected: string[] = []): string[] {
     return [...new Set([...(this.agentRegistry.getAddonImages(agent) ?? []), ...selected])];
@@ -420,6 +441,7 @@ export class AgentSandboxManager implements Disposable {
         ...(mcpCredentials.length > 0
           ? encodeWorkspaceLabels(mcpCredentials.map(credential => credential.provider).join(','), MCP_PROVIDERS_LABEL)
           : {}),
+        ...(options.project ? encodeWorkspaceLabels(options.project, PROJECT_LABEL) : {}),
         ...(options.template ? encodeWorkspaceLabels(options.template, TEMPLATE_LABEL) : {}),
         ...(options.addonImages?.length
           ? encodeWorkspaceLabels(options.addonImages.join(','), ADDON_IMAGES_LABEL)
@@ -840,6 +862,7 @@ export class AgentSandboxManager implements Disposable {
     for (const sandbox of sandboxes) {
       if (sandbox.labels) {
         sandbox.sourcePath = decodeWorkspaceLabels(sandbox.labels);
+        sandbox.project = decodeWorkspaceLabels(sandbox.labels, PROJECT_LABEL);
         sandbox.template = decodeWorkspaceLabels(sandbox.labels, TEMPLATE_LABEL);
         sandbox.addonImages = decodeWorkspaceLabels(sandbox.labels, ADDON_IMAGES_LABEL)?.split(',');
       }

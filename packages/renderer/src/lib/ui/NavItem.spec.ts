@@ -170,3 +170,10 @@ test('Expect that counter is rendered', async () => {
   const tooltipContent = await screen.findByText(/Foo \(4\)/);
   expect(tooltipContent).toBeInTheDocument();
 });
+
+test('Expect the icon and title on one line when expanded', () => {
+  render(NavItem, { tooltip: 'Foo', href: '/href', expanded: true, meta: { url: '/test' } as TinroRouteMeta });
+
+  expect(screen.getByLabelText('Foo').firstChild).not.toHaveClass('justify-center');
+  expect(screen.getByTestId('tooltip-trigger')).toHaveClass('flex-row');
+});

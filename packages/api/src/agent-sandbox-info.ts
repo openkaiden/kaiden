@@ -63,6 +63,11 @@ export const SANDBOX_NAME_MAX_LENGTH = 19;
  */
 export interface AgentSandboxCreateOptions {
   sourcePath?: string;
+  /**
+   * Name of an existing project. Its folder is used instead of `sourcePath`.
+   * Defaults to no project.
+   */
+  project?: string;
   agent: string;
   image?: string;
   model: string;

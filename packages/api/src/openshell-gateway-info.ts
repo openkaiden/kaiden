@@ -107,6 +107,8 @@ export const SandboxInfoSchema = z.object({
 
 export type SandboxInfo = z.output<typeof SandboxInfoSchema> & {
   sourcePath?: string;
+  /** Name of the project the sandbox belongs to, decoded from `PROJECT_LABEL`. Undefined when the sandbox has no project. The project may no longer exist. */
+  project?: string;
   /** Id of the sandbox template the sandbox was created from, decoded from `TEMPLATE_LABEL`. Undefined when the sandbox was not created from a template. */
   template?: string;
   /** OCI images of the sandbox addons, decoded from `ADDON_IMAGES_LABEL`. Undefined when the sandbox has no addon images. */
@@ -120,6 +122,7 @@ export const AGENT_LABEL = 'ai.openkaiden.kaiden.agent';
 export const SECRET_LABEL = 'ai.openkaiden.kaiden.secret';
 export const PROFILE_LABEL = 'ai.openkaiden.kaiden.profile';
 export const MCP_PROVIDERS_LABEL = 'ai.openkaiden.kaiden.mcp-providers';
+export const PROJECT_LABEL = 'ai.openkaiden.kaiden.project';
 export const TEMPLATE_LABEL = 'ai.openkaiden.kaiden.template';
 export const ADDON_IMAGES_LABEL = 'ai.openkaiden.kaiden.addon-images';
 
