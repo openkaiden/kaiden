@@ -107,6 +107,7 @@ export class AgentRegistry {
       acp: agent.acp,
       baseImage: agent.baseImage,
       addonImages: this.getAddonImages(agent),
+      supportsAddons: this.supportsAddons(agent),
       destinationSkillsFolder: agent.destinationSkillsFolder,
       supportedModelTypes,
     };
@@ -143,6 +144,14 @@ export class AgentRegistry {
     }
     agentRegistration.agentInfo ??= await this.toAgentInfo(agentRegistration.agent);
     return agentRegistration.agentInfo;
+  }
+
+  /**
+   * True when the agent is installed from addons, registered or not, so that other addons can be added next to it.
+   * The other agents are part of their own `baseImage`.
+   */
+  supportsAddons(agent: Agent): boolean {
+    return !!agent.addonIds?.length;
   }
 
   /** Images of the registered addons providing the agent, in the order of its addon ids. */

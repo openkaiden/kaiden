@@ -288,6 +288,21 @@ describe('AgentRegistry', () => {
     });
   });
 
+  test.each([
+    { description: 'no addon ids', addonIds: undefined, expected: false },
+    { description: 'an empty list of addon ids', addonIds: [], expected: false },
+    { description: 'an empty addon id', addonIds: '', expected: false },
+    { description: 'an addon id that is not registered', addonIds: 'kaiden.missing', expected: true },
+    { description: 'a list of addon ids', addonIds: ['kaiden.first', 'kaiden.second'], expected: true },
+  ])('supportsAddons is $expected for an agent with $description', async ({ addonIds, expected }) => {
+    agentRegistry.registerAgent(createAgent({ addonIds }));
+
+    const info = await agentRegistry.getAgent('test-agent');
+
+    assert(info);
+    expect(info.supportsAddons).toBe(expected);
+  });
+
   describe('getAgentRegistration', () => {
     test('returns undefined for unknown id', () => {
       expect(agentRegistry.getAgentRegistration('unknown')).toBeUndefined();
@@ -401,6 +416,7 @@ describe('AgentRegistry', () => {
         command: 'test-cmd',
         acp: undefined,
         baseImage: undefined,
+        supportsAddons: false,
         destinationSkillsFolder: '/home/test/.test-agent/skills',
         supportedModelTypes: undefined,
       });

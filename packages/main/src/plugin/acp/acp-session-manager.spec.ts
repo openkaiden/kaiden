@@ -118,6 +118,7 @@ function createAgentInfo(overrides?: Partial<AgentInfo>): AgentInfo {
     command: 'openclaw',
     acp: { args: ['acp'] },
     destinationSkillsFolder: '/skills',
+    supportsAddons: false,
     ...overrides,
   };
 }

@@ -29,6 +29,7 @@ import { inject, injectable, preDestroy } from 'inversify';
 
 import { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { type SandboxImage, SandboxImageBuilder } from '/@/plugin/agent-sandbox/sandbox-image-builder.js';
 import { type SandboxMcpCredential, SandboxMcpCredentials } from '/@/plugin/agent-sandbox/sandbox-mcp-credentials.js';
 import { WritableConfigurationFile } from '/@/plugin/agent-sandbox/writable-configuration-file.js';
 import { IPCHandle, WebContentsType } from '/@/plugin/api.js';
@@ -37,6 +38,7 @@ import { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
 import { GRPC_CALL_TIMEOUT_MS } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
 import { OpenshellGatewayPoller } from '/@/plugin/openshell-cli/openshell-gateway-poller.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
+import type { BuildImageRuntime } from '/@/plugin/openshell-cli/openshell-image-builder.js';
 import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import { OpenshellPolicyManager } from '/@/plugin/openshell-cli/openshell-policy-manager.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
@@ -83,6 +85,7 @@ import {
 } from '/@api/openshell-gateway-info.js';
 import { TerminalSettings } from '/@api/terminal/terminal-settings.js';
 
+import containerfile from './Containerfile?raw';
 import { dedupeOpenshellMounts, partitionOpenshellUploads, resolveOpenshellMountTarget } from './openshell-mounts.js';
 
 const HOME_VARIABLE = '${HOME}';
@@ -200,6 +203,8 @@ export class AgentSandboxManager implements Disposable {
     private readonly sandboxMcpCredentials: SandboxMcpCredentials,
     @inject(ProjectManager)
     private readonly projectManager: ProjectManager,
+    @inject(SandboxImageBuilder)
+    private readonly sandboxImageBuilder: SandboxImageBuilder,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -259,14 +264,6 @@ export class AgentSandboxManager implements Disposable {
         throw new Error(`a sandbox named "${sandboxName}" already exists on gateway "${options.gateway}"`);
       }
 
-      if (options.replaceConfig) {
-        if (options.sourcePath) {
-          await this.sandboxConfigWriter.removeConfig(join(options.sourcePath, '.kaiden'));
-        } else if (options.name) {
-          await this.sandboxConfigWriter.removeConfig(this.getGlobalConfigDir(options.gateway, options.name));
-        }
-      }
-
       const agent = this.agentRegistry.getAgentRegistration(options.agent);
       if (!agent) {
         throw new Error(`Unable to create sandbox: agent ${options.agent} not registered`);
@@ -277,6 +274,16 @@ export class AgentSandboxManager implements Disposable {
         const addonImageError = this.agentWorkspaceValidator.getAddonImageValidationError(image);
         if (addonImageError) {
           throw new Error(addonImageError);
+        }
+      }
+
+      const runtime = await this.getBuildRuntime(agent, gateway, addonImages);
+
+      if (options.replaceConfig) {
+        if (options.sourcePath) {
+          await this.sandboxConfigWriter.removeConfig(join(options.sourcePath, '.kaiden'));
+        } else if (options.name) {
+          await this.sandboxConfigWriter.removeConfig(this.getGlobalConfigDir(options.gateway, options.name));
         }
       }
 
@@ -295,6 +302,7 @@ export class AgentSandboxManager implements Disposable {
           gateway,
           sandboxName,
           agent,
+          runtime,
           mcpCredentials,
           secretResult,
         );
@@ -343,6 +351,63 @@ export class AgentSandboxManager implements Disposable {
     return [...new Set([...(this.agentRegistry.getAddonImages(agent) ?? []), ...selected])];
   }
 
+  /**
+   * The backend that builds the image of the sandbox, or `undefined` for an agent that starts from an existing image.
+   * Throws when the addons can't be installed, so that creation is refused before anything is written.
+   */
+  private async getBuildRuntime(
+    agent: Agent,
+    gateway: GatewayInfo,
+    addonImages: string[],
+  ): Promise<BuildImageRuntime | undefined> {
+    if (!this.agentRegistry.supportsAddons(agent)) {
+      if (addonImages.length > 0) {
+        throw new Error(`addons cannot be added to agent "${agent.name}": it is not provided as an addon`);
+      }
+      return undefined;
+    }
+    const addonIds = [agent.addonIds ?? []].flat();
+    if ((this.agentRegistry.getAddonImages(agent) ?? []).length < addonIds.length) {
+      throw new Error(
+        `agent "${agent.name}" is not available: check that the addons catalog provides ${addonIds.join(', ')}`,
+      );
+    }
+    return this.sandboxImageBuilder.getRuntime(gateway);
+  }
+
+  /**
+   * Builds the addons on the project image, or on the default base image of the preferences without one.
+   * An agent that is not provided as an addon starts from the project image or its own base image, as is.
+   *
+   * @param runtime the backend given by {@link getBuildRuntime}
+   * @param addonImages all the addons to apply in order, the agent's own ones included
+   */
+  private async getSandboxImage(
+    projectImage: string | undefined,
+    gateway: GatewayInfo,
+    agent: Agent,
+    runtime: BuildImageRuntime | undefined,
+    addonImages: string[],
+  ): Promise<SandboxImage> {
+    if (!runtime) {
+      return { image: projectImage ?? agent.baseImage };
+    }
+    const from =
+      projectImage ??
+      this.configurationRegistry
+        .getConfiguration(AgentSandboxSettings.SectionName)
+        .get<string>(AgentSandboxSettings.DefaultBaseImage);
+    if (!from) {
+      throw new Error(
+        `no image to build the sandbox from: set a project image or the "${AgentSandboxSettings.SectionName}.${AgentSandboxSettings.DefaultBaseImage}" preference`,
+      );
+    }
+    const t0 = performance.now();
+    const built = await this.sandboxImageBuilder.build(gateway, runtime, from, addonImages);
+    console.log(`[sandbox-timing] buildSandboxImage: ${(performance.now() - t0).toFixed(0)}ms`);
+    return built;
+  }
+
   /** Sets the marker of each credential as bearer token of its MCP server in the sandbox configuration. */
   private applyMcpCredentialMarkers(sandbox: AgentSandboxConfiguration, credentials: SandboxMcpCredential[]): void {
     for (const server of sandbox.mcp?.servers ?? []) {
@@ -369,6 +434,7 @@ export class AgentSandboxManager implements Disposable {
     gateway: GatewayInfo,
     sandboxName: string,
     agent: Agent,
+    runtime: BuildImageRuntime | undefined,
     mcpCredentials: SandboxMcpCredential[],
     secretResult?: SandboxSecretResult,
   ): Promise<AgentSandboxId> {
@@ -380,7 +446,6 @@ export class AgentSandboxManager implements Disposable {
 
     const configDir = options.sourcePath ? undefined : this.getGlobalConfigDir(options.gateway, sandboxName);
     const workspace = await this.sandboxConfigWriter.writeWorkspaceConfig(options, configDir);
-    const effectiveImage = workspace.image ?? agent.baseImage;
     this.applyMcpCredentialMarkers(workspace, mcpCredentials);
     const configurationUploads: OpenshellUpload[] = [];
     const supportsMounts = await this.openshellGateway.supportsMounts(gateway);
@@ -421,17 +486,32 @@ export class AgentSandboxManager implements Disposable {
         acc[entry.name] = entry.value as string;
         return acc;
       }, {});
+
+    // built last, so that an invalid mount or skill fails before a long build
+    const sandboxImage = await this.getSandboxImage(
+      workspace.image,
+      gateway,
+      agent,
+      runtime,
+      options.addonImages ?? [],
+    );
+    // the variables set in the sandbox configuration win over the ones of the image
+    const environment = { ...sandboxImage.environment, ...env };
+    const driverConfig = {
+      ...(mounts.length > 0 ? { mounts: mounts.map(mount => ({ ...mount })) } : {}),
+      ...sandboxImage.driverConfig,
+    };
     const t0 = performance.now();
 
     const sdkClient = await this.openshellSdkClientManager.getClient(options.gateway);
     await sdkClient.sandbox.create({
       name: sandboxName,
-      image: effectiveImage,
+      image: sandboxImage.image,
       providers:
         mcpCredentials.length > 0
           ? [...(options.secrets ?? []), ...mcpCredentials.map(credential => credential.provider)]
           : options.secrets,
-      environment: env && Object.keys(env).length > 0 ? env : undefined,
+      environment: Object.keys(environment).length > 0 ? environment : undefined,
       labels: {
         gateway: options.gateway,
         ...(options.sourcePath ? encodeWorkspaceLabels(options.sourcePath) : {}),
@@ -449,11 +529,11 @@ export class AgentSandboxManager implements Disposable {
       },
       tty: true,
       rawSpec:
-        gateway.driver && mounts.length > 0
+        gateway.driver && Object.keys(driverConfig).length > 0
           ? {
               template: {
-                image: effectiveImage,
-                driverConfig: { [gateway.driver]: { mounts: mounts.map(mount => ({ ...mount })) } },
+                image: sandboxImage.image,
+                driverConfig: { [gateway.driver]: driverConfig },
               },
             }
           : undefined,
@@ -1352,8 +1432,9 @@ export class AgentSandboxManager implements Disposable {
       type: 'object',
       properties: {
         [`${AgentSandboxSettings.SectionName}.${AgentSandboxSettings.DefaultBaseImage}`]: {
-          description: 'Default base image for agent sandboxes when the agent does not specify one.',
+          description: 'Image the agent and addons of a sandbox are built on when no project image is set.',
           type: 'string',
+          default: /^FROM\s+(\S+)/m.exec(containerfile)?.[1],
         },
       },
     };

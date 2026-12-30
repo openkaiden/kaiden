@@ -51,6 +51,7 @@ const mockAgentInfos: AgentInfo[] = [
     command: 'opencode',
     tags: ['Recommended'],
     destinationSkillsFolder: '/home/test/.opencode/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
   },
   {
@@ -60,6 +61,7 @@ const mockAgentInfos: AgentInfo[] = [
     command: 'claude',
     tags: ['Cloud'],
     destinationSkillsFolder: '/home/test/.claude/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'anthropic' }],
   },
   {
@@ -68,6 +70,7 @@ const mockAgentInfos: AgentInfo[] = [
     description: 'Autonomous coding agent.',
     command: 'goose',
     destinationSkillsFolder: '/home/test/.agents/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'ollama' }],
   },
 ];
@@ -346,6 +349,7 @@ test('allows selecting an agent that exists in the shared agent store', async ()
       description: 'Custom agent from the shared store.',
       command: 'custom-agent',
       destinationSkillsFolder: '/home/test/.custom-agent/skills',
+      supportsAddons: false,
       supportedModelTypes: [{ name: 'anthropic' }],
     },
   ]);

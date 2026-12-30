@@ -64,6 +64,7 @@ const ACP_AGENT: AgentInfo = {
   command: 'openclaw',
   acp: { args: ['acp'] },
   destinationSkillsFolder: '/skills',
+  supportsAddons: false,
 };
 
 beforeEach(() => {
@@ -741,6 +742,7 @@ describe('draft mode sandbox/agent selection', () => {
     description: 'No ACP support',
     command: 'claude',
     destinationSkillsFolder: '/skills',
+    supportsAddons: false,
   };
 
   const SANDBOX_WITH_NON_ACP_AGENT: SandboxInfoWithGateway = {

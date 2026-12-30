@@ -76,6 +76,7 @@ const mockAgentInfos: AgentInfo[] = [
     command: 'opencode',
     tags: ['Recommended'],
     destinationSkillsFolder: '/home/test/.opencode/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
   },
   {
@@ -85,6 +86,7 @@ const mockAgentInfos: AgentInfo[] = [
     command: 'claude',
     tags: ['Cloud'],
     destinationSkillsFolder: '/home/test/.claude/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'anthropic' }],
   },
   {
@@ -93,6 +95,7 @@ const mockAgentInfos: AgentInfo[] = [
     description: 'Claude via Vertex AI.',
     command: 'claude',
     destinationSkillsFolder: '/home/test/.claude/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'vertexai' }],
   },
   {
@@ -101,6 +104,7 @@ const mockAgentInfos: AgentInfo[] = [
     description: 'AI code editor.',
     command: 'cursor',
     destinationSkillsFolder: '/home/test/.cursor/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
   },
   {
@@ -109,6 +113,7 @@ const mockAgentInfos: AgentInfo[] = [
     description: 'Autonomous coding agent.',
     command: 'goose',
     destinationSkillsFolder: '/home/test/.agents/skills',
+    supportsAddons: false,
     supportedModelTypes: [{ name: 'anthropic' }, { name: 'openai' }, { name: 'ollama' }, { name: 'gemini' }],
   },
 ];
@@ -469,6 +474,7 @@ test('recommended agent is sorted first regardless of other tags', () => {
       command: 'cloud',
       tags: ['Cloud'],
       destinationSkillsFolder: '/home/test/.cloud/skills',
+      supportsAddons: false,
     },
     {
       id: 'no-tag',
@@ -476,6 +482,7 @@ test('recommended agent is sorted first regardless of other tags', () => {
       description: 'No tags.',
       command: 'no-tag',
       destinationSkillsFolder: '/home/test/.no-tag/skills',
+      supportsAddons: false,
     },
     {
       id: 'recommended',
@@ -484,6 +491,7 @@ test('recommended agent is sorted first regardless of other tags', () => {
       command: 'recommended',
       tags: ['Recommended'],
       destinationSkillsFolder: '/home/test/.recommended/skills',
+      supportsAddons: false,
     },
   ];
   vi.mocked(agentsStore).agentInfos = writable<AgentInfo[]>(agents);
@@ -494,4 +502,47 @@ test('recommended agent is sorted first regardless of other tags', () => {
   expect(options[0]).toHaveTextContent('Recommended Agent');
   expect(options[1]).toHaveTextContent('Cloud Agent');
   expect(options[2]).toHaveTextContent('No Tag Agent');
+});
+
+test.each([
+  {
+    description: 'an agent installed from addons',
+    addonImages: ['quay.io/openkaiden/opencode:1'],
+    supportsAddons: true,
+    help: /The agent and addons are added to this image/,
+  },
+  {
+    description: 'an agent without addon images',
+    addonImages: undefined,
+    supportsAddons: false,
+    help: /This image replaces the agent's own image/,
+  },
+  {
+    description: 'an agent with an empty list of addon images',
+    addonImages: [],
+    supportsAddons: false,
+    help: /This image replaces the agent's own image/,
+  },
+])('shows the addons only if supported and explains the project image for $description', async ({
+  addonImages,
+  supportsAddons,
+  help,
+}) => {
+  vi.mocked(agentsStore).agentInfos = writable<AgentInfo[]>(
+    mockAgentInfos.map(agent => ({
+      ...agent,
+      baseImage: 'registry.example.com/agent-base:v1',
+      addonImages,
+      supportsAddons,
+    })),
+  );
+  render(AgentSandboxCreateStepAgentModel, { selectedAgent: 'opencode' });
+
+  expect(screen.queryAllByRole('button', { name: /Addons \(\d+ selected\)/ })).toHaveLength(supportsAddons ? 1 : 0);
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Project image' }));
+
+  const input = screen.getByLabelText(help);
+  expect(input).toHaveValue('');
+  expect(input).toHaveAttribute('placeholder', 'registry.example.com/my-project:latest');
 });

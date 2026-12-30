@@ -31,8 +31,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentRegistry } from '/@/plugin/agent-registry.js';
 import { HostPresetRegistry } from '/@/plugin/agent-sandbox/host-preset-registry.js';
 import { SandboxConfigWriter } from '/@/plugin/agent-sandbox/sandbox-config-writer.js';
+import { SandboxImageBuilder } from '/@/plugin/agent-sandbox/sandbox-image-builder.js';
 import { SandboxMcpCredentials } from '/@/plugin/agent-sandbox/sandbox-mcp-credentials.js';
 import type { IPCHandle } from '/@/plugin/api.js';
+import { ConfigurationImpl } from '/@/plugin/configuration-impl.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
 import { GRPC_CALL_TIMEOUT_MS } from '/@/plugin/openshell-cli/openshell-gateway-manager.js';
@@ -48,6 +50,7 @@ import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { Task } from '/@/plugin/tasks/tasks.js';
+import { AgentSandboxSettings } from '/@api/agent-sandbox/agent-sandbox-settings.js';
 import type { AgentSandboxCreateOptions } from '/@api/agent-sandbox-info.js';
 import { AgentSandboxValidator } from '/@api/agent-sandbox-validator.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
@@ -75,7 +78,9 @@ vi.mock(import('js-yaml'));
 vi.mock(import('yaml'));
 vi.mock(import('/@/plugin/agent-sandbox/host-preset-registry.js'));
 vi.mock(import('/@/plugin/agent-sandbox/sandbox-config-writer.js'));
+vi.mock(import('/@/plugin/agent-sandbox/sandbox-image-builder.js'));
 vi.mock(import('/@/plugin/agent-sandbox/sandbox-mcp-credentials.js'));
+vi.mock(import('/@/plugin/configuration-impl.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-gateway-poller.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-policy-manager.js'));
 vi.mock(import('/@/plugin/openshell-cli/openshell-sdk-file-transfer.js'));
@@ -168,6 +173,8 @@ const apiSender: ApiSenderType = {
 };
 const ipcHandle: IPCHandle = vi.fn();
 const openshellSdkFileTransfer: OpenshellSdkFileTransfer = Object.create(OpenshellSdkFileTransfer.prototype);
+const sandboxImageBuilder: SandboxImageBuilder = Object.create(SandboxImageBuilder.prototype);
+const preferences: ConfigurationImpl = Object.create(ConfigurationImpl.prototype);
 const sdkSandbox = {
   create: vi.fn(),
   delete: vi.fn(),
@@ -185,6 +192,7 @@ const agentRegistry = {
   getAgentRegistration: vi.fn(),
   getAgent: vi.fn(),
   getAddonImages: vi.fn(),
+  supportsAddons: vi.fn(),
 } as unknown as AgentRegistry;
 
 const mockTask = {
@@ -363,6 +371,7 @@ beforeEach(() => {
     new AgentSandboxValidator(),
     sandboxMcpCredentials,
     projectManager,
+    sandboxImageBuilder,
   );
   manager.init();
 });
@@ -468,6 +477,9 @@ describe('init', () => {
         properties: expect.objectContaining({
           'agentWorkspace.defaultBaseImage': expect.objectContaining({
             type: 'string',
+            default: expect.stringMatching(
+              /^registry\.access\.redhat\.com\/ubi10\/ubi:10\.\d+-\d+@sha256:[0-9a-f]{64}$/,
+            ),
           }),
         }),
       }),
@@ -817,14 +829,20 @@ describe('create – OpenShell mode', () => {
   });
 
   test('stores the agent and selected addon images, without duplicates, as an encoded addon images label', async () => {
+    const agent: Agent = { ...mockAgent, addonIds: 'kaiden.claude' };
+    vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(agent);
     vi.mocked(agentRegistry.getAddonImages).mockReturnValue(['quay.io/openkaiden/claude:1']);
+    vi.mocked(agentRegistry.supportsAddons).mockReturnValue(true);
+    vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ image: 'my-project:1' });
+    vi.mocked(sandboxImageBuilder.getRuntime).mockResolvedValue('podman');
+    vi.mocked(sandboxImageBuilder.build).mockResolvedValue({ image: 'localhost/kaiden-sandbox:1' });
 
     await manager.create({
       ...defaultOptions,
       addonImages: ['ghcr.io/openkaiden/git:2', 'quay.io/openkaiden/claude:1'],
     });
 
-    expect(agentRegistry.getAddonImages).toHaveBeenCalledWith(mockAgent);
+    expect(agentRegistry.getAddonImages).toHaveBeenCalledWith(agent);
     expect(sdkSandbox.create).toHaveBeenCalledWith(
       expect.objectContaining({
         labels: {
@@ -1122,6 +1140,191 @@ describe('create – OpenShell mode', () => {
     expect(sdkSandbox.create).toHaveBeenCalledWith(
       expect.objectContaining({ image: 'registry.example.com/agent-base:v1' }),
     );
+  });
+
+  describe('agent provided as an addon', () => {
+    const agentAddon = 'quay.io/openkaiden/claude:1';
+    const selectedAddon = 'ghcr.io/openkaiden/git:2';
+    const defaultBaseImage = 'registry.example.com/base:10';
+    const builtImage = 'localhost/kaiden-sandbox:0123456789abcdef';
+    // the legacy base image is set to check that it is ignored
+    const addonAgent: Agent = {
+      ...mockAgent,
+      baseImage: 'registry.example.com/agent-base:v1',
+      addonIds: 'kaiden.claude',
+    };
+    const vmGateway: GatewayInfo = {
+      canStop: false,
+      canStart: false,
+      name: 'kaiden',
+      endpoint: 'http://127.0.0.1:17670',
+      type: 'local',
+      driver: 'vm',
+      gatewayState: { reachable: true, health: 'healthy', compatible: true },
+    };
+
+    beforeEach(() => {
+      // only the default base image has a value, so the other preferences keep their fallback
+      vi.mocked(preferences.get).mockImplementation(key =>
+        key === AgentSandboxSettings.DefaultBaseImage ? defaultBaseImage : undefined,
+      );
+      vi.mocked(configurationRegistry.getConfiguration).mockReturnValue(preferences);
+      vi.mocked(agentRegistry.getAgentRegistration).mockReturnValue(addonAgent);
+      vi.mocked(agentRegistry.getAddonImages).mockReturnValue([agentAddon]);
+      vi.mocked(agentRegistry.supportsAddons).mockReturnValue(true);
+      vi.mocked(sandboxImageBuilder.getRuntime).mockResolvedValue('podman');
+      vi.mocked(sandboxImageBuilder.build).mockResolvedValue({ image: builtImage });
+    });
+
+    test.each([
+      { description: 'the default base image', image: undefined, from: defaultBaseImage },
+      { description: 'the project image', image: 'quay.io/me/project:1', from: 'quay.io/me/project:1' },
+    ])('builds the agent on $description', async ({ image, from }) => {
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({ image });
+
+      await manager.create({ ...defaultOptions, image });
+
+      expect(sandboxImageBuilder.build).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'kaiden' }),
+        'podman',
+        from,
+        [agentAddon],
+      );
+      expect(sandboxImageBuilder.getRuntime).toHaveBeenCalledTimes(1);
+      expect(sdkSandbox.create).toHaveBeenCalledWith(
+        expect.objectContaining({ image: builtImage, rawSpec: undefined }),
+      );
+    });
+
+    test('builds the addons of the agent, then the selected ones', async () => {
+      await manager.create({ ...defaultOptions, addonImages: [selectedAddon] });
+
+      expect(sandboxImageBuilder.build).toHaveBeenCalledWith(expect.anything(), 'podman', defaultBaseImage, [
+        agentAddon,
+        selectedAddon,
+      ]);
+    });
+
+    test('fails when there is neither a project image nor a default base image', async () => {
+      vi.mocked(preferences.get).mockReturnValue('');
+
+      await expect(manager.create(defaultOptions)).rejects.toThrow(
+        'set a project image or the "agentWorkspace.defaultBaseImage" preference',
+      );
+
+      expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+      expect(sdkSandbox.create).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      {
+        description: 'the addon of the agent is not registered',
+        refuse: (): unknown => vi.mocked(agentRegistry.getAddonImages).mockReturnValue([]),
+        error: 'check that the addons catalog provides kaiden.claude',
+      },
+      {
+        description: 'the gateway cannot use a local build',
+        refuse: (): unknown =>
+          vi.mocked(sandboxImageBuilder.getRuntime).mockRejectedValue(new Error('unsupported gateway')),
+        error: 'unsupported gateway',
+      },
+    ])('is refused before changing anything when $description', async ({ refuse, error }) => {
+      refuse();
+
+      await expect(manager.create({ ...defaultOptions, replaceConfig: true })).rejects.toThrow(error);
+
+      expect(SandboxConfigWriter.prototype.removeConfig).not.toHaveBeenCalled();
+      expect(SandboxConfigWriter.prototype.writeWorkspaceConfig).not.toHaveBeenCalled();
+      expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
+      expect(sdkSandbox.create).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { description: 'without mounts', supportsMounts: false, mountConfig: {} },
+      {
+        description: 'next to the project mount',
+        supportsMounts: true,
+        mountConfig: {
+          mounts: [{ type: 'bind', source: '/tmp/my-project', target: '/sandbox/my-project', read_only: false }],
+        },
+      },
+    ])('boots from a staged rootfs tarball $description', async ({ supportsMounts, mountConfig }) => {
+      vi.mocked(openshellGatewayStateManager.listGateways).mockReturnValue([vmGateway]);
+      vi.mocked(openshellGateway.supportsMounts).mockResolvedValue(supportsMounts);
+      vi.mocked(sandboxImageBuilder.build).mockResolvedValue({
+        driverConfig: { rootfs_tar_staging_token: 'staging-token' },
+      });
+
+      await manager.create(defaultOptions);
+
+      const spec = vi.mocked(sdkSandbox.create).mock.calls[0]?.[0];
+      assert(spec);
+      expect(spec.image).toBeUndefined();
+      expect(spec.rawSpec).toEqual({
+        template: {
+          image: undefined,
+          driverConfig: { vm: { ...mountConfig, rootfs_tar_staging_token: 'staging-token' } },
+        },
+      });
+    });
+
+    test('passes the variables of the built image, the sandbox configuration ones winning', async () => {
+      vi.mocked(sandboxImageBuilder.build).mockResolvedValue({
+        image: builtImage,
+        environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/bin/claude', SHARED: 'image' },
+      });
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+        environment: [{ name: 'SHARED', value: 'sandbox' }],
+      });
+
+      await manager.create(defaultOptions);
+
+      expect(sdkSandbox.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/bin/claude', SHARED: 'sandbox' },
+        }),
+      );
+    });
+
+    test('does not build when a mount host path does not exist', async () => {
+      vi.mocked(SandboxConfigWriter.prototype.writeWorkspaceConfig).mockResolvedValue({
+        mounts: [{ host: '/missing', target: '/sandbox/missing', ro: false }],
+      });
+      vi.mocked(realpath).mockImplementation(async path => {
+        if (path === '/missing') throw new Error('ENOENT');
+        return String(path);
+      });
+
+      await expect(manager.create(defaultOptions)).rejects.toThrow('Mount host path does not exist: /missing');
+
+      expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+    });
+
+    test('cleans up the model secret and creates no sandbox when the build fails', async () => {
+      vi.mocked(secretManager.ensureSecretForSandbox).mockResolvedValue({ secretName: 'my-secret' });
+      vi.mocked(sandboxImageBuilder.build).mockRejectedValue(new Error('build failed'));
+
+      await expect(manager.create(defaultOptions)).rejects.toThrow('build failed');
+
+      expect(sdkSandbox.create).not.toHaveBeenCalled();
+      expect(secretManager.remove).toHaveBeenCalledWith('my-secret', 'kaiden');
+    });
+  });
+
+  test('builds nothing for an agent that is not provided as an addon', async () => {
+    await manager.create(defaultOptions);
+
+    expect(sandboxImageBuilder.getRuntime).not.toHaveBeenCalled();
+    expect(sandboxImageBuilder.build).not.toHaveBeenCalled();
+  });
+
+  test('refuses addons for an agent that is not provided as an addon', async () => {
+    await expect(manager.create({ ...defaultOptions, addonImages: ['ghcr.io/openkaiden/git:2'] })).rejects.toThrow(
+      `addons cannot be added to agent "${mockAgent.name}"`,
+    );
+
+    expect(secretManager.ensureSecretForSandbox).not.toHaveBeenCalled();
+    expect(sdkSandbox.create).not.toHaveBeenCalled();
   });
 
   test('calls agent.preWorkspaceStart with correct context', async () => {
@@ -2929,6 +3132,7 @@ describe('agent session lifecycle', () => {
     description: '',
     command: '/usr/bin/agent start',
     destinationSkillsFolder: '~/.agent',
+    supportsAddons: false,
   };
 
   function getIpcHandler<T>(channel: string): T {
