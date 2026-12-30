@@ -10,6 +10,7 @@ import { addons } from '/@/kaiden/stores/addons';
 import {
   applyProjectToDraft,
   resetDraft,
+  selectProject,
   wizard,
   WORKSPACE_REGISTRY_HOSTS,
 } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
@@ -66,7 +67,9 @@ const wizardSteps = [
 
 function clearProject(): void {
   wizard.draft.selectedProjectId = undefined;
-  wizard.draft.sourcePath = '';
+  if (wizard.draft.folderFromTemplate) {
+    selectProject(undefined);
+  }
   wizard.draft.sessionName = '';
   wizard.draft.nameManuallyEdited = false;
   wizard.draft.selectedSkillIds = $skillInfos.filter(s => s.enabled).map(s => s.name);
@@ -183,19 +186,24 @@ $effect.pre(() => {
   wizard.draft.selectedGateway = activeGateway?.name ?? (gateways.length === 1 ? (gateways[0]?.name ?? '') : '');
 });
 
-function getDefaultSessionName(path: string): string {
-  const normalized = path.trim().replace(/[\\/]+$/, '');
+function getDefaultSessionName(draft: { projectName?: string; sourcePath: string }): string {
+  if (draft.projectName) return draft.projectName;
+  const normalized = draft.sourcePath.trim().replace(/[\\/]+$/, '');
   return normalized.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
 }
 
 function getEffectiveWorkspaceName(): string {
   const trimmed = wizard.draft.sessionName.trim();
   if (wizard.draft.nameManuallyEdited) return trimmed;
-  return trimmed || getDefaultSessionName(wizard.draft.sourcePath);
+  return trimmed || getDefaultSessionName(wizard.draft);
 }
 
-function getEffectiveWorkspaceNameFromSnapshot(draft: { sessionName: string; sourcePath: string }): string {
-  return draft.sessionName.trim() || getDefaultSessionName(draft.sourcePath);
+function getEffectiveWorkspaceNameFromSnapshot(draft: {
+  sessionName: string;
+  projectName?: string;
+  sourcePath: string;
+}): string {
+  return draft.sessionName.trim() || getDefaultSessionName(draft);
 }
 
 function isWorkspaceNameValid(): boolean {
@@ -208,7 +216,7 @@ $effect(() => {
   const pathChanged = currentPath !== previousSourcePath;
   previousSourcePath = currentPath;
   if (wizard.draft.nameManuallyEdited && !(pathChanged && !wizard.draft.sessionName.trim())) return;
-  const last = getDefaultSessionName(currentPath);
+  const last = getDefaultSessionName(wizard.draft);
   if (!last) return;
   wizard.draft.nameManuallyEdited = false;
   wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(last);
@@ -353,24 +361,6 @@ async function handleBrowseCustomPath(index: number): Promise<void> {
   }
 }
 
-async function handleBrowseSource(): Promise<void> {
-  try {
-    const result = await window.openDialog({ title: 'Select a working directory', selectors: ['openDirectory'] });
-    const selected = result?.[0];
-    if (selected) {
-      wizard.draft.sourcePath = selected;
-      if (!wizard.draft.nameManuallyEdited) {
-        const lastSegment = getDefaultSessionName(selected);
-        if (lastSegment) wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(lastSegment);
-      }
-    }
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    error = message;
-    toast.error(`Failed to browse for directory: ${message}`);
-  }
-}
-
 function cancel(): void {
   resetDraft();
   handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
@@ -440,7 +430,8 @@ function startAsIs(): void {
 
   window
     .createAgentSandbox({
-      sourcePath: draftSnapshot.sourcePath.trim() || undefined,
+      project: draftSnapshot.projectName,
+      sourcePath: draftSnapshot.projectName ? undefined : draftSnapshot.sourcePath.trim() || undefined,
       agent: draftSnapshot.selectedAgent,
       image: draftSnapshot.customImage.trim() || undefined,
       model: getModelId(draftSnapshot.selectedModel!),
@@ -501,7 +492,8 @@ function startWorkspace(): void {
 
   window
     .createAgentSandbox({
-      sourcePath: draftSnapshot.sourcePath.trim() || undefined,
+      project: draftSnapshot.projectName,
+      sourcePath: draftSnapshot.projectName ? undefined : draftSnapshot.sourcePath.trim() || undefined,
       agent: draftSnapshot.selectedAgent,
       image: draftSnapshot.customImage.trim() || undefined,
       model: getModelId(draftSnapshot.selectedModel!),
@@ -565,7 +557,9 @@ function startWorkspace(): void {
           <div class="rounded-xl border border-[var(--pd-content-card-border)] bg-[var(--pd-content-card-inset-bg)] p-6">
             {#if currentStepId === 'workspace'}
               <AgentSandboxCreateStepWorkspace
-                bind:sourcePath={wizard.draft.sourcePath}
+                projectName={wizard.draft.projectName}
+                sourcePath={wizard.draft.sourcePath}
+                onProjectChange={selectProject}
                 bind:sessionName={wizard.draft.sessionName}
                 gateways={[...reachableGateways]}
                 bind:selectedGateway={wizard.draft.selectedGateway}
@@ -573,7 +567,6 @@ function startWorkspace(): void {
                 bind:nameManuallyEdited={wizard.draft.nameManuallyEdited}
                 bind:descriptionOpen={wizard.draft.descriptionOpen}
                 bind:projectOpen={wizard.draft.projectOpen}
-                onBrowseSource={handleBrowseSource}
                 configExists={wizard.draft.configExists}
                 bind:configAction={wizard.draft.configAction}
                 onStartAsIs={startAsIs}

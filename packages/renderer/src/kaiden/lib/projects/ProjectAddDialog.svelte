@@ -10,16 +10,18 @@ import { projectInfos } from '/@/kaiden/stores/projects';
 import Dialog from '/@/lib/dialogs/Dialog.svelte';
 import { handleNavigation } from '/@/navigation';
 import { NavigationPage } from '/@api/navigation-page';
-import type { ProjectFolderAnalysis } from '/@api/project-info';
+import type { ProjectFolderAnalysis, ProjectInfo } from '/@api/project-info';
 
 import { formatGitDetails } from './project-utils';
 import { projectValidator } from './project-validator';
 
 interface Props {
   onclose: () => void;
+  /** Called with the added project, or the one already using the folder. Defaults to opening its page. */
+  onselect?: (project: ProjectInfo) => void;
 }
 
-let { onclose }: Props = $props();
+let { onclose, onselect = openProject }: Props = $props();
 
 const ANALYSIS_DELAY = 300;
 
@@ -119,9 +121,13 @@ async function onkeypress(event: KeyboardEvent): Promise<void> {
   }
 }
 
-function openProject(projectName: string): void {
+function openProject(project: ProjectInfo): void {
+  handleNavigation({ page: NavigationPage.PROJECT_DETAILS, parameters: { name: project.name } });
+}
+
+function select(project: ProjectInfo): void {
   onclose();
-  handleNavigation({ page: NavigationPage.PROJECT_DETAILS, parameters: { name: projectName } });
+  onselect(project);
 }
 
 async function addProject(): Promise<void> {
@@ -133,7 +139,7 @@ async function addProject(): Promise<void> {
   try {
     const project = await window.createProject({ name, path: analysis.path });
     if (!closed) {
-      openProject(project.name);
+      select(project);
     }
     // rendered as HTML: a project name only has letters, digits and hyphens
     toast.push(`Added <b>${project.name}</b> to your projects`);
@@ -178,7 +184,7 @@ async function addProject(): Promise<void> {
           class="flex items-center gap-2 px-3 py-2 rounded-lg border border-(--pd-state-warning) bg-(--pd-content-bg)">
           <Icon icon={faCircleInfo} class="text-(--pd-state-warning)" />
           <span class="grow"><b>{project.displayName}</b> is already one of your projects.</span>
-          <Link onclick={(): void => openProject(project.name)}>Open it</Link>
+          <Link onclick={(): void => select(project)}>{onselect === openProject ? 'Open it' : 'Use it'}</Link>
         </div>
       {:else if analysis}
         <div role="status" class="flex items-center gap-2">

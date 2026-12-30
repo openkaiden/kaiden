@@ -173,6 +173,18 @@ test('offers to open the project that already uses the folder', async () => {
   expect(window.createProject).not.toHaveBeenCalled();
 });
 
+test('gives the project to onselect instead of opening it', async () => {
+  const onselect = vi.fn();
+  await dialog.rerender({ onselect });
+  await enterFolder('/code/api');
+
+  await fireEvent.click(screen.getByRole('link', { name: 'Use it' }));
+
+  expect(onclose).toHaveBeenCalledOnce();
+  expect(onselect).toHaveBeenCalledExactlyOnceWith(api);
+  expect(handleNavigation).not.toHaveBeenCalled();
+});
+
 test('suggests an available name until the user edits it', async () => {
   await enterFolder('/other/api');
   expectSuggestedName('api-2');
