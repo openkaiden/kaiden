@@ -107,6 +107,20 @@ describe('buildImage', () => {
     );
   });
 
+  test('passes the rootfs tarball path before the tag', async () => {
+    await imageBuilder.buildImage('my-image:latest', {
+      runtime: 'vm',
+      from: 'base:1.0',
+      vmOutput: '/tmp/build/rootfs.tar',
+    });
+
+    expect(exec.exec).toHaveBeenCalledWith(
+      REGISTERED_PATH,
+      ['--runtime', 'vm', '--from', 'base:1.0', '--vm-output', '/tmp/build/rootfs.tar', 'my-image:latest'],
+      { cwd: undefined },
+    );
+  });
+
   test('passes runtime, base image, addons in order and the tag', async () => {
     await imageBuilder.buildImage('my-image:latest', {
       runtime: 'podman',
