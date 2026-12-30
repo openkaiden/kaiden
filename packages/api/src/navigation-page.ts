@@ -72,6 +72,7 @@ export enum NavigationPage {
   TEMPLATES = 'templates',
   TEMPLATE_DETAILS = 'template-details',
   TEMPLATE_CREATE = 'template-create',
+  PROJECT_DETAILS = 'project-details',
   ACP_SESSIONS = 'acp-sessions',
   ACP_SESSION_CREATE = 'acp-session-create',
   ACP_SESSION_DETAILS = 'acp-session-details',

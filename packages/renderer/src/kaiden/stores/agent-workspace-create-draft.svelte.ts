@@ -22,20 +22,28 @@ import { agentSandboxValidator } from '/@/kaiden/lib/agent-sandboxes/agent-sandb
 import type { CustomMount } from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreateStepFileSystem.svelte';
 import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
 import type { NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { ModelInfo } from '/@api/model-registry-info';
+import type { ProjectInfo } from '/@api/project-info';
 import type { FilesystemConfiguration, SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 export const WORKSPACE_REGISTRY_HOSTS = ['registry.npmjs.org', 'pypi.python.org'];
 
 interface WorkspaceCreateDraft {
   currentStepIndex: number;
+  /** Identifier of the template. */
   selectedProjectId: string | undefined;
   selectedGateway: string;
+  /** Name of the project the sandbox works on. */
+  projectName: string | undefined;
+  /** Folder of the project, or of the template when it is not the folder of a project. */
   sourcePath: string;
+  /** Whether the project and the folder come from the template instead of the user. */
+  folderFromTemplate: boolean;
   sessionName: string;
   description: string;
   configExists: boolean;
@@ -65,7 +73,9 @@ function createInitialDraft(): WorkspaceCreateDraft {
     currentStepIndex: 0,
     selectedProjectId: undefined,
     selectedGateway: '',
+    projectName: undefined,
     sourcePath: '',
+    folderFromTemplate: false,
     sessionName: '',
     description: '',
     configExists: false,
@@ -105,6 +115,30 @@ export function resetDraft(): void {
   wizard.draft.selectedKnowledgeIds = get(ragEnvironments)
     .filter(r => r.mcpServer)
     .map(r => r.name);
+}
+
+export function selectProject(project: ProjectInfo | undefined): void {
+  wizard.draft.projectName = project?.name;
+  wizard.draft.sourcePath = project?.path ?? '';
+  wizard.draft.folderFromTemplate = false;
+  // the suggested name was the one of the previous project
+  if (!project && !wizard.draft.nameManuallyEdited) {
+    wizard.draft.sessionName = '';
+  }
+}
+
+/** Starts a new sandbox for the project, before opening the wizard. */
+export function initializeDraftForProject(project: ProjectInfo): void {
+  resetDraft();
+  selectProject(project);
+}
+
+function applyFolderFromTemplate(folder: string): void {
+  // the project selected by the user wins
+  if (wizard.draft.projectName && !wizard.draft.folderFromTemplate) return;
+  wizard.draft.projectName = get(projectInfos).find(project => project.path === folder)?.name;
+  wizard.draft.sourcePath = folder;
+  wizard.draft.folderFromTemplate = true;
 }
 
 function applyFilesystemFromProject(fs: FilesystemConfiguration): void {
@@ -148,7 +182,7 @@ function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
 
 export function applyProjectToDraft(project: SandboxTemplateInfo): void {
   wizard.draft.selectedProjectId = project.id;
-  wizard.draft.sourcePath = project.folder;
+  applyFolderFromTemplate(project.folder);
   wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(project.name);
   wizard.draft.nameManuallyEdited = true;
   wizard.draft.selectedSkillIds = [...project.skills];
@@ -162,6 +196,7 @@ export function applyProjectToDraft(project: SandboxTemplateInfo): void {
 
 /** Opens the project in the wizard with fresh sandbox details while preserving runtime choices. */
 export function initializeDraftFromProject(project: SandboxTemplateInfo): void {
+  selectProject(undefined);
   applyProjectToDraft(project);
   wizard.draft.description = '';
   wizard.draft.configAction = 'merge';
@@ -194,6 +229,16 @@ secretVaultInfos.subscribe(secrets => {
 hostPresets.subscribe(presets => {
   const available = new Set(presets.map(p => p.id));
   wizard.draft.selectedHostPresetIds = wizard.draft.selectedHostPresetIds.filter(id => available.has(id));
+});
+
+projectInfos.subscribe(projects => {
+  if (!wizard.draft.projectName) return;
+  const project = projects.find(p => p.name === wizard.draft.projectName);
+  if (project) {
+    wizard.draft.sourcePath = project.path;
+  } else {
+    selectProject(undefined);
+  }
 });
 
 let prevKnowledge: Set<string> | undefined;

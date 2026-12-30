@@ -87,6 +87,9 @@ export interface NavigationParameters {
     id: string;
   };
   [NavigationPage.TEMPLATE_CREATE]: never;
+  [NavigationPage.PROJECT_DETAILS]: {
+    name: string;
+  };
   [NavigationPage.ACP_SESSIONS]: never;
   [NavigationPage.ACP_SESSION_CREATE]: never;
   [NavigationPage.ACP_SESSION_DETAILS]: {
