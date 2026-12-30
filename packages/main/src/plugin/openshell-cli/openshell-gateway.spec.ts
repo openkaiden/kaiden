@@ -3724,6 +3724,7 @@ describe('gateway lifecycle events', () => {
     const order: string[] = [];
     vi.mocked(openShellRegistry.fireWillStartGateway).mockImplementation(async () => {
       order.push('will-start');
+      return {};
     });
     vi.mocked(spawn).mockImplementation(() => {
       order.push('spawn');
@@ -3744,6 +3745,42 @@ describe('gateway lifecycle events', () => {
     expect(order).toEqual(['will-start', 'spawn', 'kill', 'did-stop']);
     expect(openShellRegistry.fireWillStartGateway).toHaveBeenCalledWith('kaiden-local', expect.anything());
     expect(openShellRegistry.fireDidStopGateway).toHaveBeenCalledExactlyOnceWith('kaiden-local');
+  });
+
+  test('spawns with the variables of the current start only, and keeps those of the application', async () => {
+    vi.stubEnv('KAIDEN_TEST_USER', 'user');
+    vi.mocked(openShellRegistry.fireWillStartGateway)
+      .mockResolvedValueOnce({ KAIDEN_TEST_FIRST: 'first', KAIDEN_TEST_USER: 'extension' })
+      .mockResolvedValueOnce({ KAIDEN_TEST_SECOND: 'second' });
+
+    await gateway.start();
+    await gateway.stop();
+    await gateway.start();
+
+    const [first, second] = vi.mocked(spawn).mock.calls.map(call => call[2].env);
+    expect(first).toMatchObject({ KAIDEN_TEST_FIRST: 'first', KAIDEN_TEST_USER: 'user' });
+    expect(second).toMatchObject({ KAIDEN_TEST_SECOND: 'second' });
+    expect(second).not.toHaveProperty('KAIDEN_TEST_FIRST');
+    expect(process.env).not.toHaveProperty('KAIDEN_TEST_FIRST');
+  });
+
+  test.runIf(process.platform === 'win32')('keeps the variables of the application whatever their case', async () => {
+    vi.stubEnv('Kaiden_Test_User', 'user');
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockResolvedValue({ KAIDEN_TEST_USER: 'extension' });
+
+    await gateway.start();
+
+    const env = vi.mocked(spawn).mock.calls[0]?.[2].env;
+    expect(env).not.toHaveProperty('KAIDEN_TEST_USER');
+    expect(env).toHaveProperty('Kaiden_Test_User', 'user');
+  });
+
+  test('spawns a created gateway with the variables set for its start', async () => {
+    vi.mocked(openShellRegistry.fireWillStartGateway).mockResolvedValue({ KAIDEN_TEST_FIRST: 'first' });
+
+    await gateway.createLocalGateway({ name: 'local-dev', bindAddress: '127.0.0.1', port: 17675 });
+
+    expect(vi.mocked(spawn).mock.calls[0]?.[2].env).toMatchObject({ KAIDEN_TEST_FIRST: 'first' });
   });
 
   test('fires the events again on restart', async () => {
@@ -3776,7 +3813,7 @@ describe('gateway lifecycle events', () => {
   });
 
   test('Stop during will-start cancels the token and the start', async () => {
-    const pending = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<Record<string, string>>();
     vi.mocked(openShellRegistry.fireWillStartGateway).mockReturnValue(pending.promise);
     const starting = gateway.start();
     const rejected = expect(starting).rejects.toThrow('startup cancelled by Stop');
@@ -3786,7 +3823,7 @@ describe('gateway lifecycle events', () => {
 
     await gateway.stop();
     await rejected;
-    pending.resolve();
+    pending.resolve({});
 
     expect(token.isCancellationRequested).toBe(true);
     expect(spawn).not.toHaveBeenCalled();
@@ -3797,6 +3834,7 @@ describe('gateway lifecycle events', () => {
     let stopping: Promise<void> | undefined;
     vi.mocked(openShellRegistry.fireWillStartGateway).mockImplementation(async () => {
       stopping = gateway.stop();
+      return {};
     });
 
     await expect(gateway.start()).rejects.toThrow('startup cancelled by Stop');

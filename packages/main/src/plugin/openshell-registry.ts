@@ -159,13 +159,18 @@ export class OpenShellRegistry implements IDisposable {
     });
   }
 
-  /** Fires onWillStartGateway and waits for every promise given to waitUntil. */
-  async fireWillStartGateway(id: string, token: CancellationToken): Promise<void> {
+  /**
+   * Fires onWillStartGateway and waits for every promise given to waitUntil.
+   * Returns the environment variables that the listeners set for this start.
+   */
+  async fireWillStartGateway(id: string, token: CancellationToken): Promise<Record<string, string>> {
+    const env: Record<string, string> = {};
     const promises: Promise<unknown>[] = [];
     let delivered = false;
     this._onWillStartGateway.fire({
       id,
       token,
+      env,
       waitUntil: promise => {
         if (delivered) {
           throw new Error('waitUntil can only be called synchronously');
@@ -175,6 +180,7 @@ export class OpenShellRegistry implements IDisposable {
     });
     delivered = true;
     await Promise.all(promises);
+    return env;
   }
 
   fireDidStopGateway(id: string): void {

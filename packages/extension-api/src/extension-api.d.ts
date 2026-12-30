@@ -5650,6 +5650,12 @@ declare module '@openkaiden/api' {
      * The start fails if `promise` rejects or does not settle within 60s.
      */
     waitUntil(promise: Promise<unknown>): void;
+    /**
+     * Environment variables for the gateway process of this start only. Empty by default. Set them before the promise
+     * given to `waitUntil` settles. A variable already set in the environment of the application, or that the
+     * application sets for the gateway, is kept.
+     */
+    readonly env: Record<string, string>;
   }
 
   export type OpenShellGatewayDidStopEvent = OpenShellGatewayLifecycleEvent;

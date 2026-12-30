@@ -218,6 +218,23 @@ describe('OpenShellRegistry', () => {
       expect(listener).toHaveBeenCalledWith(expect.objectContaining({ id: 'kaiden-local', token }));
     });
 
+    test('fireWillStartGateway returns the variables set by every listener', async () => {
+      registry.onWillStartGateway(e => {
+        e.env['SYNC'] = 'sync';
+      });
+      registry.onWillStartGateway(e =>
+        e.waitUntil(
+          Promise.resolve().then(() => {
+            e.env['ASYNC'] = 'async';
+          }),
+        ),
+      );
+
+      const env = await registry.fireWillStartGateway('kaiden-local', new CancellationTokenSource().token);
+
+      expect(env).toEqual({ SYNC: 'sync', ASYNC: 'async' });
+    });
+
     test('fireWillStartGateway rejects when a waitUntil promise rejects', async () => {
       registry.onWillStartGateway(e => e.waitUntil(Promise.resolve()));
       registry.onWillStartGateway(e => e.waitUntil(Promise.reject(new Error('service failed'))));
