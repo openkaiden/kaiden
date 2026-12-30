@@ -64,11 +64,17 @@ export class ProjectManager {
     { displayName: this.displayNameSchema.optional(), path: this.pathSchema.optional() },
     'Invalid project options',
   );
-  private readonly fileSchema = z.array(z.object({ name: this.nameSchema, displayName: z.string(), path: z.string() }));
+  private readonly fileSchema = z
+    .array(z.object({ name: this.nameSchema, displayName: z.string(), path: z.string() }))
+    .refine(
+      projects => new Set(projects.map(project => project.name)).size === projects.length,
+      'Project names must be unique',
+    );
 
   private projects: Map<string, ProjectInfo> = new Map();
   /** Undefined when saving could destroy a file that was neither loaded nor backed up. */
   private writer: AtomicFileWriter | undefined;
+  private contentToSave = '';
   private pendingChange: Promise<void> = Promise.resolve();
 
   constructor(
@@ -83,7 +89,7 @@ export class ProjectManager {
     await mkdir(this.directories.getDataDirectory(), { recursive: true });
     const filePath = join(this.directories.getDataDirectory(), this.fileName);
     if (await this.loadFromDisk(filePath)) {
-      this.writer = this.writerFactory.create(filePath, () => JSON.stringify(this.list(), undefined, 2) + '\n');
+      this.writer = this.writerFactory.create(filePath, () => this.contentToSave);
     }
 
     this.ipcHandle('project-manager:list', async (): Promise<ProjectInfo[]> => {
@@ -230,15 +236,15 @@ export class ProjectManager {
     if (!this.writer) {
       throw new Error('Projects cannot be changed because the saved projects could not be loaded');
     }
-    const previous = this.projects;
-    this.projects = projects;
+    this.contentToSave = JSON.stringify(Array.from(projects.values()), undefined, 2) + '\n';
     try {
       await this.writer.write();
     } catch (error: unknown) {
-      this.projects = previous;
       console.error(`Unable to save ${this.fileName}`, error);
       throw new Error('Unable to save projects');
     }
+    // only visible once saved
+    this.projects = projects;
     this.apiSender.send('project-update');
   }
 

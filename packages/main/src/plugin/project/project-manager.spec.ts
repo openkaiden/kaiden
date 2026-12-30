@@ -114,6 +114,7 @@ describe('init', () => {
   test.each([
     { reason: 'invalid JSON', content: '{ not json' },
     { reason: 'an invalid schema', content: JSON.stringify([{ name: 'api' }]) },
+    { reason: 'duplicate names', content: JSON.stringify([api, { ...web, name: 'api' }]) },
   ])('backs up a file with $reason, notifies the user and starts empty', async ({ content }) => {
     const manager = await createManager(content);
 
@@ -483,6 +484,20 @@ describe('when the file cannot be written', () => {
     expect(results.map(result => result.status)).toEqual(['rejected', 'fulfilled']);
     expect(manager.list()).toEqual([web]);
   });
+});
+
+test('a change is not visible until it is saved', async () => {
+  const pendingWrite = Promise.withResolvers<void>();
+  vi.mocked(writer.write).mockReturnValue(pendingWrite.promise);
+  const manager = await createManager(JSON.stringify([api]));
+
+  const creation = manager.create({ name: 'web', displayName: 'Web', path: WEB_PATH });
+  await vi.waitFor(() => expect(writer.write).toHaveBeenCalled());
+  expect(manager.list()).toEqual([api]);
+
+  pendingWrite.resolve();
+  await creation;
+  expect(manager.list()).toEqual([api, web]);
 });
 
 test('get, update and remove reject an unknown project', async () => {
