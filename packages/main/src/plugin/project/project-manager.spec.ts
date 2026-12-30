@@ -24,17 +24,20 @@ import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IPCHandle } from '/@/plugin/api.js';
 import { LegacyDirectories } from '/@/plugin/directories-legacy.js';
+import { SandboxTemplateManager } from '/@/plugin/sandbox-template/sandbox-template-manager.js';
 import { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import { AtomicFileWriter } from '/@/plugin/util/atomic-file-writer.js';
 import { AtomicFileWriterFactory } from '/@/plugin/util/atomic-file-writer-factory.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
 import type { ProjectInfo } from '/@api/project-info.js';
+import { ProjectValidator } from '/@api/project-validator.js';
 
 import { ProjectManager } from './project-manager.js';
 
 vi.mock(import('node:fs/promises'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
+vi.mock(import('/@/plugin/sandbox-template/sandbox-template-manager.js'));
 vi.mock(import('/@/plugin/tasks/notification-registry.js'));
 vi.mock(import('/@/plugin/util/atomic-file-writer.js'));
 vi.mock(import('/@/plugin/util/atomic-file-writer-factory.js'));
@@ -48,6 +51,8 @@ const apiSender: ApiSenderType = { send: vi.fn(), receive: vi.fn() };
 const ipcHandle: IPCHandle = vi.fn();
 const directories = new LegacyDirectories();
 const notificationRegistry = new NotificationRegistry(apiSender, {} as TaskManager);
+
+const sandboxTemplateManager: SandboxTemplateManager = Object.create(SandboxTemplateManager.prototype);
 
 const writerFactory = new AtomicFileWriterFactory();
 let writer: AtomicFileWriter;
@@ -65,7 +70,15 @@ async function createManager(content?: string): Promise<ProjectManager> {
   } else {
     vi.mocked(readFile).mockResolvedValue(content);
   }
-  const manager = new ProjectManager(apiSender, ipcHandle, directories, writerFactory, notificationRegistry);
+  const manager = new ProjectManager(
+    apiSender,
+    ipcHandle,
+    directories,
+    writerFactory,
+    notificationRegistry,
+    new ProjectValidator(),
+    sandboxTemplateManager,
+  );
   await manager.init();
   return manager;
 }
@@ -141,7 +154,15 @@ describe('init', () => {
 
   test('keeps a file that cannot be read and refuses changes', async () => {
     vi.mocked(readFile).mockRejectedValue(new Error('too many open files'));
-    const manager = new ProjectManager(apiSender, ipcHandle, directories, writerFactory, notificationRegistry);
+    const manager = new ProjectManager(
+      apiSender,
+      ipcHandle,
+      directories,
+      writerFactory,
+      notificationRegistry,
+      new ProjectValidator(),
+      sandboxTemplateManager,
+    );
 
     await manager.init();
 
@@ -154,7 +175,14 @@ describe('init', () => {
     expectUnchanged(manager, []);
   });
 
-  test.each(['list', 'get', 'create', 'update', 'remove'])('registers the %s IPC handler', async action => {
+  test.each([
+    'list',
+    'get',
+    'analyze-folder',
+    'create',
+    'update',
+    'remove',
+  ])('registers the %s IPC handler', async action => {
     await createManager();
 
     expect(ipcHandle).toHaveBeenCalledWith(`project-manager:${action}`, expect.any(Function));
@@ -331,6 +359,52 @@ describe('create', () => {
   });
 });
 
+describe('analyzeFolder', () => {
+  const git = { gitRepository: 'https://github.com/acme/api.git', gitBranch: 'main' };
+
+  beforeEach(() => {
+    vi.mocked(sandboxTemplateManager.analyze).mockResolvedValue({ name: 'Unused', folder: 'unused', ...git });
+  });
+
+  test('returns the resolved folder and its git details', async () => {
+    vi.mocked(realpath).mockResolvedValue(WEB_PATH);
+    const manager = await createManager(JSON.stringify([api]));
+
+    const analysis = await manager.analyzeFolder('~/link-to-web');
+
+    expect(realpath).toHaveBeenCalledWith(join(homedir(), 'link-to-web'));
+    expect(sandboxTemplateManager.analyze).toHaveBeenCalledWith(WEB_PATH);
+    expect(analysis).toEqual({ path: WEB_PATH, project: undefined, ...git });
+  });
+
+  test('finds the project that already uses the folder behind a link', async () => {
+    vi.mocked(realpath).mockResolvedValue(API_PATH);
+    const manager = await createManager(JSON.stringify([web, api]));
+
+    const analysis = await manager.analyzeFolder(resolve('/code/link-to-api'));
+
+    expect(analysis.project).toEqual(api);
+  });
+
+  test.each([
+    { path: 'relative/path', message: 'Project path must be absolute' },
+    { path: '//server/share', message: 'Project path cannot be a network path' },
+  ])('rejects $path like create does', async ({ path, message }) => {
+    const manager = await createManager();
+
+    await expect(manager.analyzeFolder(path)).rejects.toThrow(message);
+
+    expect(sandboxTemplateManager.analyze).not.toHaveBeenCalled();
+  });
+
+  test('rejects a file', async () => {
+    vi.mocked(stat, { partial: true }).mockResolvedValue({ isDirectory: () => false });
+    const manager = await createManager();
+
+    await expect(manager.analyzeFolder(API_PATH)).rejects.toThrow('Project path is not a folder');
+  });
+});
+
 describe('malformed IPC payloads', () => {
   async function invoke(action: string, ...args: unknown[]): Promise<unknown> {
     const listener = vi.mocked(ipcHandle).mock.calls.find(([channel]) => channel === `project-manager:${action}`)?.[1];
@@ -362,6 +436,12 @@ describe('malformed IPC payloads', () => {
     await expect(invoke('update', 'api', options)).rejects.toThrow(message);
 
     expectUnchanged(manager, [api]);
+  });
+
+  test('analyze-folder rejects a path that is not a string', async () => {
+    await createManager();
+
+    await expect(invoke('analyze-folder', [API_PATH])).rejects.toThrow('Project path must be a string');
   });
 
   test.each(['get', 'update', 'remove'])('%s rejects a name that is not a string', async action => {

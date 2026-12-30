@@ -24,26 +24,31 @@ import { z } from 'zod';
 
 import { IPCHandle } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
+import { SandboxTemplateManager } from '/@/plugin/sandbox-template/sandbox-template-manager.js';
 import { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import type { AtomicFileWriter } from '/@/plugin/util/atomic-file-writer.js';
 import { AtomicFileWriterFactory } from '/@/plugin/util/atomic-file-writer-factory.js';
 import { resolveHomePath } from '/@/plugin/util/resolve-home-path.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import {
-  PROJECT_NAME_PATTERN,
-  type ProjectCreateOptions,
-  type ProjectInfo,
-  type ProjectUpdateOptions,
+import type {
+  ProjectCreateOptions,
+  ProjectFolderAnalysis,
+  ProjectInfo,
+  ProjectUpdateOptions,
 } from '/@api/project-info.js';
+import { ProjectValidator } from '/@api/project-validator.js';
 
 @injectable()
 export class ProjectManager {
   private readonly fileName = 'projects.json';
   private readonly maxPathLength = 4096;
 
-  private readonly nameSchema = z
-    .string('Project name must be a string')
-    .regex(PROJECT_NAME_PATTERN, 'Invalid project name: use lowercase letters and digits, separated by single hyphens');
+  private readonly nameSchema = z.string('Project name must be a string').superRefine((name, context) => {
+    const message = this.projectValidator.getNameValidationError(name);
+    if (message) {
+      context.addIssue({ code: 'custom', message });
+    }
+  });
   private readonly displayNameSchema = z
     .string('Project display name must be a string')
     .trim()
@@ -77,6 +82,8 @@ export class ProjectManager {
     @inject(Directories) private readonly directories: Directories,
     @inject(AtomicFileWriterFactory) private readonly writerFactory: AtomicFileWriterFactory,
     @inject(NotificationRegistry) private readonly notificationRegistry: NotificationRegistry,
+    @inject(ProjectValidator) private readonly projectValidator: ProjectValidator,
+    @inject(SandboxTemplateManager) private readonly sandboxTemplateManager: SandboxTemplateManager,
   ) {}
 
   async init(): Promise<void> {
@@ -108,6 +115,13 @@ export class ProjectManager {
       },
     );
 
+    this.ipcHandle(
+      'project-manager:analyze-folder',
+      async (_listener: unknown, path: string): Promise<ProjectFolderAnalysis> => {
+        return this.analyzeFolder(path);
+      },
+    );
+
     this.ipcHandle('project-manager:remove', async (_listener: unknown, name: string): Promise<void> => {
       return this.remove(name);
     });
@@ -125,13 +139,22 @@ export class ProjectManager {
     return project;
   }
 
+  /** Checks a folder with the same rules as `create`, before the project is created. */
+  async analyzeFolder(inputPath: string): Promise<ProjectFolderAnalysis> {
+    const path = await this.resolveProjectPath(this.validate(this.pathSchema, inputPath));
+    const { gitRepository, gitBranch } = await this.sandboxTemplateManager.analyze(path);
+    const project = this.list().find(candidate => candidate.path === path);
+    return { path, project, gitRepository, gitBranch };
+  }
+
   async create(options: ProjectCreateOptions): Promise<ProjectInfo> {
     const { name, displayName = name, path: inputPath } = this.validate(this.createOptionsSchema, options);
     const path = await this.resolveProjectPath(inputPath);
 
     return this.runExclusive(async () => {
-      if (this.projects.has(name)) {
-        throw new Error(`Project "${name}" already exists`);
+      const nameError = this.projectValidator.getNameValidationError(name, Array.from(this.projects.keys()));
+      if (nameError) {
+        throw new Error(nameError);
       }
       this.checkPathIsUnique(path, name);
       const project: ProjectInfo = { name, displayName, path };
