@@ -386,6 +386,29 @@ describe('downloadBinaries', () => {
     );
   });
 
+  test.each([
+    { arch: 'x64', target: 'x86_64' },
+    { arch: 'arm64', target: 'aarch64' },
+  ])('downloads the image builder for Windows $arch', async ({ arch, target }) => {
+    const assetName = `openshell-build-image-${target}-pc-windows-msvc.exe`;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: new PassThrough() }));
+    stubOpenShellExtraction();
+
+    await downloadBinaries(
+      OPENSHELL_IMAGE_BUILDER_DOWNLOAD,
+      '0.15.0',
+      'win32',
+      arch,
+      '/output',
+      new Map([[assetName, 'abc123']]),
+    );
+
+    expect(rename).toHaveBeenCalledWith(
+      path.join('/output', assetName),
+      path.join('/output', 'openshell-build-image.exe'),
+    );
+  });
+
   test('sends Authorization header when GITHUB_TOKEN is set', async () => {
     vi.stubEnv('GITHUB_TOKEN', 'test-token');
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, body: new PassThrough() });
