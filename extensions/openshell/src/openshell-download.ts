@@ -33,6 +33,8 @@ export interface ReleaseInfo {
 }
 
 interface AssetSpec {
+  /** Repository releasing the asset under the same tag, when it is not the repository of the download. */
+  repository?: string;
   assetName: string | string[];
   binaryName: string;
   subdir?: string;
@@ -180,19 +182,32 @@ export async function getRelease(downloadConfig: GitHubArtifactDownload, version
   }
   const prefix = downloadConfig.tagPrefix ?? 'v';
   const tag = `${prefix}${version}`;
-  const res = await fetch(`https://api.github.com/repos/${downloadConfig.repository}/releases/tags/${tag}`, {
-    headers,
-    redirect: 'follow',
-  });
-  if (!res.ok) {
-    throw new Error(`failed to fetch ${downloadConfig.name} release ${tag}: ${res.status} ${res.statusText}`);
+  const assetNames = new Map<string, string[]>([[downloadConfig.repository, []]]);
+  for (const asset of Object.values(downloadConfig.assets).flat()) {
+    const repository = asset.repository ?? downloadConfig.repository;
+    assetNames.set(repository, [...(assetNames.get(repository) ?? []), asset.assetName].flat());
   }
-  const data = (await res.json()) as { tag_name: string; assets: { name: string; digest: string | null }[] };
-  const resolvedVersion = prefix ? data.tag_name.replace(new RegExp(`^${prefix}`), '') : data.tag_name;
   const digests = new Map<string, string>();
-  for (const asset of data.assets) {
-    if (asset.digest) {
-      digests.set(asset.name, asset.digest.replace(/^sha256:/, ''));
+  let resolvedVersion = version;
+  for (const [repository, names] of assetNames) {
+    const res = await fetch(`https://api.github.com/repos/${repository}/releases/tags/${tag}`, {
+      headers,
+      redirect: 'follow',
+    });
+    if (!res.ok) {
+      throw new Error(
+        `failed to fetch ${downloadConfig.name} release ${tag} of ${repository}: ${res.status} ${res.statusText}`,
+      );
+    }
+    const data = (await res.json()) as { tag_name: string; assets: { name: string; digest: string | null }[] };
+    if (repository === downloadConfig.repository) {
+      resolvedVersion = prefix ? data.tag_name.replace(new RegExp(`^${prefix}`), '') : data.tag_name;
+    }
+    for (const asset of data.assets) {
+      // A repository only vouches for its own assets: it must not replace the digest of another one's.
+      if (asset.digest && names.includes(asset.name)) {
+        digests.set(asset.name, asset.digest.replace(/^sha256:/, ''));
+      }
     }
   }
   return { version: resolvedVersion, digests };
@@ -290,7 +305,8 @@ export async function downloadBinaries(
     const assetNames = Array.isArray(asset.assetName) ? asset.assetName : [asset.assetName];
     const assetName = assetNames.find(name => digests.has(name)) ?? assetNames[0];
     const prefix = downloadConfig.tagPrefix ?? 'v';
-    const url = `https://github.com/${downloadConfig.repository}/releases/download/${prefix}${version}/${assetName}`;
+    const repository = asset.repository ?? downloadConfig.repository;
+    const url = `https://github.com/${repository}/releases/download/${prefix}${version}/${assetName}`;
     const downloadPath = join(assetDir, assetName);
     const binaryPath = join(assetDir, asset.binaryName);
 

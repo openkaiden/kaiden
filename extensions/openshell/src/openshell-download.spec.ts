@@ -465,6 +465,43 @@ describe('getRelease', () => {
     expect(release.digests.has('no-digest-asset.txt')).toBe(false);
   });
 
+  test('takes the digest of each asset from the repository releasing it only', async () => {
+    const release = (toolDigest: string, driverDigest: string): Response =>
+      Response.json({
+        tag_name: 'v1.2.3',
+        assets: [
+          { name: 'tool.tar.gz', digest: `sha256:${toolDigest}` },
+          { name: 'driver.tar.gz', digest: `sha256:${driverDigest}` },
+        ],
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(release('abc123', 'not-its-asset'))
+      .mockResolvedValueOnce(release('not-its-asset', 'def456'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { version, digests } = await getRelease(
+      {
+        name: 'tool',
+        repository: 'org/tool',
+        assets: {
+          'linux-x64': [
+            { assetName: 'tool.tar.gz', binaryName: 'tool' },
+            { repository: 'org/drivers', assetName: 'driver.tar.gz', binaryName: 'driver' },
+          ],
+        },
+      },
+      '1.2.3',
+    );
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.github.com/repos/org/tool/releases/tags/v1.2.3',
+      'https://api.github.com/repos/org/drivers/releases/tags/v1.2.3',
+    ]);
+    expect(version).toBe('1.2.3');
+    expect(Object.fromEntries(digests)).toEqual({ 'tool.tar.gz': 'abc123', 'driver.tar.gz': 'def456' });
+  });
+
   test('uses the configured GitHub repository', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -522,6 +559,8 @@ describe('getRelease', () => {
       }),
     );
 
-    await expect(getRelease(OPENSHELL_DOWNLOAD, '0.0.99')).rejects.toThrow('failed to fetch openshell release v0.0.99');
+    await expect(getRelease(OPENSHELL_DOWNLOAD, '0.0.99')).rejects.toThrow(
+      'failed to fetch openshell release v0.0.99 of ai-openshell/openshell: 404 Not Found',
+    );
   });
 });
