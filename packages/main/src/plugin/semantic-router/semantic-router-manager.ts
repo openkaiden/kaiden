@@ -20,14 +20,26 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
+import { InferenceProviderConnection } from '@openkaiden/api';
 import { inject, injectable } from 'inversify';
+import { stringify } from 'yaml';
 
 import { IPCHandle } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
 import { ProviderRegistry } from '/@/plugin/provider-registry.js';
+import { SafeStorageRegistry } from '/@/plugin/safe-storage/safe-storage-registry.js';
+import { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import type { SemanticRouterConfigInfo, SemanticRouterInfo } from '/@api/semantic-router-info.js';
+import type { ModelRef, SemanticRouterConfigInfo, SemanticRouterInfo } from '/@api/semantic-router-info.js';
 import { SemanticRouterConfigSchema } from '/@api/semantic-router-info.js';
+
+// a model reference as passed to the semantic router factory
+interface ResolvedModelRef {
+  modelId: string;
+  url: string;
+  apiToken?: string;
+  useReasoning: boolean;
+}
 
 @injectable()
 export class SemanticRouterManager {
@@ -38,6 +50,8 @@ export class SemanticRouterManager {
     @inject(IPCHandle) private readonly ipcHandle: IPCHandle,
     @inject(Directories) private readonly directories: Directories,
     @inject(ProviderRegistry) private readonly providerRegistry: ProviderRegistry,
+    @inject(SecretManager) private readonly secretManager: SecretManager,
+    @inject(SafeStorageRegistry) private readonly safeStorageRegistry: SafeStorageRegistry,
   ) {}
 
   async init(): Promise<void> {
@@ -47,6 +61,14 @@ export class SemanticRouterManager {
     }
 
     await this.loadFromDisk();
+
+    this.providerRegistry.onDidSetConnectionFactory(e => {
+      if (e.type === 'semanticRouter') {
+        this.processUninstantiatedConfigs().catch((e: unknown) => {
+          console.error('Failed to process uninstantiated semantic router configs', e);
+        });
+      }
+    });
 
     this.ipcHandle('semantic-router-manager:list', async (): Promise<SemanticRouterInfo[]> => {
       return this.list();
@@ -98,7 +120,7 @@ export class SemanticRouterManager {
       try {
         const semanticRouter = await factoryResult.factory.create({
           name: parsed.name,
-          config: JSON.stringify(parsed),
+          config: await this.toFactoryConfig(parsed),
         });
         entry.connection = {
           providerInternalId: factoryResult.internalId,
@@ -123,6 +145,99 @@ export class SemanticRouterManager {
     this.configs.delete(name);
     this.apiSender.send('semantic-router-update');
     await this.providerRegistry.deleteInferenceConnectionBySemanticRouter(name);
+  }
+
+  private async tryInstantiate(entry: SemanticRouterInfo): Promise<void> {
+    const result = this.providerRegistry.getSemanticRouterFactory();
+    if (result) {
+      try {
+        const connection = await result.factory.create({ name: entry.name, config: await this.toFactoryConfig(entry) });
+        entry.connection = {
+          providerInternalId: result.internalId,
+          connectionId: connection.connectionId,
+        };
+      } catch (err: unknown) {
+        console.error('Failed to create semantic router', err);
+        /* empty */
+      }
+    }
+  }
+
+  async processUninstantiatedConfigs(): Promise<void> {
+    for (const [, entry] of this.configs) {
+      if (!entry.connection) {
+        await this.tryInstantiate(entry);
+      }
+    }
+  }
+
+  /**
+   * The configuration passed to the semantic router factory, as YAML: the router configuration with each model
+   * reference resolved to the model id, the endpoint of its connection and, when it has one, its API token.
+   * @throws Error when a model reference cannot be resolved
+   */
+  async toFactoryConfig(config: SemanticRouterConfigInfo): Promise<string> {
+    const { defaultModelRef, ...routing } = config.routing;
+    const factoryConfig = {
+      ...config,
+      routing: {
+        ...routing,
+        decisions: await Promise.all(
+          config.routing.decisions.map(async decision => ({
+            ...decision,
+            rules: await Promise.all(
+              decision.rules.map(async rule => ({
+                ...rule,
+                modelRefs: await Promise.all(rule.modelRefs.map(ref => this.resolveModelRef(ref))),
+              })),
+            ),
+          })),
+        ),
+        ...(defaultModelRef && { defaultModelRef: await this.resolveModelRef(defaultModelRef) }),
+      },
+    };
+    return stringify(factoryConfig);
+  }
+
+  private async getApiKey(connection: InferenceProviderConnection, providerId: string): Promise<string | undefined> {
+    const provider = this.providerRegistry.getProvider(providerId);
+    const { config, connectionProperties } = this.secretManager.getConnectionProperties(connection, provider);
+    const configKeys = connectionProperties
+      .filter(([fullKey, _schema]) => !fullKey.endsWith('._type') && !fullKey.endsWith('._flags'))
+      .filter(([_fullKey, schema]) => schema.format === 'password');
+    if (configKeys.length > 0) {
+      const name = configKeys[0]?.[0];
+      if (name !== undefined) {
+        const secretName = config.get<string>(name);
+        if (secretName !== undefined) {
+          const extensionStorage = this.safeStorageRegistry.getExtensionStorage(provider.extensionId);
+          return extensionStorage.get(secretName);
+        }
+      }
+    }
+    return undefined;
+  }
+
+  private async resolveModelRef(ref: ModelRef): Promise<ResolvedModelRef> {
+    let connection: InferenceProviderConnection;
+    try {
+      connection = this.providerRegistry.getInferenceConnection(ref.providerId, ref.connectionId);
+    } catch (err: unknown) {
+      throw new Error(
+        `Cannot resolve model '${ref.label}': connection '${ref.connectionId}' of provider '${ref.providerId}' not found`,
+        { cause: err },
+      );
+    }
+    if (!connection.endpoint) {
+      throw new Error(`Cannot resolve model '${ref.label}': connection '${ref.connectionId}' has no endpoint`);
+    }
+    const apiToken = await this.getApiKey(connection, ref.providerId);
+    return {
+      modelId: ref.label,
+      url: connection.endpoint,
+      ...(apiToken !== undefined && { apiToken }),
+      useReasoning: ref.useReasoning,
+    };
   }
 
   private async loadFromDisk(): Promise<void> {
