@@ -145,9 +145,11 @@ test('NAV_BAR_LAYOUT updates on configuration change', async () => {
 
   callbacks.get(NAV_BAR_LAYOUT)?.({ detail: { key: NAV_BAR_LAYOUT, value: AppearanceSettings.IconAndTitle } });
   await tick();
-  expect(screen.getByRole('navigation')).toHaveClass('min-w-fit');
+  expect(screen.getByRole('navigation')).toHaveAttribute('data-nav-expanded');
+  expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument();
 
   callbacks.get(NAV_BAR_LAYOUT)?.({ detail: { key: NAV_BAR_LAYOUT, value: AppearanceSettings.Icon } });
   await tick();
-  expect(screen.getByRole('navigation')).toHaveClass('min-w-leftnavbar');
+  expect(screen.getByRole('navigation')).not.toHaveAttribute('data-nav-expanded');
+  expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
 });

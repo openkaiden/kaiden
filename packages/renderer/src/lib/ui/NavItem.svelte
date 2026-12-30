@@ -14,6 +14,8 @@ export let ariaLabel: string | undefined = undefined;
 export let meta: TinroRouteMeta;
 export let onClick: MouseEventHandler<HTMLAnchorElement> | undefined = undefined;
 export let counter: number | undefined = undefined;
+/** Shows the icon and the title on one line, aligned to the left. */
+export let expanded: boolean = false;
 
 let inSection: boolean = false;
 let uri: string;
@@ -40,7 +42,9 @@ onDestroy(() => {
   aria-label={ariaLabel ?? tooltip}
   on:click|preventDefault={onClick}>
   <div
-    class="flex py-2 justify-center items-center cursor-pointer min-h-9"
+    class="flex py-2 items-center cursor-pointer min-h-9"
+    class:justify-center={!expanded}
+    class:pl-3={expanded}
     class:border-x-[4px]={!inSection}
     class:px-2={inSection}
     class:border-[var(--pd-global-nav-bg)]={!inSection}
@@ -53,7 +57,7 @@ onDestroy(() => {
     class:hover:text-[color:var(--pd-global-nav-icon-hover)]={!selected || inSection}
     class:hover:bg-[var(--pd-global-nav-icon-hover-bg)]={!selected || inSection}
     class:hover:border-[var(--pd-global-nav-icon-hover-border)]={!selected && !inSection}>
-    <Tooltip right tip={tooltipText} class="flex flex-col items-center">
+    <Tooltip right tip={tooltipText} class={expanded ? 'flex flex-row items-center gap-3 [&>:first-child]:w-6 [&>:first-child]:shrink-0' : 'flex flex-col items-center'}>
       <slot />
     </Tooltip>
   </div>

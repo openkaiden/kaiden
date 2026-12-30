@@ -14,6 +14,11 @@ a {
   --spacing-leftsidebar: 170px;
 }
 
+/* the navigation bar shows titles and projects next to the icons */
+:root:has([data-nav-expanded]) {
+  --spacing-leftnavbar: 240px;
+}
+
 @layer base {
   button:not(:disabled),
   [role='button']:not(:disabled) {
