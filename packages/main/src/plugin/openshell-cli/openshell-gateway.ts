@@ -109,6 +109,8 @@ interface GatewayBookkeeping {
   shutdown?: Promise<void>;
   // onWillStartGateway fired and onDidStopGateway not yet.
   started?: boolean;
+  // Set by the onWillStartGateway listeners for the current start.
+  env?: Record<string, string>;
 }
 
 /**
@@ -657,7 +659,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       gatewayProcess = spawn(binaryPath, args, {
         stdio: ['ignore', logFile.fd, logFile.fd],
         detached: false,
-        env: this.getGatewayEnvironment(binaryPath, stateHome),
+        env: this.getGatewayEnvironment(binaryPath, stateHome, gateway),
       });
       gatewayProcess.once('error', err => (processState.spawnError = err));
       this.trackGatewayProcess(name, gatewayProcess);
@@ -672,8 +674,10 @@ export class OpenshellGateway implements IAsyncDisposable {
     return isMac() || isLinux() ? 'vm' : 'podman';
   }
 
-  private getGatewayEnvironment(binaryPath: string, stateHome: string): NodeJS.ProcessEnv {
-    const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: '1' };
+  private getGatewayEnvironment(binaryPath: string, stateHome: string, gateway: GatewayBookkeeping): NodeJS.ProcessEnv {
+    // Looked up in process.env, which ignores the case of the names on Windows only.
+    const extensionEnv = Object.entries(gateway.env ?? {}).filter(([name]) => process.env[name] === undefined);
+    const env: NodeJS.ProcessEnv = { ...Object.fromEntries(extensionEnv), ...process.env, NO_COLOR: '1' };
     env['XDG_STATE_HOME'] = stateHome;
     if (isMac() || isLinux()) {
       // The VM driver finds the bundled e2fsprogs wrappers through PATH.
@@ -753,7 +757,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     const onAbort = (): void => source.cancel();
     signal.addEventListener('abort', onAbort, { once: true });
     try {
-      await this.waitForStartupCheck(() => this.waitForWillStartGateway(name, source), signal);
+      gateway.env = await this.waitForStartupCheck(() => this.waitForWillStartGateway(name, source), signal);
       await start(signal);
     } catch (err: unknown) {
       console.error(`Failed to start gateway "${name}"`, err);
@@ -771,7 +775,10 @@ export class OpenshellGateway implements IAsyncDisposable {
   }
 
   // Extensions get a bounded time: a listener that never settles would leave the gateway starting with no way to stop it.
-  private async waitForWillStartGateway(name: string, source: CancellationTokenSource): Promise<void> {
+  private async waitForWillStartGateway(
+    name: string,
+    source: CancellationTokenSource,
+  ): Promise<Record<string, string>> {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<never>((_, reject) => {
       timeout = setTimeout(() => {
@@ -784,7 +791,7 @@ export class OpenshellGateway implements IAsyncDisposable {
       }, OpenshellGateway.WILL_START_TIMEOUT_MS);
     });
     try {
-      await Promise.race([this.openShellRegistry.fireWillStartGateway(name, source.token), timedOut]);
+      return await Promise.race([this.openShellRegistry.fireWillStartGateway(name, source.token), timedOut]);
     } finally {
       clearTimeout(timeout);
     }
@@ -834,7 +841,7 @@ export class OpenshellGateway implements IAsyncDisposable {
     const gatewayProcess = spawn(binaryPath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: false,
-      env: this.getGatewayEnvironment(binaryPath, stateHome),
+      env: this.getGatewayEnvironment(binaryPath, stateHome, this.#defaultGatewayBookkeeping),
     });
     this.trackGatewayProcess(DEFAULT_GATEWAY_NAME, gatewayProcess);
 
