@@ -24,7 +24,7 @@ import { PassThrough } from 'node:stream';
 import type { IZipEntry } from 'adm-zip';
 import AdmZip from 'adm-zip';
 import * as tar from 'tar';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   downloadBinaries,
@@ -71,8 +71,11 @@ function stubDownloadFetch(): void {
 function stubOpenShellExtraction(): void {
   vi.mocked(tar.extract).mockImplementation(async (opts: { cwd?: string; file?: string }) => {
     const cwd = opts.cwd ?? '';
-    const archive = path.basename(opts.file ?? '').replace(/\.tar\.gz$/, '');
-    const binaryName = archive.replace(/-(?:x86_64|aarch64)-.*/, '');
+    const archive = path.basename(opts.file ?? '');
+    const binaryName = Object.values(OPENSHELL_DOWNLOAD.assets)
+      .flat()
+      .find(asset => [asset.assetName].flat().includes(archive))?.binaryName;
+    assert(binaryName);
     fileMap.set(normPath(path.join(cwd, binaryName)), true);
   });
 }
@@ -102,6 +105,8 @@ describe('downloadBinaries', () => {
     fileMap.set('/output/openshell-sandbox', true);
     fileMap.set('/output/openshell-driver-vm', true);
     fileMap.set('/output/openshell-driver-podman', true);
+    fileMap.set('/output/openshell-supervisor', true);
+    fileMap.set('/output/vm-kernel', true);
     vi.mocked(readFile).mockResolvedValue('0.0.55-linux-x64');
     vi.stubGlobal(
       'fetch',
@@ -120,6 +125,9 @@ describe('downloadBinaries', () => {
     fileMap.set('/output/openshell-gateway', true);
     fileMap.set('/output/openshell-driver-vm', true);
     fileMap.set('/output/openshell-driver-podman', true);
+    fileMap.set('/output/openshell-sandbox', true);
+    fileMap.set('/output/openshell-supervisor', true);
+    fileMap.set('/output/vm-kernel', true);
     vi.mocked(readFile).mockResolvedValue('0.0.55-darwin-arm64');
     stubDownloadFetch();
 
@@ -151,6 +159,8 @@ describe('downloadBinaries', () => {
       ['openshell-sandbox-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
       ['openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
       ['openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
+      ['openshell-supervisor-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
+      ['openshell-vm-kernel-x86_64.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'linux', 'x64', '/output', digests);
@@ -171,17 +181,19 @@ describe('downloadBinaries', () => {
       ['openshell-sandbox-x86_64-unknown-linux-musl.tar.gz', 'abc123'],
       ['openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
       ['openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
+      ['openshell-supervisor-x86_64-unknown-linux-gnu.tar.gz', 'abc123'],
+      ['openshell-vm-kernel-x86_64.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'linux', 'x64', '/output', digests);
 
-    expect(vi.mocked(tar.extract)).toHaveBeenCalledTimes(5);
+    expect(vi.mocked(tar.extract)).toHaveBeenCalledTimes(7);
     expect(writeFile).toHaveBeenCalledWith(
       expect.stringContaining('.openshell-version'),
       '0.0.55-linux-x64',
       expect.any(Object),
     );
-    expect(chmod).toHaveBeenCalledTimes(5);
+    expect(chmod).toHaveBeenCalledTimes(7);
     expect(addHypervisorEntitlement).not.toHaveBeenCalled();
   });
 
@@ -227,6 +239,9 @@ describe('downloadBinaries', () => {
       ['openshell-gateway-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-vm-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-podman-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-sandbox-aarch64-unknown-linux-musl.tar.gz', 'abc123'],
+      ['openshell-supervisor-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-vm-kernel-aarch64.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'darwin', 'arm64', '/output', digests);
@@ -250,7 +265,7 @@ describe('downloadBinaries', () => {
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.1.11', platform, arch, '/output', digests);
 
     expect(fetch).toHaveBeenCalledWith(
-      `https://github.com/ai-openshell/openshell/releases/download/v0.1.11/openshell-driver-podman-${triple}.tar.gz`,
+      `https://github.com/openkaiden/openshell-drivers/releases/download/v0.1.11/openshell-driver-podman-${triple}.tar.gz`,
       expect.any(Object),
     );
     expect(tar.extract).toHaveBeenCalledWith(
@@ -262,6 +277,62 @@ describe('downloadBinaries', () => {
     expect(fileMap.get('/output/openshell-driver-podman')).toBe(true);
     expect(chmod).toHaveBeenCalledWith(path.join('/output', 'openshell-driver-podman'), 0o755);
     expect(addHypervisorEntitlement).not.toHaveBeenCalledWith(path.join('/output', 'openshell-driver-podman'));
+  });
+
+  test.each([
+    {
+      platform: 'darwin',
+      arch: 'arm64',
+      core: ['openshell-gateway-aarch64-apple-darwin', 'openshell-sandbox-aarch64-unknown-linux-musl'],
+      drivers: [
+        'openshell-driver-vm-aarch64-apple-darwin',
+        'openshell-supervisor-aarch64-apple-darwin',
+        'openshell-vm-kernel-aarch64',
+      ],
+    },
+    {
+      platform: 'linux',
+      arch: 'x64',
+      core: ['openshell-gateway-x86_64-unknown-linux-gnu', 'openshell-supervisor-x86_64-unknown-linux-gnu'],
+      drivers: ['openshell-driver-vm-x86_64-unknown-linux-gnu', 'openshell-vm-kernel-x86_64'],
+    },
+    {
+      platform: 'linux',
+      arch: 'arm64',
+      core: ['openshell-gateway-aarch64-unknown-linux-gnu', 'openshell-supervisor-aarch64-unknown-linux-gnu'],
+      drivers: ['openshell-driver-vm-aarch64-unknown-linux-gnu', 'openshell-vm-kernel-aarch64'],
+    },
+  ])('downloads each $platform-$arch asset from the repository releasing it', async ({
+    platform,
+    arch,
+    core,
+    drivers,
+  }) => {
+    stubDownloadFetch();
+    stubOpenShellExtraction();
+    const assetNames = OPENSHELL_DOWNLOAD.assets[`${platform}-${arch}`]?.flatMap(asset => asset.assetName) ?? [];
+
+    await downloadBinaries(
+      OPENSHELL_DOWNLOAD,
+      '0.1.15',
+      platform,
+      arch,
+      '/output',
+      new Map(assetNames.map(name => [name, 'abc123'])),
+    );
+
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => url);
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        ...core.map(name => `https://github.com/ai-openshell/openshell/releases/download/v0.1.15/${name}.tar.gz`),
+        ...drivers.map(
+          name => `https://github.com/openkaiden/openshell-drivers/releases/download/v0.1.15/${name}.tar.gz`,
+        ),
+      ]),
+    );
+    expect(fileMap.get('/output/vm-kernel')).toBe(true);
+    expect(fileMap.get('/output/openshell-sandbox')).toBe(true);
+    expect(fileMap.get('/output/openshell-supervisor')).toBe(true);
   });
 
   test('re-downloads OpenShell when the cached version is missing the Podman driver', async () => {
@@ -277,6 +348,9 @@ describe('downloadBinaries', () => {
       ['openshell-gateway-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-vm-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-podman-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-sandbox-aarch64-unknown-linux-musl.tar.gz', 'abc123'],
+      ['openshell-supervisor-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-vm-kernel-aarch64.tar.gz', 'abc123'],
     ]);
 
     await downloadBinaries(OPENSHELL_DOWNLOAD, '0.1.11', 'darwin', 'arm64', '/output', digests);
@@ -297,6 +371,9 @@ describe('downloadBinaries', () => {
       ['openshell-gateway-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-vm-aarch64-apple-darwin.tar.gz', 'abc123'],
       ['openshell-driver-podman-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-sandbox-aarch64-unknown-linux-musl.tar.gz', 'abc123'],
+      ['openshell-supervisor-aarch64-apple-darwin.tar.gz', 'abc123'],
+      ['openshell-vm-kernel-aarch64.tar.gz', 'abc123'],
     ]);
 
     await expect(downloadBinaries(OPENSHELL_DOWNLOAD, '0.0.55', 'darwin', 'arm64', '/output', digests)).rejects.toThrow(
@@ -500,6 +577,20 @@ describe('getRelease', () => {
     ]);
     expect(version).toBe('1.2.3');
     expect(Object.fromEntries(digests)).toEqual({ 'tool.tar.gz': 'abc123', 'driver.tar.gz': 'def456' });
+  });
+
+  test('names the drivers repository when it has no release for the version', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ tag_name: 'v0.1.16', assets: [] }))
+        .mockResolvedValueOnce(new Response(undefined, { status: 404, statusText: 'Not Found' })),
+    );
+
+    await expect(getRelease(OPENSHELL_DOWNLOAD, '0.1.16')).rejects.toThrow(
+      'failed to fetch openshell release v0.1.16 of openkaiden/openshell-drivers: 404 Not Found',
+    );
   });
 
   test('uses the configured GitHub repository', async () => {

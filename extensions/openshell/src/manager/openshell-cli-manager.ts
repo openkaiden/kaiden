@@ -17,9 +17,15 @@
  ***********************************************************************/
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { access, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
-import type { CliToolInstallationSource, Disposable, ExtensionContext } from '@openkaiden/api';
+import type {
+  CliToolInstallationSource,
+  Disposable,
+  ExtensionContext,
+  OpenShellGatewayWillStartEvent,
+} from '@openkaiden/api';
 import * as extensionApi from '@openkaiden/api';
 import { inject, injectable } from 'inversify';
 
@@ -107,6 +113,11 @@ export class OpenshellCliManager implements Disposable {
       console.warn('[openshell-gateway] CLI not found, registering installer-only entry');
     }
 
+    // Before the registration, which can start the gateway.
+    this.extensionContext.subscriptions.push(
+      extensionApi.openshell.onWillStartGateway(event => event.waitUntil(this.configureDrivers(event, gwRegistration))),
+    );
+
     this.registerCliTool(
       'openshell-gateway',
       'OpenShell Gateway',
@@ -155,6 +166,48 @@ export class OpenshellCliManager implements Disposable {
     this.extensionContext.subscriptions.push(cliTool);
     console.log(`[${name}] registered at ${result.path} (v${result.version})`);
     return cliTool;
+  }
+
+  /**
+   * Since OpenShell 0.1.13, the drivers need the paths of files that this extension installs next to the gateway.
+   * Only the configuration of the gateway can set them. For any other gateway binary, the settings of the user apply.
+   */
+  private async configureDrivers(event: OpenShellGatewayWillStartEvent, gateway: BinaryDiscoveryResult): Promise<void> {
+    if (gateway.installationSource !== 'extension' || !gateway.path) return;
+    const directory = dirname(gateway.path);
+    const sandbox = join(directory, 'openshell-sandbox');
+    const kernel = join(directory, 'vm-kernel');
+    const supervisor = join(directory, 'openshell-supervisor');
+    try {
+      await Promise.all([access(sandbox), access(kernel), access(supervisor)]);
+    } catch (err: unknown) {
+      console.warn(`[openshell-gateway] drivers not configured, a file is missing in ${directory}`, err);
+      return;
+    }
+
+    const configDirectory = join(this.extensionContext.storagePath, 'gateway.d');
+    await mkdir(configDirectory, { recursive: true });
+    // A JSON string is a valid TOML string.
+    await writeFile(
+      join(configDirectory, 'drivers.toml'),
+      `[openshell]
+version = 2
+
+[openshell.drivers.vm]
+sandbox_runtime_path = ${JSON.stringify(sandbox)}
+kernel_path = ${JSON.stringify(kernel)}
+
+[openshell.drivers.podman]
+sandbox_runtime_path = ${JSON.stringify(sandbox)}
+
+[openshell.drivers.docker]
+sandbox_runtime_path = ${JSON.stringify(sandbox)}
+`,
+      'utf-8',
+    );
+    event.env['OPENSHELL_GATEWAY_CONFIG_DIR'] = configDirectory;
+    // The VM driver runs the supervisor on the host.
+    event.env['OPENSHELL_VM_SUPERVISOR_BIN'] = supervisor;
   }
 
   private async discoverBinary(

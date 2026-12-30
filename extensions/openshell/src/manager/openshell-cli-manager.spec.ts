@@ -18,9 +18,11 @@
 
 import type { PathLike } from 'node:fs';
 import { existsSync, readFileSync } from 'node:fs';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { cli, configuration, env, process as extensionProcess } from '@openkaiden/api';
+import type { OpenShellGatewayWillStartEvent } from '@openkaiden/api';
+import { cli, configuration, env, openshell, process as extensionProcess } from '@openkaiden/api';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ensureHypervisorEntitlement } from '/@/openshell-entitlements';
@@ -28,6 +30,7 @@ import { ensureHypervisorEntitlement } from '/@/openshell-entitlements';
 import { OpenshellCliManager } from './openshell-cli-manager';
 
 vi.mock(import('node:fs'));
+vi.mock(import('node:fs/promises'));
 vi.mock(import('@openkaiden/api'));
 vi.mock(import('/@/openshell-entitlements'));
 
@@ -94,6 +97,110 @@ describe('OpenshellCliManager', () => {
     expect(gwCall[0].installationSource).toBe('extension');
     expect(gwCall[0].path).toBeUndefined();
     expect(gwCall[0].version).toBeUndefined();
+  });
+
+  describe('driver configuration', () => {
+    const files = ['openshell-sandbox', 'vm-kernel', 'openshell-supervisor'];
+    const bin = join(STORAGE_PATH, 'bin');
+    const system = join('/usr', 'local', 'bin');
+    const configDirectory = join(STORAGE_PATH, 'gateway.d');
+
+    async function initWithGateway(directory: string, present: string[]): Promise<void> {
+      const gatewayPath = join(directory, 'openshell-gateway');
+      const existing = present.map(file => join(directory, file));
+      vi.mocked(existsSync).mockImplementation(p => String(p) === gatewayPath);
+      vi.mocked(access).mockImplementation(async p => {
+        if (!existing.includes(String(p))) throw new Error(`ENOENT: ${p}`);
+      });
+      vi.mocked(extensionProcess.exec).mockImplementation(async (cmd, args) => {
+        if (cmd === gatewayPath || cmd === 'openshell-gateway') {
+          return { stdout: 'openshell-gateway 0.1.15', stderr: '', command: cmd };
+        }
+        if (args?.[0] === 'openshell-gateway') return { stdout: gatewayPath, stderr: '', command: cmd };
+        throw new Error(`unexpected exec: ${cmd}`);
+      });
+      await createManager().init();
+    }
+
+    async function startGateway(): Promise<Record<string, string>> {
+      const listener = vi.mocked(openshell.onWillStartGateway).mock.calls[0]?.[0];
+      assert(listener);
+      const waitUntil = vi.fn<OpenShellGatewayWillStartEvent['waitUntil']>();
+      const event: OpenShellGatewayWillStartEvent = {
+        id: 'kaiden-local',
+        token: { isCancellationRequested: false, onCancellationRequested: vi.fn() },
+        env: {},
+        waitUntil,
+      };
+      listener(event);
+      await waitUntil.mock.calls[0]?.[0];
+      return event.env;
+    }
+
+    test('listens before registering the gateway, which can start it', async () => {
+      await initWithGateway(bin, files);
+
+      const gatewayCall = vi.mocked(cli.createCliTool).mock.calls.findIndex(([o]) => o.name === 'openshell-gateway');
+      expect(vi.mocked(openshell.onWillStartGateway).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(cli.createCliTool).mock.invocationCallOrder[gatewayCall] ?? 0,
+      );
+    });
+
+    test('gives the installed files to the drivers', async () => {
+      await initWithGateway(bin, files);
+
+      expect(await startGateway()).toEqual({
+        OPENSHELL_GATEWAY_CONFIG_DIR: configDirectory,
+        OPENSHELL_VM_SUPERVISOR_BIN: join(bin, 'openshell-supervisor'),
+      });
+      expect(mkdir).toHaveBeenCalledWith(configDirectory, { recursive: true });
+      const sandbox = `sandbox_runtime_path = ${JSON.stringify(join(bin, 'openshell-sandbox'))}`;
+      expect(writeFile).toHaveBeenCalledExactlyOnceWith(
+        join(configDirectory, 'drivers.toml'),
+        [
+          '[openshell]\nversion = 2\n',
+          `[openshell.drivers.vm]\n${sandbox}\nkernel_path = ${JSON.stringify(join(bin, 'vm-kernel'))}\n`,
+          `[openshell.drivers.podman]\n${sandbox}\n`,
+          `[openshell.drivers.docker]\n${sandbox}\n`,
+        ].join('\n'),
+        'utf-8',
+      );
+    });
+
+    test('configures the drivers at the next start after an update that adds their files', async () => {
+      await initWithGateway(bin, []);
+      expect(await startGateway()).toEqual({});
+
+      vi.mocked(access).mockResolvedValue();
+
+      expect(await startGateway()).toHaveProperty('OPENSHELL_GATEWAY_CONFIG_DIR', configDirectory);
+    });
+
+    test('fails the start when the configuration cannot be written', async () => {
+      vi.mocked(writeFile).mockRejectedValue(new Error('disk full'));
+      await initWithGateway(bin, files);
+
+      await expect(startGateway()).rejects.toThrow('disk full');
+    });
+
+    test('configures nothing when the gateway is installed on the system', async () => {
+      await initWithGateway(system, files);
+
+      expect(await startGateway()).toEqual({});
+      expect(writeFile).not.toHaveBeenCalled();
+    });
+
+    test.each(files)('configures nothing and warns when %s is missing', async missing => {
+      const warn = vi.spyOn(console, 'warn').mockReturnValue();
+      await initWithGateway(
+        bin,
+        files.filter(file => file !== missing),
+      );
+
+      expect(await startGateway()).toEqual({});
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(bin), expect.any(Error));
+    });
   });
 
   describe('binary discovery priority', () => {

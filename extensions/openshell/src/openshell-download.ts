@@ -49,6 +49,10 @@ export interface GitHubArtifactDownload {
   assets: Record<string, AssetSpec[]>;
 }
 
+// Since 0.1.13, OpenShell releases no longer include the compute drivers. This repository builds them from
+// ai-openshell/desktop, with the files the VM driver needs, in releases that have the tag of the OpenShell release.
+const OPENSHELL_DRIVERS_REPOSITORY = 'openkaiden/openshell-drivers';
+
 export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
   name: 'openshell',
   repository: 'ai-openshell/openshell',
@@ -60,13 +64,30 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-gateway',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-vm-aarch64-apple-darwin.tar.gz',
         binaryName: 'openshell-driver-vm',
         postDownload: addHypervisorEntitlement,
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-podman-aarch64-apple-darwin.tar.gz',
         binaryName: 'openshell-driver-podman',
+      },
+      // Runs inside the sandboxes, which are Linux on macOS too.
+      {
+        assetName: 'openshell-sandbox-aarch64-unknown-linux-musl.tar.gz',
+        binaryName: 'openshell-sandbox',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-supervisor-aarch64-apple-darwin.tar.gz',
+        binaryName: 'openshell-supervisor',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-vm-kernel-aarch64.tar.gz',
+        binaryName: 'vm-kernel',
       },
     ],
     'linux-x64': [
@@ -83,12 +104,23 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-sandbox',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-vm',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-podman',
+      },
+      {
+        assetName: 'openshell-supervisor-x86_64-unknown-linux-gnu.tar.gz',
+        binaryName: 'openshell-supervisor',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-vm-kernel-x86_64.tar.gz',
+        binaryName: 'vm-kernel',
       },
     ],
     'linux-arm64': [
@@ -105,12 +137,23 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-sandbox',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-vm-aarch64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-vm',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-podman-aarch64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-podman',
+      },
+      {
+        assetName: 'openshell-supervisor-aarch64-unknown-linux-gnu.tar.gz',
+        binaryName: 'openshell-supervisor',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-vm-kernel-aarch64.tar.gz',
+        binaryName: 'vm-kernel',
       },
     ],
   },
