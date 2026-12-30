@@ -18,6 +18,7 @@
 
 import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import type { ExecInteractiveSessionControl, ExecStreamEvent, OpenShellClient } from '@ai-openshell/sdk';
@@ -362,6 +363,29 @@ describe('directory uploads', () => {
       entries: ['project/readme.md', 'project/sub/nested.ts'],
       strict: false,
     });
+  });
+
+  test('leaves out the excluded files that git reports', async () => {
+    mockDirectoryRoot('/local/project');
+    gitListing('readme.md', 'sub/secret.txt');
+
+    await transfer.uploadToSandbox('my-sandbox', '/local/project', '/sandbox/project', 'my-gateway', [
+      join('/local/project', 'sub', 'secret.txt'),
+    ]);
+
+    expect(packCall().options.entries).toEqual(['project/readme.md']);
+  });
+
+  test('leaves out the excluded files of a directory outside a git work tree', async () => {
+    const excluded = join('/local/project', 'sub', 'secret.txt');
+    mockDirectoryRoot('/local/project');
+
+    await transfer.uploadToSandbox('my-sandbox', '/local/project', '/sandbox/project', 'my-gateway', [excluded]);
+
+    const { ignore } = packCall().options;
+    assert(ignore);
+    expect(ignore(excluded)).toBe(true);
+    expect(ignore(join('/local/project', 'readme.md'))).toBe(false);
   });
 
   test('skips files git tracks that are missing on disk', async () => {

@@ -17,7 +17,7 @@
  ***********************************************************************/
 
 import { strict as assert } from 'node:assert';
-import { access, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -978,19 +978,132 @@ describe('configExists', () => {
   });
 });
 
-describe('removeConfig', () => {
-  test('removes both sandbox.json and the legacy workspace.json', async () => {
-    await writer.removeConfig(CONFIG_DIR);
+describe('replacing the configuration', () => {
+  const SANDBOX = join(CONFIG_DIR, 'sandbox.json');
+  const LEGACY = join(CONFIG_DIR, 'workspace.json');
+  let files: Map<string, string>;
 
-    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'sandbox.json'), { force: true });
-    expect(rm).toHaveBeenCalledWith(join(CONFIG_DIR, 'workspace.json'), { force: true });
+  beforeEach(() => {
+    files = new Map();
+    vi.mocked(access).mockImplementation(async path => {
+      if (!files.has(String(path))) throw mockEnoent();
+    });
+    vi.mocked(rm).mockImplementation(async path => {
+      files.delete(String(path));
+    });
+    vi.mocked(rename).mockImplementation(async (from, to) => {
+      const content = files.get(String(from));
+      if (content === undefined) throw mockEnoent();
+      files.delete(String(from));
+      files.set(String(to), content);
+    });
   });
 
-  test('propagates removal errors', async () => {
+  test.each([
+    { description: 'sandbox.json', previous: [[SANDBOX, 'previous']] },
+    { description: 'the legacy workspace.json', previous: [[LEGACY, 'previous']] },
+    { description: 'no configuration', previous: [] },
+  ] satisfies { description: string; previous: [string, string][] }[])('restores $description', async ({
+    previous,
+  }) => {
+    files = new Map(previous);
+
+    await writer.backupConfig(CONFIG_DIR);
+    expect(files.has(SANDBOX)).toBe(false);
+    expect(files.has(LEGACY)).toBe(false);
+
+    files.set(SANDBOX, 'new');
+    await writer.restoreConfig(CONFIG_DIR);
+
+    expect([...files]).toEqual(previous);
+  });
+
+  test('keeps only the new configuration once the backup is deleted', async () => {
+    files.set(SANDBOX, 'previous');
+
+    await writer.backupConfig(CONFIG_DIR);
+    files.set(SANDBOX, 'new');
+    await writer.deleteBackup(CONFIG_DIR);
+
+    expect([...files]).toEqual([[SANDBOX, 'new']]);
+  });
+
+  test('does not restore the backup of an earlier interrupted creation', async () => {
+    files.set(`${LEGACY}.bak`, 'interrupted');
+    files.set(SANDBOX, 'previous');
+
+    await writer.backupConfig(CONFIG_DIR);
+    await writer.restoreConfig(CONFIG_DIR);
+
+    expect([...files]).toEqual([[SANDBOX, 'previous']]);
+  });
+
+  test('keeps the backup of an earlier creation when it is the only copy', async () => {
+    files.set(`${SANDBOX}.bak`, 'previous');
+
+    await writer.backupConfig(CONFIG_DIR);
+    files.set(SANDBOX, 'new');
+    await writer.restoreConfig(CONFIG_DIR);
+
+    expect([...files]).toEqual([[SANDBOX, 'previous']]);
+  });
+
+  test('can still restore the configuration in a new attempt after a failed restore', async () => {
+    files.set(SANDBOX, 'previous');
+    await writer.backupConfig(CONFIG_DIR);
+    files.set(SANDBOX, 'new');
+    vi.mocked(rename).mockRejectedValueOnce(new Error('EACCES'));
+    await expect(writer.restoreConfig(CONFIG_DIR)).rejects.toThrow('EACCES');
+
+    await writer.backupConfig(CONFIG_DIR);
+    await writer.restoreConfig(CONFIG_DIR);
+
+    expect([...files]).toEqual([[SANDBOX, 'previous']]);
+  });
+
+  describe('when only a part of the configuration can be set aside', () => {
+    let failingPaths: string[];
+
+    beforeEach(() => {
+      console.error = vi.fn();
+      files.set(SANDBOX, 'previous');
+      files.set(LEGACY, 'legacy');
+      failingPaths = [LEGACY];
+      const renameFile = vi.mocked(rename).getMockImplementation();
+      vi.mocked(rename).mockImplementation(async (from, to) => {
+        if (failingPaths.includes(String(from))) throw new Error(`cannot move ${from}`);
+        await renameFile?.(from, to);
+      });
+    });
+
+    test('puts back the files already moved', async () => {
+      await expect(writer.backupConfig(CONFIG_DIR)).rejects.toThrow(`cannot move ${LEGACY}`);
+
+      expect(files).toEqual(
+        new Map([
+          [SANDBOX, 'previous'],
+          [LEGACY, 'legacy'],
+        ]),
+      );
+      expect(console.error).not.toHaveBeenCalled();
+    });
+
+    test('reports the first error and logs the other one when they cannot be put back', async () => {
+      failingPaths.push(`${SANDBOX}.bak`);
+
+      await expect(writer.backupConfig(CONFIG_DIR)).rejects.toThrow(`cannot move ${LEGACY}`);
+
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(CONFIG_DIR), expect.any(Error));
+      expect(files.get(`${SANDBOX}.bak`)).toBe('previous');
+    });
+  });
+
+  test('propagates backup errors', async () => {
+    files.set(SANDBOX, 'previous');
     const permError: NodeJS.ErrnoException = new Error('EACCES');
     permError.code = 'EACCES';
-    vi.mocked(rm).mockRejectedValue(permError);
+    vi.mocked(rename).mockRejectedValue(permError);
 
-    await expect(writer.removeConfig(CONFIG_DIR)).rejects.toThrow('EACCES');
+    await expect(writer.backupConfig(CONFIG_DIR)).rejects.toThrow('EACCES');
   });
 });

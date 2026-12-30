@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { access, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { components as workspaceComponents } from '@openkaiden/workspace-configuration';
@@ -219,9 +219,65 @@ export class SandboxConfigWriter {
     return false;
   }
 
-  async removeConfig(configDir: string): Promise<void> {
-    await rm(join(configDir, SandboxConfigWriter.CONFIG_FILE), { force: true });
-    await rm(join(configDir, SandboxConfigWriter.LEGACY_CONFIG_FILE), { force: true });
+  /** Moves the configuration aside, so that a new one can be written. On failure, the configuration is left in place. */
+  async backupConfig(configDir: string): Promise<void> {
+    if (!(await this.configExists(configDir))) {
+      // a backup left by an earlier creation is then the only copy of the configuration: keep it
+      return;
+    }
+    // otherwise it is outdated, and must not be restored later
+    await this.deleteBackup(configDir);
+    try {
+      for (const file of SandboxConfigWriter.CONFIG_FILES) {
+        await this.renameIfExists(join(configDir, file), this.getBackupPath(configDir, file));
+      }
+    } catch (err: unknown) {
+      await this.undoBackup(configDir);
+      throw err;
+    }
+  }
+
+  /** Moves back the files already set aside. Unlike {@link restoreConfig}, never deletes a file still in place. */
+  private async undoBackup(configDir: string): Promise<void> {
+    try {
+      for (const file of SandboxConfigWriter.CONFIG_FILES) {
+        await this.renameIfExists(this.getBackupPath(configDir, file), join(configDir, file));
+      }
+    } catch (err: unknown) {
+      console.error(`[SandboxConfigWriter] unable to undo the backup of the configuration in ${configDir}`, err);
+    }
+  }
+
+  /** Replaces the configuration written since {@link backupConfig} with the previous one, if there was one. */
+  async restoreConfig(configDir: string): Promise<void> {
+    for (const file of SandboxConfigWriter.CONFIG_FILES) {
+      await rm(join(configDir, file), { force: true });
+      await this.renameIfExists(this.getBackupPath(configDir, file), join(configDir, file));
+    }
+  }
+
+  async deleteBackup(configDir: string): Promise<void> {
+    for (const path of this.getBackupPaths(configDir)) {
+      await rm(path, { force: true });
+    }
+  }
+
+  getBackupPaths(configDir: string): string[] {
+    return SandboxConfigWriter.CONFIG_FILES.map(file => this.getBackupPath(configDir, file));
+  }
+
+  private getBackupPath(configDir: string, file: string): string {
+    return join(configDir, `${file}.bak`);
+  }
+
+  private async renameIfExists(from: string, to: string): Promise<void> {
+    try {
+      await rename(from, to);
+    } catch (err: unknown) {
+      if (!this.isNotFound(err)) {
+        throw err;
+      }
+    }
   }
 
   private isNotFound(err: unknown): boolean {

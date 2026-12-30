@@ -596,6 +596,75 @@ describe('create – OpenShell mode', () => {
     expect(sandboxMcpCredentials.remove).not.toHaveBeenCalled();
   });
 
+  describe('replaceConfig', () => {
+    const configDir = join('/tmp/my-project', '.kaiden');
+
+    test('deletes the backup of the config once the sandbox is created', async () => {
+      await manager.create({ ...defaultOptions, replaceConfig: true });
+
+      expect(SandboxConfigWriter.prototype.backupConfig).toHaveBeenCalledWith(configDir);
+      expect(SandboxConfigWriter.prototype.deleteBackup).toHaveBeenCalledWith(configDir);
+      expect(SandboxConfigWriter.prototype.restoreConfig).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      {
+        description: 'the sandbox cannot be created',
+        fail: (): unknown => vi.mocked(sdkSandbox.create).mockRejectedValue(new Error('creation failed')),
+      },
+      {
+        description: 'the secret cannot be created',
+        fail: (): unknown =>
+          vi.mocked(secretManager.ensureSecretForSandbox).mockRejectedValue(new Error('creation failed')),
+      },
+    ])('restores the config and reports the creation error when $description', async ({ fail }) => {
+      fail();
+
+      await expect(manager.create({ ...defaultOptions, replaceConfig: true })).rejects.toThrow('creation failed');
+
+      expect(SandboxConfigWriter.prototype.restoreConfig).toHaveBeenCalledWith(configDir);
+      expect(SandboxConfigWriter.prototype.deleteBackup).not.toHaveBeenCalled();
+    });
+
+    test('reports the creation error and logs the restore error when the config cannot be restored either', async () => {
+      console.error = vi.fn();
+      const restoreError = new Error('EACCES');
+      vi.mocked(sdkSandbox.create).mockRejectedValue(new Error('creation failed'));
+      vi.mocked(SandboxConfigWriter.prototype.restoreConfig).mockRejectedValue(restoreError);
+
+      await expect(manager.create({ ...defaultOptions, replaceConfig: true })).rejects.toThrow('creation failed');
+
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(configDir), restoreError);
+      expect(SandboxConfigWriter.prototype.deleteBackup).not.toHaveBeenCalled();
+    });
+
+    test('creates the sandbox and logs the error when the backup cannot be deleted', async () => {
+      console.error = vi.fn();
+      const deleteError = new Error('EACCES');
+      vi.mocked(SandboxConfigWriter.prototype.deleteBackup).mockRejectedValue(deleteError);
+
+      await manager.create({ ...defaultOptions, replaceConfig: true });
+
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(configDir), deleteError);
+      expect(SandboxConfigWriter.prototype.restoreConfig).not.toHaveBeenCalled();
+    });
+
+    test('does not upload the backup of the config', async () => {
+      vi.mocked(realpath).mockResolvedValue('/real/my-project');
+      vi.mocked(SandboxConfigWriter.prototype.getBackupPaths).mockImplementation(dir => [join(dir, 'config.bak')]);
+
+      await manager.create({ ...defaultOptions, replaceConfig: true });
+
+      expect(openshellSdkFileTransfer.uploadToSandbox).toHaveBeenCalledWith(
+        'my-sandbox',
+        '/real/my-project',
+        expect.any(String),
+        'kaiden',
+        [join('/real/my-project', '.kaiden', 'config.bak')],
+      );
+    });
+  });
+
   test('does not remove the config of an existing sandbox when replaceConfig is set', async () => {
     sdkSandbox.list.mockReturnValue({ all: vi.fn().mockResolvedValue([{ ...TEST_SDK_REFS[0], name: 'my-sandbox' }]) });
 
@@ -603,7 +672,7 @@ describe('create – OpenShell mode', () => {
       'a sandbox named "my-sandbox" already exists on gateway "kaiden"',
     );
 
-    expect(SandboxConfigWriter.prototype.removeConfig).not.toHaveBeenCalled();
+    expect(SandboxConfigWriter.prototype.backupConfig).not.toHaveBeenCalled();
   });
 
   test('reports the gateway when existing sandboxes cannot be listed', async () => {
@@ -1874,10 +1943,10 @@ describe('create – no-folder sandbox', () => {
     );
   });
 
-  test('replaceConfig removes config from global directory when sourcePath is absent', async () => {
+  test('replaceConfig backs up the config of the global directory when sourcePath is absent', async () => {
     await manager.create({ ...noFolderOptions, replaceConfig: true });
 
-    expect(SandboxConfigWriter.prototype.removeConfig).toHaveBeenCalledWith(
+    expect(SandboxConfigWriter.prototype.backupConfig).toHaveBeenCalledWith(
       join('/mock/data/agent-workspaces', 'kaiden', 'empty-sandbox'),
     );
   });
