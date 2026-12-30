@@ -142,6 +142,12 @@ export const OPENSHELL_IMAGE_BUILDER_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-build-image.exe',
       },
     ],
+    'win32-arm64': [
+      {
+        assetName: 'openshell-build-image-aarch64-pc-windows-msvc.exe',
+        binaryName: 'openshell-build-image.exe',
+      },
+    ],
   },
 };
 
