@@ -33,6 +33,8 @@ export interface ReleaseInfo {
 }
 
 interface AssetSpec {
+  /** Repository releasing the asset under the same tag, when it is not the repository of the download. */
+  repository?: string;
   assetName: string | string[];
   binaryName: string;
   subdir?: string;
@@ -47,6 +49,10 @@ export interface GitHubArtifactDownload {
   assets: Record<string, AssetSpec[]>;
 }
 
+// Since 0.1.13, OpenShell releases no longer include the compute drivers. This repository builds them from
+// ai-openshell/desktop, with the files the VM driver needs, in releases that have the tag of the OpenShell release.
+const OPENSHELL_DRIVERS_REPOSITORY = 'openkaiden/openshell-drivers';
+
 export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
   name: 'openshell',
   repository: 'ai-openshell/openshell',
@@ -58,13 +64,30 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-gateway',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-vm-aarch64-apple-darwin.tar.gz',
         binaryName: 'openshell-driver-vm',
         postDownload: addHypervisorEntitlement,
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-podman-aarch64-apple-darwin.tar.gz',
         binaryName: 'openshell-driver-podman',
+      },
+      // Runs inside the sandboxes, which are Linux on macOS too.
+      {
+        assetName: 'openshell-sandbox-aarch64-unknown-linux-musl.tar.gz',
+        binaryName: 'openshell-sandbox',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-supervisor-aarch64-apple-darwin.tar.gz',
+        binaryName: 'openshell-supervisor',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-vm-kernel-aarch64.tar.gz',
+        binaryName: 'vm-kernel',
       },
     ],
     'linux-x64': [
@@ -81,12 +104,23 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-sandbox',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-vm-x86_64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-vm',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-podman-x86_64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-podman',
+      },
+      {
+        assetName: 'openshell-supervisor-x86_64-unknown-linux-gnu.tar.gz',
+        binaryName: 'openshell-supervisor',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-vm-kernel-x86_64.tar.gz',
+        binaryName: 'vm-kernel',
       },
     ],
     'linux-arm64': [
@@ -103,12 +137,23 @@ export const OPENSHELL_DOWNLOAD: GitHubArtifactDownload = {
         binaryName: 'openshell-sandbox',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-vm-aarch64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-vm',
       },
       {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
         assetName: 'openshell-driver-podman-aarch64-unknown-linux-gnu.tar.gz',
         binaryName: 'openshell-driver-podman',
+      },
+      {
+        assetName: 'openshell-supervisor-aarch64-unknown-linux-gnu.tar.gz',
+        binaryName: 'openshell-supervisor',
+      },
+      {
+        repository: OPENSHELL_DRIVERS_REPOSITORY,
+        assetName: 'openshell-vm-kernel-aarch64.tar.gz',
+        binaryName: 'vm-kernel',
       },
     ],
   },
@@ -180,19 +225,32 @@ export async function getRelease(downloadConfig: GitHubArtifactDownload, version
   }
   const prefix = downloadConfig.tagPrefix ?? 'v';
   const tag = `${prefix}${version}`;
-  const res = await fetch(`https://api.github.com/repos/${downloadConfig.repository}/releases/tags/${tag}`, {
-    headers,
-    redirect: 'follow',
-  });
-  if (!res.ok) {
-    throw new Error(`failed to fetch ${downloadConfig.name} release ${tag}: ${res.status} ${res.statusText}`);
+  const assetNames = new Map<string, string[]>([[downloadConfig.repository, []]]);
+  for (const asset of Object.values(downloadConfig.assets).flat()) {
+    const repository = asset.repository ?? downloadConfig.repository;
+    assetNames.set(repository, [...(assetNames.get(repository) ?? []), asset.assetName].flat());
   }
-  const data = (await res.json()) as { tag_name: string; assets: { name: string; digest: string | null }[] };
-  const resolvedVersion = prefix ? data.tag_name.replace(new RegExp(`^${prefix}`), '') : data.tag_name;
   const digests = new Map<string, string>();
-  for (const asset of data.assets) {
-    if (asset.digest) {
-      digests.set(asset.name, asset.digest.replace(/^sha256:/, ''));
+  let resolvedVersion = version;
+  for (const [repository, names] of assetNames) {
+    const res = await fetch(`https://api.github.com/repos/${repository}/releases/tags/${tag}`, {
+      headers,
+      redirect: 'follow',
+    });
+    if (!res.ok) {
+      throw new Error(
+        `failed to fetch ${downloadConfig.name} release ${tag} of ${repository}: ${res.status} ${res.statusText}`,
+      );
+    }
+    const data = (await res.json()) as { tag_name: string; assets: { name: string; digest: string | null }[] };
+    if (repository === downloadConfig.repository) {
+      resolvedVersion = prefix ? data.tag_name.replace(new RegExp(`^${prefix}`), '') : data.tag_name;
+    }
+    for (const asset of data.assets) {
+      // A repository only vouches for its own assets: it must not replace the digest of another one's.
+      if (asset.digest && names.includes(asset.name)) {
+        digests.set(asset.name, asset.digest.replace(/^sha256:/, ''));
+      }
     }
   }
   return { version: resolvedVersion, digests };
@@ -290,7 +348,8 @@ export async function downloadBinaries(
     const assetNames = Array.isArray(asset.assetName) ? asset.assetName : [asset.assetName];
     const assetName = assetNames.find(name => digests.has(name)) ?? assetNames[0];
     const prefix = downloadConfig.tagPrefix ?? 'v';
-    const url = `https://github.com/${downloadConfig.repository}/releases/download/${prefix}${version}/${assetName}`;
+    const repository = asset.repository ?? downloadConfig.repository;
+    const url = `https://github.com/${repository}/releases/download/${prefix}${version}/${assetName}`;
     const downloadPath = join(assetDir, assetName);
     const binaryPath = join(assetDir, asset.binaryName);
 
