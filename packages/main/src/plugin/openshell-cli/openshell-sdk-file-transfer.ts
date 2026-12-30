@@ -81,7 +81,14 @@ export class OpenshellSdkFileTransfer {
     private readonly exec: Exec,
   ) {}
 
-  async uploadToSandbox(sandboxName: string, localPath: string, dest: string, gatewayName: string): Promise<void> {
+  /** `excludedPaths` are absolute paths of files to leave out when `localPath` is a directory. */
+  async uploadToSandbox(
+    sandboxName: string,
+    localPath: string,
+    dest: string,
+    gatewayName: string,
+    excludedPaths: string[] = [],
+  ): Promise<void> {
     const stat = await lstat(localPath);
     let extractDir: string;
     let archiveName: string | undefined;
@@ -96,7 +103,8 @@ export class OpenshellSdkFileTransfer {
       archiveName = posix.basename(dest);
     }
 
-    const gitFiles = stat.isDirectory() ? await this.#listUploadableGitFiles(localPath) : undefined;
+    const listedFiles = stat.isDirectory() ? await this.#listUploadableGitFiles(localPath) : undefined;
+    const gitFiles = listedFiles?.filter(file => !excludedPaths.includes(join(localPath, file)));
     if (gitFiles?.length === 0) {
       throw new Error(
         `Git filtering selected no files for "${localPath}": the directory is empty or all its files are ignored`,
@@ -106,7 +114,7 @@ export class OpenshellSdkFileTransfer {
     const client = await this.sdkClientManager.getClient(gatewayName);
     const target: UploadTarget = { client, sandboxName, localPath, dest };
 
-    const archive = this.#createArchive(localPath, stat, archiveName, gitFiles);
+    const archive = this.#createArchive(localPath, stat, archiveName, gitFiles, excludedPaths);
     try {
       await this.#sendArchive(target, archive, extractDir);
     } catch (err: unknown) {
@@ -129,6 +137,7 @@ export class OpenshellSdkFileTransfer {
     stat: Stats,
     archiveName: string | undefined,
     gitFiles: string[] | undefined,
+    excludedPaths: string[],
   ): Pack {
     if (stat.isDirectory()) {
       const prefix = this.#directoryPrefix(localPath);
@@ -137,6 +146,10 @@ export class OpenshellSdkFileTransfer {
         options.entries = gitFiles.map(file => (prefix ? `${prefix}/${file}` : file));
       } else if (prefix) {
         options.entries = [prefix];
+      }
+      if (excludedPaths.length > 0) {
+        // only applies to the files found by tar-fs, not to `entries`
+        options.ignore = (path): boolean => excludedPaths.includes(path);
       }
       return tar.pack(prefix ? dirname(localPath) : localPath, options);
     }

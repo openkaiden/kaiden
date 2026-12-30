@@ -259,14 +259,6 @@ export class AgentSandboxManager implements Disposable {
         throw new Error(`a sandbox named "${sandboxName}" already exists on gateway "${options.gateway}"`);
       }
 
-      if (options.replaceConfig) {
-        if (options.sourcePath) {
-          await this.sandboxConfigWriter.removeConfig(join(options.sourcePath, '.kaiden'));
-        } else if (options.name) {
-          await this.sandboxConfigWriter.removeConfig(this.getGlobalConfigDir(options.gateway, options.name));
-        }
-      }
-
       const agent = this.agentRegistry.getAgentRegistration(options.agent);
       if (!agent) {
         throw new Error(`Unable to create sandbox: agent ${options.agent} not registered`);
@@ -280,9 +272,18 @@ export class AgentSandboxManager implements Disposable {
         }
       }
 
-      const secretResult = await this.ensureModelSecret(options, sandboxName, agent.command);
+      let replacedConfigDir: string | undefined;
+      if (options.replaceConfig) {
+        replacedConfigDir = options.sourcePath
+          ? join(options.sourcePath, '.kaiden')
+          : this.getGlobalConfigDir(options.gateway, sandboxName);
+        await this.sandboxConfigWriter.backupConfig(replacedConfigDir);
+      }
+
+      let secretResult: SandboxSecretResult | undefined;
       let mcpCredentials: SandboxMcpCredential[] = [];
       try {
+        secretResult = await this.ensureModelSecret(options, sandboxName, agent.command);
         // tokens of remote MCP servers stay on the gateway: the agent configuration gets a placeholder instead.
         // Only for the servers selected by the user: the project sandbox.json must not obtain host tokens
         mcpCredentials = await this.sandboxMcpCredentials.create(
@@ -298,9 +299,15 @@ export class AgentSandboxManager implements Disposable {
           mcpCredentials,
           secretResult,
         );
+        if (replacedConfigDir) {
+          await this.deleteConfigBackup(replacedConfigDir);
+        }
         task.status = 'success';
         return workspaceId;
       } catch (err: unknown) {
+        if (replacedConfigDir) {
+          await this.restoreReplacedConfig(replacedConfigDir);
+        }
         await this.deleteAssociatedSecretAndProfile(
           secretResult?.secretName,
           secretResult?.clonedProfile,
@@ -336,6 +343,24 @@ export class AgentSandboxManager implements Disposable {
       throw new Error(`The folder of project "${name}" is not available`);
     }
     return path;
+  }
+
+  /** The sandbox is created: a failure is only logged. */
+  private async deleteConfigBackup(configDir: string): Promise<void> {
+    try {
+      await this.sandboxConfigWriter.deleteBackup(configDir);
+    } catch (err: unknown) {
+      console.error(`[AgentSandbox] unable to delete the backup of the configuration in ${configDir}`, err);
+    }
+  }
+
+  /** A failure is only logged, so that the error of the creation is the one reported. */
+  private async restoreReplacedConfig(configDir: string): Promise<void> {
+    try {
+      await this.sandboxConfigWriter.restoreConfig(configDir);
+    } catch (err: unknown) {
+      console.error(`[AgentSandbox] unable to restore the configuration in ${configDir}`, err);
+    }
   }
 
   /** Agent addon images first, then the selected ones, without duplicates. */
@@ -414,6 +439,10 @@ export class AgentSandboxManager implements Disposable {
     // skills folder parents (e.g. ~/.claude) as root, so agent config uploads into them would fail.
     const uploads = this.dedupeOpenshellUploads([...configurationUploads, ...skillUploads, ...workspaceFiles.uploads]);
     const mounts = dedupeOpenshellMounts(workspaceFiles.mounts);
+    // the configuration being replaced must not end up in the sandbox
+    const excludedPaths = options.sourcePath
+      ? this.sandboxConfigWriter.getBackupPaths(join(await realpath(options.sourcePath), '.kaiden'))
+      : [];
 
     const env = workspace.environment
       ?.filter(entry => typeof entry.value === 'string' && entry.value !== '')
@@ -472,7 +501,13 @@ export class AgentSandboxManager implements Disposable {
         configurationUploads.map(upload => upload.local),
       );
       for (const upload of uploads) {
-        await this.openshellSdkFileTransfer.uploadToSandbox(sandboxName, upload.local, upload.remote, options.gateway);
+        await this.openshellSdkFileTransfer.uploadToSandbox(
+          sandboxName,
+          upload.local,
+          upload.remote,
+          options.gateway,
+          excludedPaths,
+        );
       }
 
       // cloned profile already contains the endpoint
