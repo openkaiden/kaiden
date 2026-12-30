@@ -37,4 +37,16 @@ export interface ProjectCreateOptions {
   path: string;
 }
 
+/** A folder that can be used by a project. */
+export interface ProjectFolderAnalysis {
+  /** Absolute path of the folder, with symbolic links resolved. */
+  path: string;
+  /** Project that already uses the folder. Undefined when there is none. */
+  project?: ProjectInfo;
+  /** URL of the git remote. Undefined when there is none. */
+  gitRepository?: string;
+  /** Current git branch. Undefined when the folder is not a git repository. */
+  gitBranch?: string;
+}
+
 export type ProjectUpdateOptions = Partial<Omit<ProjectInfo, 'name'>>;

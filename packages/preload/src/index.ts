@@ -138,7 +138,12 @@ import type {
 } from '/@api/openshell-gateway-info';
 import type { V1Route } from '/@api/openshift-types';
 import type { PodCreateOptions, PodInfo, PodInspectInfo } from '/@api/pod-info';
-import type { ProjectCreateOptions, ProjectInfo, ProjectUpdateOptions } from '/@api/project-info';
+import type {
+  ProjectCreateOptions,
+  ProjectFolderAnalysis,
+  ProjectInfo,
+  ProjectUpdateOptions,
+} from '/@api/project-info';
 import type {
   PreflightCheckEvent,
   PreflightChecksCallback,
@@ -642,6 +647,10 @@ export function initExposure(): void {
 
   contextBridge.exposeInMainWorld('getProject', async (name: string): Promise<ProjectInfo> => {
     return ipcInvoke('project-manager:get', name);
+  });
+
+  contextBridge.exposeInMainWorld('analyzeProjectFolder', async (path: string): Promise<ProjectFolderAnalysis> => {
+    return ipcInvoke('project-manager:analyze-folder', path);
   });
 
   contextBridge.exposeInMainWorld('createProject', async (options: ProjectCreateOptions): Promise<ProjectInfo> => {
