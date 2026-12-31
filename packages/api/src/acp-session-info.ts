@@ -111,6 +111,14 @@ export type AcpFlowEvent =
   | AcpFlowStatusChangeEvent
   | AcpFlowCostUpdateEvent;
 
+/** Incremental change to the flow events of a session, sent on the `acp-session-event` channel. */
+export interface AcpFlowEventUpdate {
+  sessionId: string;
+  /** Position of the event in the session event list; equal to the list length for an appended event. */
+  index: number;
+  event: AcpFlowEvent;
+}
+
 export interface AcpAttachment {
   filePath: string;
   fileName: string;

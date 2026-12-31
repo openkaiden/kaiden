@@ -5,12 +5,13 @@ import { toast } from '@zerodevx/svelte-toast';
 import { untrack } from 'svelte';
 import { router } from 'tinro';
 
-import { acpSessions, acpSessionsEventStoreInfo } from '/@/kaiden/stores/acp-sessions.svelte';
+import { acpSessions, acpSessionsEventStoreInfo, onAcpFlowEventUpdate } from '/@/kaiden/stores/acp-sessions.svelte';
 import { agentInfos } from '/@/kaiden/stores/agents';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import type {
   AcpAttachment,
   AcpFlowEvent,
+  AcpFlowEventUpdate,
   AcpSessionConfigOption,
   AcpSessionConfigSelectGroup,
   AcpSessionConfigSelectOption,
@@ -20,6 +21,7 @@ import type {
 import { AcpSettings } from '/@api/acp-settings';
 import { AGENT_LABEL } from '/@api/openshell-gateway-info';
 
+import { applyAcpFlowEventUpdate } from './acp-flow-events';
 import { ACP_SESSION_STATUS_COLORS, getStatusDotClass, isWorkspaceUnavailable } from './acp-session-status';
 import AcpAtMentionCompletion from './AcpAtMentionCompletion.svelte';
 import AcpSlashCommandCompletion from './AcpSlashCommandCompletion.svelte';
@@ -103,6 +105,8 @@ interface PendingAttachment extends AcpAttachment {
 let pendingAttachments: PendingAttachment[] = $state([]);
 let sendError: string | undefined = $state(undefined);
 let fetchSeq = 0;
+// Incremental updates received while the full event list is being fetched; replayed on top of it.
+let bufferedUpdates: AcpFlowEventUpdate[] | undefined;
 let flowContainer: HTMLElement | undefined = $state(undefined);
 let userScrolledAway = $state(false);
 
@@ -383,20 +387,47 @@ function updateScrollLock(): void {
 function refreshEvents(): void {
   if (isDraft) return;
   const seq = ++fetchSeq;
+  bufferedUpdates = [];
   window
     .getAcpSessionEvents(sessionId)
     .then((loadedEvents: AcpFlowEvent[]) => {
-      if (seq === fetchSeq) {
-        events = loadedEvents;
+      if (seq !== fetchSeq) return;
+      const pending = bufferedUpdates ?? [];
+      bufferedUpdates = undefined;
+      // Updates already contained in the fetched list are re-applied at the same index, which is harmless.
+      const complete = pending.every(update => applyAcpFlowEventUpdate(loadedEvents, update));
+      events = loadedEvents;
+      if (!complete) {
+        refreshEvents();
       }
     })
-    .catch((err: unknown) => console.error('Failed to load events', err));
+    .catch((err: unknown) => {
+      if (seq === fetchSeq) {
+        bufferedUpdates = undefined;
+      }
+      console.error('Failed to load events', err);
+    });
 }
 
+function handleFlowEventUpdate(update: AcpFlowEventUpdate): void {
+  if (isDraft || update.sessionId !== sessionId) return;
+  if (bufferedUpdates) {
+    bufferedUpdates.push(update);
+    return;
+  }
+  if (!applyAcpFlowEventUpdate(events, update)) {
+    refreshEvents();
+  }
+}
+
+// The full event list is fetched once per session; later changes arrive as incremental updates.
 $effect(() => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars, sonarjs/no-unused-vars
-  const _sessions = $acpSessions;
   refreshEvents();
+});
+
+$effect(() => {
+  const disposable = onAcpFlowEventUpdate(handleFlowEventUpdate);
+  return (): void => disposable?.dispose();
 });
 
 $effect(() => {

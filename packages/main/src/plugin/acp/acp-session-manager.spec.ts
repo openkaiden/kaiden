@@ -1389,6 +1389,203 @@ describe('AcpSessionManager', () => {
     });
   });
 
+  describe('streaming persistence and incremental updates', () => {
+    const STREAM_SESSION_ID = 'session-stream';
+    const SESSION_FILE = join(FAKE_SESSIONS_DIR, `${STREAM_SESSION_ID}.json`);
+
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      vi.mocked(existsSync).mockReturnValue(true);
+      vi.mocked(writeFile).mockResolvedValue();
+      vi.mocked(rm).mockResolvedValue();
+      vi.mocked(readdir).mockResolvedValue([`${STREAM_SESSION_ID}.json` as never]);
+      const storedSession = {
+        info: {
+          id: STREAM_SESSION_ID,
+          sandboxName: 'sb',
+          sandboxId: 'sb-id',
+          prompt: 'hello',
+          status: 'completed',
+          createdAt: 1000,
+          updatedAt: 2000,
+        },
+        events: [{ kind: 'prompt', text: 'hello', timestamp: 1000 }],
+        acpSessionId: 'acp-stream',
+        agentCommand: ['openclaw', 'acp'],
+      };
+      vi.mocked(readFile).mockResolvedValue(JSON.stringify(storedSession));
+      await manager.init();
+      vi.mocked(apiSender.send).mockClear();
+    });
+
+    function streamChunks(count: number): void {
+      for (let i = 0; i < count; i++) {
+        manager.triggerSessionUpdate(STREAM_SESSION_ID, {
+          sessionId: 'acp-stream',
+          update: {
+            sessionUpdate: 'agent_message_chunk',
+            messageId: 'msg-1',
+            content: { type: 'text', text: `${i},` },
+          },
+        });
+      }
+    }
+
+    function expectedText(count: number): string {
+      return Array.from({ length: count }, (_, i) => `${i},`).join('');
+    }
+
+    function lastWrittenEvents(): unknown[] {
+      const lastCall = vi.mocked(writeFile).mock.calls.at(-1);
+      assert(lastCall);
+      expect(lastCall[0]).toBe(SESSION_FILE);
+      assert(typeof lastCall[1] === 'string');
+      return (JSON.parse(lastCall[1]) as { events: unknown[] }).events;
+    }
+
+    test('streaming many chunks writes the session file far fewer times than the number of chunks', async () => {
+      streamChunks(200);
+
+      expect(writeFile).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(writeFile).toHaveBeenCalledTimes(1);
+      expect(lastWrittenEvents()).toEqual([
+        { kind: 'prompt', text: 'hello', timestamp: 1000 },
+        expect.objectContaining({ kind: 'agent_message', messageId: 'msg-1', text: expectedText(200) }),
+      ]);
+    });
+
+    test('chunks streamed after a throttled write are persisted by the next write', async () => {
+      streamChunks(5);
+      await vi.advanceTimersByTimeAsync(1_000);
+      manager.triggerSessionUpdate(STREAM_SESSION_ID, {
+        sessionId: 'acp-stream',
+        update: { sessionUpdate: 'agent_message_chunk', messageId: 'msg-1', content: { type: 'text', text: 'end' } },
+      });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(writeFile).toHaveBeenCalledTimes(2);
+      expect(lastWrittenEvents()).toEqual([
+        expect.objectContaining({ kind: 'prompt' }),
+        expect.objectContaining({ kind: 'agent_message', text: `${expectedText(5)}end` }),
+      ]);
+    });
+
+    test('sends each chunk as an incremental event update instead of a full session refresh', () => {
+      streamChunks(3);
+
+      expect(apiSender.send).not.toHaveBeenCalledWith('acp-session-update');
+      const eventUpdates = vi.mocked(apiSender.send).mock.calls.filter(([channel]) => channel === 'acp-session-event');
+      expect(eventUpdates).toHaveLength(3);
+      expect(eventUpdates.at(-1)?.[1]).toEqual({
+        sessionId: STREAM_SESSION_ID,
+        index: 1,
+        event: expect.objectContaining({ kind: 'agent_message', text: expectedText(3) }),
+      });
+      expect(manager.getSessionEvents(STREAM_SESSION_ID)).toHaveLength(2);
+    });
+
+    test('appended events are sent with the index at the end of the event list', () => {
+      manager.triggerSessionUpdate(STREAM_SESSION_ID, {
+        sessionId: 'acp-stream',
+        update: { sessionUpdate: 'tool_call', toolCallId: 'tool-1', title: 'Read file', status: 'in_progress' },
+      });
+
+      expect(apiSender.send).toHaveBeenCalledWith('acp-session-event', {
+        sessionId: STREAM_SESSION_ID,
+        index: 1,
+        event: expect.objectContaining({ kind: 'tool_call', toolCallId: 'tool-1', status: 'running' }),
+      });
+    });
+
+    test('a status change flushes pending chunks immediately and sends its changes incrementally', async () => {
+      manager.triggerSessionUpdate(STREAM_SESSION_ID, {
+        sessionId: 'acp-stream',
+        update: { sessionUpdate: 'tool_call', toolCallId: 'tool-1', title: 'Read file', status: 'in_progress' },
+      });
+      streamChunks(10);
+      vi.mocked(apiSender.send).mockClear();
+
+      manager.cancelSession(STREAM_SESSION_ID);
+
+      await vi.waitFor(() => expect(writeFile).toHaveBeenCalledTimes(1));
+      const written = lastWrittenEvents();
+      expect(written).toHaveLength(4);
+      expect(written[2]).toEqual(expect.objectContaining({ kind: 'agent_message', text: expectedText(10) }));
+      expect(apiSender.send).toHaveBeenCalledWith('acp-session-event', {
+        sessionId: STREAM_SESSION_ID,
+        index: 1,
+        event: expect.objectContaining({ kind: 'tool_call', status: 'completed' }),
+      });
+      expect(apiSender.send).toHaveBeenCalledWith('acp-session-event', {
+        sessionId: STREAM_SESSION_ID,
+        index: 3,
+        event: expect.objectContaining({ kind: 'status_change', from: 'completed', to: 'cancelled' }),
+      });
+
+      // the throttled write was replaced by the flush
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(writeFile).toHaveBeenCalledTimes(1);
+    });
+
+    test('dispose flushes chunks that are waiting for the throttled write', async () => {
+      streamChunks(50);
+
+      await manager.dispose();
+
+      expect(writeFile).toHaveBeenCalledTimes(1);
+      expect(lastWrittenEvents()).toEqual([
+        expect.objectContaining({ kind: 'prompt' }),
+        expect.objectContaining({ kind: 'agent_message', text: expectedText(50) }),
+      ]);
+    });
+
+    test('dispose logs a failed flush', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const error = new Error('disk full');
+      vi.mocked(writeFile).mockRejectedValue(error);
+      streamChunks(1);
+
+      await manager.dispose();
+
+      expect(consoleSpy).toHaveBeenCalledWith('[ACP] Failed to persist session while disposing:', error);
+    });
+
+    test('deleteSession drops the pending write and removes the file', async () => {
+      streamChunks(5);
+
+      await manager.deleteSession(STREAM_SESSION_ID);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(rm).toHaveBeenCalledWith(SESSION_FILE);
+    });
+
+    test('writes of the same session are serialized', async () => {
+      let resolveFirstWrite!: () => void;
+      vi.mocked(writeFile).mockReturnValueOnce(
+        new Promise<void>(resolve => {
+          resolveFirstWrite = resolve;
+        }),
+      );
+      streamChunks(1);
+      manager.cancelSession(STREAM_SESSION_ID);
+      await vi.waitFor(() => expect(writeFile).toHaveBeenCalledTimes(1));
+
+      const renamePromise = manager.renameSession(STREAM_SESSION_ID, 'Renamed');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(writeFile).toHaveBeenCalledTimes(1);
+
+      resolveFirstWrite();
+      await renamePromise;
+
+      expect(writeFile).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(writeFile).mock.calls[1]?.[1]).toEqual(expect.stringContaining('"Renamed"'));
+    });
+  });
+
   interface MockExecSession {
     pushStderr: (data: string) => void;
     end: (exitCode: number) => void;
