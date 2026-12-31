@@ -1155,6 +1155,81 @@ describe('AcpSessionManager', () => {
     });
   });
 
+  describe('reconnect', () => {
+    test.each([
+      {
+        name: 'merges the agent ACP environment into the reconnected agent process environment',
+        agentInfo: createAgentInfo({
+          acp: { args: ['acp'], environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/sbin/claude' } },
+        }),
+        expected: { CLAUDE_CODE_EXECUTABLE: '/usr/local/sbin/claude', OPENCODE_ENABLE_QUESTION_TOOL: '1' },
+      },
+      {
+        name: 'only sets the default environment when the agent is no longer registered',
+        agentInfo: undefined,
+        expected: { OPENCODE_ENABLE_QUESTION_TOOL: '1' },
+      },
+    ])('$name', async ({ agentInfo, expected }) => {
+      vi.mocked(existsSync).mockReturnValue(true);
+      vi.mocked(writeFile).mockResolvedValue();
+      vi.mocked(readdir).mockResolvedValue(['s1.json' as never]);
+      vi.mocked(readFile).mockResolvedValue(
+        JSON.stringify({
+          info: {
+            id: 's1',
+            sandboxName: 'my-sandbox',
+            sandboxId: 'sb-id',
+            prompt: 'hello',
+            status: 'completed',
+            createdAt: 1000,
+            updatedAt: 2000,
+            agentId: 'openclaw',
+          },
+          events: [],
+          acpSessionId: 'acp-old',
+          agentCommand: ['openclaw', 'acp'],
+          gatewayName: 'test-gateway',
+        }),
+      );
+      mockSandboxList.mockReturnValue({
+        all: vi
+          .fn()
+          .mockResolvedValue([{ id: 'sb-id', name: 'my-sandbox', phase: 'ready', labels: {}, resourceVersion: '1' }]),
+      });
+      vi.mocked(agentRegistry.getAgent).mockResolvedValue(agentInfo);
+      sdkSandbox.execInteractive.mockResolvedValue({
+        output: {
+          [Symbol.asyncIterator]: (): AsyncIterator<unknown> => ({
+            next: (): Promise<IteratorResult<unknown>> => Promise.resolve({ value: undefined, done: true }),
+          }),
+        },
+        write: vi.fn(),
+        resize: vi.fn(),
+        close: vi.fn(),
+        done: new Promise<number>(() => {}),
+      });
+      const mockConnection = {
+        initialize: vi.fn().mockResolvedValue({ protocolVersion: '0.1' }),
+        newSession: vi.fn().mockResolvedValue({ sessionId: 'acp-new' }),
+        prompt: vi.fn().mockResolvedValue({ stopReason: 'end_turn' }),
+      };
+      vi.mocked(acp.ClientSideConnection).mockImplementation(function () {
+        return mockConnection as never;
+      });
+      vi.mocked(acp.ndJsonStream).mockReturnValue({} as never);
+
+      await manager.init();
+      await manager.sendFollowUp('s1', 'hello again');
+
+      expect(sdkSandbox.execInteractive).toHaveBeenCalledWith(
+        'my-sandbox',
+        ['openclaw', 'acp'],
+        expect.objectContaining({ environment: expected }),
+      );
+      expect(mockConnection.prompt).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'acp-new' }));
+    });
+  });
+
   describe('setSessionModel', () => {
     test('resets contextUsed and contextSize to undefined after model switch', async () => {
       vi.mocked(existsSync).mockReturnValue(true);
@@ -1570,6 +1645,30 @@ describe('AcpSessionManager', () => {
       );
       expect(sdkSandbox.list).not.toHaveBeenCalled();
       expect(sdkSandbox.execInteractive).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      {
+        name: 'merges the agent ACP environment into the agent process environment',
+        acp: { args: ['acp'], environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/sbin/claude' } },
+        expected: { CLAUDE_CODE_EXECUTABLE: '/usr/local/sbin/claude', OPENCODE_ENABLE_QUESTION_TOOL: '1' },
+      },
+      {
+        name: 'only sets the default environment when the agent declares no ACP environment',
+        acp: { args: ['acp'] },
+        expected: { OPENCODE_ENABLE_QUESTION_TOOL: '1' },
+      },
+    ])('$name', async ({ acp: acpConfig, expected }) => {
+      setupConnectionMocks();
+      vi.mocked(agentRegistry.getAgent).mockResolvedValue(createAgentInfo({ acp: acpConfig }));
+
+      await manager.createSession({ sandboxName: 'test-sandbox', gatewayName: 'test-gateway', agentId: 'openclaw' });
+
+      expect(sdkSandbox.execInteractive).toHaveBeenCalledWith(
+        'test-sandbox',
+        ['openclaw', 'acp'],
+        expect.objectContaining({ environment: expected }),
+      );
     });
 
     test('names a prompt-less session after its sandbox', async () => {

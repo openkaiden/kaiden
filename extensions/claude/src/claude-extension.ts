@@ -106,7 +106,14 @@ export class ClaudeExtension {
       command: 'claude',
       baseImage:
         'ghcr.io/openkaiden/openshell-image-claude@sha256:ff22d434f8b8e828372067c9b494aa49d7f01c018f2090ca4c727e99aea00438',
-      acp: { command: 'claude-agent-acp', args: [] },
+      // claude-agent-acp is a compiled bun binary: without CLAUDE_CODE_EXECUTABLE it looks
+      // for the Claude CLI in the @anthropic-ai/claude-agent-sdk package, which it cannot resolve.
+      // Point it to the launcher so ACP sessions get the OpenShell-managed API key too.
+      acp: {
+        command: 'claude-agent-acp',
+        args: [],
+        environment: { CLAUDE_CODE_EXECUTABLE: '/usr/local/sbin/claude' },
+      },
       tags: ['Cloud'],
       configurationFiles: [
         {

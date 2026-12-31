@@ -21,6 +21,7 @@ import type { ModelType, ProviderImages } from '@openkaiden/api';
 export interface AcpConfigurationInfo {
   command?: string;
   args: ReadonlyArray<string>;
+  environment?: Readonly<Record<string, string>>;
 }
 
 export interface AgentInfo {

@@ -131,6 +131,12 @@ export class AcpSessionManager {
     return { agentInfo, command };
   }
 
+  // Image-level environment variables are not guaranteed to reach processes exec'd in the
+  // sandbox, so the agent declares the variables its ACP process needs.
+  private getAcpEnvironment(agentInfo?: Readonly<AgentInfo>): Record<string, string> {
+    return { ...agentInfo?.acp?.environment, OPENCODE_ENABLE_QUESTION_TOOL: '1' };
+  }
+
   private sdkSessionToStreams(
     execSession: ExecInteractiveSession,
     label: string,
@@ -223,7 +229,7 @@ export class AcpSessionManager {
     const execSession = await sdkClient.sandbox.execInteractive(sandbox.name, command, {
       tty: false,
       cols: PTY_COLS,
-      environment: { OPENCODE_ENABLE_QUESTION_TOOL: '1' },
+      environment: this.getAcpEnvironment(agentInfo),
       signal: abortController.signal,
     });
 
@@ -792,11 +798,9 @@ export class AcpSessionManager {
 
     debugLifecycle(`${session.info.sandboxName} reconnecting...`);
 
-    if (!session.agentCommand.length && session.info.agentId) {
-      const agentInfo = await this.agentRegistry.getAgent(session.info.agentId);
-      if (agentInfo?.acp) {
-        session.agentCommand = [agentInfo.command, ...agentInfo.acp.args];
-      }
+    const agentInfo = session.info.agentId ? await this.agentRegistry.getAgent(session.info.agentId) : undefined;
+    if (!session.agentCommand.length && agentInfo?.acp) {
+      session.agentCommand = [agentInfo.command, ...agentInfo.acp.args];
     }
     if (!session.agentCommand.length) {
       throw new Error(`Cannot reconnect session "${sessionId}": agent command is unknown`);
@@ -812,7 +816,7 @@ export class AcpSessionManager {
     const execSession = await sdkClient.sandbox.execInteractive(session.info.sandboxName, session.agentCommand, {
       tty: false,
       cols: PTY_COLS,
-      environment: { OPENCODE_ENABLE_QUESTION_TOOL: '1' },
+      environment: this.getAcpEnvironment(agentInfo),
       signal: abortController.signal,
     });
 

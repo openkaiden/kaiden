@@ -5463,6 +5463,13 @@ declare module '@openkaiden/api' {
   export interface AcpConfiguration {
     readonly command?: string;
     readonly args: ReadonlyArray<string>;
+    /**
+     * Optional environment variables set on the ACP agent process started in the sandbox.
+     * Image-level environment variables are not guaranteed to reach that process,
+     * so variables the ACP agent requires must be declared here.
+     * Defaults to `undefined` (no additional environment variables).
+     */
+    readonly environment?: Readonly<Record<string, string>>;
   }
 
   export interface AgentConfigurationBase {
