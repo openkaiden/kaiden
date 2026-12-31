@@ -32,7 +32,6 @@ import FormPage from '/@/lib/ui/FormPage.svelte';
 import WizardStepper from '/@/lib/ui/WizardStepper.svelte';
 import { handleNavigation } from '/@/navigation';
 import { providerInfos } from '/@/stores/providers';
-import type { AgentSandboxConfiguration, AgentSandboxMount, NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
 import type { DefaultSandboxSettings } from '/@api/onboarding-settings-info';
@@ -48,17 +47,7 @@ import AgentSandboxCreateStepFileSystem from './AgentSandboxCreateStepFileSystem
 import AgentSandboxCreateStepNetworking from './AgentSandboxCreateStepNetworking.svelte';
 import AgentSandboxCreateStepToolsSecrets from './AgentSandboxCreateStepToolsSecrets.svelte';
 import AgentSandboxCreateStepWorkspace from './AgentSandboxCreateStepWorkspace.svelte';
-
-function mapNetworkSelection(value: string, hosts: string[]): NetworkConfiguration | undefined {
-  const filtered = hosts.filter(h => h.trim() !== '');
-  switch (value) {
-    case 'registries':
-    case 'blocked':
-      return { mode: 'deny', hosts: filtered.length ? filtered : undefined };
-    default:
-      return undefined;
-  }
-}
+import { buildSandboxCreateOptions, getDefaultGateway } from './sandbox-create-options';
 
 const wizardSteps = [
   { id: 'workspace', title: 'Sandbox' },
@@ -186,8 +175,7 @@ $effect.pre(() => {
     return;
   }
 
-  const activeGateway = gateways.find(gateway => gateway.active);
-  wizard.draft.selectedGateway = activeGateway?.name ?? (gateways.length === 1 ? (gateways[0]?.name ?? '') : '');
+  wizard.draft.selectedGateway = getDefaultGateway(gateways)?.name ?? '';
 });
 
 function getDefaultSessionName(draft: { projectName?: string; sourcePath: string }): string {
@@ -370,24 +358,6 @@ function cancel(): void {
   handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
 }
 
-function normalizeTildeToHome(p: string): string {
-  return p.startsWith('~/') ? `$HOME/${p.slice(2)}` : p;
-}
-
-function getAgentWorkspaceConfiguration(agent: string): AgentSandboxConfiguration | undefined {
-  const config = defaultSettings?.defaultAgentSettings?.[agent]?.workspaceConfiguration;
-  if (!config) return undefined;
-  const snapshot = $state.snapshot(config);
-  if (snapshot.mounts) {
-    snapshot.mounts = snapshot.mounts.map(m => ({
-      ...m,
-      host: normalizeTildeToHome(m.host),
-      target: normalizeTildeToHome(m.target),
-    }));
-  }
-  return snapshot;
-}
-
 function getFirstCompatibleModel(): ModelInfo | undefined {
   const agentInfo = $agentInfos.find(a => a.id === wizard.draft.selectedAgent);
   const enabled = $catalogModels.filter(m => isModelEnabled($disabledModels, m.providerId, m.label));
@@ -402,22 +372,6 @@ function getFirstCompatibleModel(): ModelInfo | undefined {
   if (!agentInfo?.supportedModelTypes || agentInfo.supportedModelTypes.length === 0) return unique[0];
   const typeNames = new Set(agentInfo.supportedModelTypes.map(t => t.name));
   return unique.filter(m => m.llmMetadata?.name !== undefined && typeNames.has(m.llmMetadata.name))[0];
-}
-
-function buildMountsFrom(fileAccess: string, mounts: CustomMount[]): AgentSandboxMount[] | undefined {
-  if (fileAccess !== 'custom') {
-    return undefined;
-  }
-  const filtered = mounts
-    .filter(m => m.host.trim() !== '')
-    .map(m => {
-      const host = m.host.trim();
-      const trimmedTarget = m.target.trim();
-      const basename = host.split(/[\\/]/).filter(Boolean).pop();
-      const target = trimmedTarget !== '' ? trimmedTarget : (basename ?? host);
-      return { host, target, ro: m.ro };
-    });
-  return filtered.length > 0 ? filtered : undefined;
 }
 
 // a shortcut is saved on a project and named after its template: it needs both
@@ -506,54 +460,14 @@ function startWorkspace(): void {
   const draftSnapshot = $state.snapshot(wizard.draft);
   const startShortcut = getStartShortcutToSave();
 
-  const selectedSkillPaths = $skillInfos.filter(s => draftSnapshot.selectedSkillIds.includes(s.name)).map(s => s.path);
-  const network = mapNetworkSelection(
-    draftSnapshot.selectedNetwork,
-    draftSnapshot.hostsByMode[draftSnapshot.selectedNetwork] ?? [],
-  );
-  const mounts = buildMountsFrom(draftSnapshot.selectedFileAccess, draftSnapshot.customMounts);
-
-  const selected = $mcpRemoteServerInfos.filter(m => draftSnapshot.selectedMcpIds.includes(m.id));
-  const remoteServers = selected
-    .filter(m => m.setupType === 'remote' || (!m.setupType && m.url))
-    .map(m => ({ name: m.name, url: m.url }));
-  const commandServers = selected
-    .filter(m => m.setupType === 'package' && m.commandSpec)
-    .map(m => ({
-      name: m.name,
-      command: m.commandSpec!.command,
-      args: m.commandSpec!.args,
-      env: m.commandSpec!.env,
-    }));
-  const hasMcp = remoteServers.length > 0 || commandServers.length > 0;
-
   window
-    .createAgentSandbox({
-      project: draftSnapshot.projectName,
-      sourcePath: draftSnapshot.projectName ? undefined : draftSnapshot.sourcePath.trim() || undefined,
-      agent: draftSnapshot.selectedAgent,
-      image: draftSnapshot.customImage.trim() || undefined,
-      model: getModelId(draftSnapshot.selectedModel!),
-      gateway: draftSnapshot.selectedGateway,
-      name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
-      description: draftSnapshot.description || undefined,
-      skills: selectedSkillPaths.length > 0 ? selectedSkillPaths : undefined,
-      network,
-      hostPresets:
-        network && draftSnapshot.selectedHostPresetIds.length > 0 ? draftSnapshot.selectedHostPresetIds : undefined,
-      secrets: draftSnapshot.selectedSecretIds.length > 0 ? [...draftSnapshot.selectedSecretIds] : undefined,
-      mounts,
-      mcp: hasMcp
-        ? {
-            ...(remoteServers.length > 0 ? { servers: remoteServers } : {}),
-            ...(commandServers.length > 0 ? { commands: commandServers } : {}),
-          }
-        : undefined,
-      sandboxConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
-      replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
-      template: draftSnapshot.selectedProjectId,
-      addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
-    })
+    .createAgentSandbox(
+      buildSandboxCreateOptions(draftSnapshot, {
+        name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
+        model: draftSnapshot.selectedModel!,
+        defaultSettings: $state.snapshot(defaultSettings),
+      }),
+    )
     .then(() => {
       resetDraft();
       return saveStartShortcut(startShortcut);

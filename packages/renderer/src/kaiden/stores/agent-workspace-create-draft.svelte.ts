@@ -33,7 +33,7 @@ import type { FilesystemConfiguration, SandboxTemplateInfo } from '/@api/sandbox
 
 export const WORKSPACE_REGISTRY_HOSTS = ['registry.npmjs.org', 'pypi.python.org'];
 
-interface WorkspaceCreateDraft {
+export interface WorkspaceCreateDraft {
   currentStepIndex: number;
   /** Identifier of the template. */
   selectedProjectId: string | undefined;
@@ -72,7 +72,7 @@ interface WorkspaceCreateDraft {
   initialized: boolean;
 }
 
-function createInitialDraft(): WorkspaceCreateDraft {
+export function createInitialDraft(): WorkspaceCreateDraft {
   return {
     currentStepIndex: 0,
     selectedProjectId: undefined,
@@ -139,65 +139,65 @@ export function initializeDraftForProject(project: ProjectInfo): void {
   selectProject(project);
 }
 
-function applyFolderFromTemplate(folder: string): void {
+function applyFolderFromTemplate(draft: WorkspaceCreateDraft, folder: string): void {
   // the project selected by the user wins
-  if (wizard.draft.projectName && !wizard.draft.folderFromTemplate) return;
-  wizard.draft.projectName = get(projectInfos).find(project => project.path === folder)?.name;
-  wizard.draft.sourcePath = folder;
-  wizard.draft.folderFromTemplate = true;
+  if (draft.projectName && !draft.folderFromTemplate) return;
+  draft.projectName = get(projectInfos).find(project => project.path === folder)?.name;
+  draft.sourcePath = folder;
+  draft.folderFromTemplate = true;
 }
 
-function applyFilesystemFromProject(fs: FilesystemConfiguration): void {
+function applyFilesystemFromProject(draft: WorkspaceCreateDraft, fs: FilesystemConfiguration): void {
   const hasMounts = fs.mounts.length > 0;
   if (!hasMounts) {
-    wizard.draft.selectedFileAccess = 'workspace';
-    wizard.draft.customMounts = [{ host: '', target: '', ro: false }];
+    draft.selectedFileAccess = 'workspace';
+    draft.customMounts = [{ host: '', target: '', ro: false }];
     return;
   }
-  wizard.draft.selectedFileAccess = 'custom';
-  wizard.draft.customMounts = fs.mounts.map(m => ({ host: m.host, target: m.target, ro: m.ro ?? false }));
+  draft.selectedFileAccess = 'custom';
+  draft.customMounts = fs.mounts.map(m => ({ host: m.host, target: m.target, ro: m.ro ?? false }));
 }
 
 function isRegistryPreset(hosts: string[]): boolean {
   return hosts.length === WORKSPACE_REGISTRY_HOSTS.length && hosts.every((h, i) => h === WORKSPACE_REGISTRY_HOSTS[i]);
 }
 
-function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
+function applyNetworkFromProject(draft: WorkspaceCreateDraft, net: NetworkConfiguration | undefined): void {
   if (!net) return;
   // mode: allow is no longer offered in the UI; fall back to the recommended preset.
   if (net.mode === 'allow') {
-    wizard.draft.selectedNetwork = 'registries';
-    wizard.draft.hostsByMode = {
-      ...wizard.draft.hostsByMode,
+    draft.selectedNetwork = 'registries';
+    draft.hostsByMode = {
+      ...draft.hostsByMode,
       registries: [...WORKSPACE_REGISTRY_HOSTS],
     };
     return;
   }
   const hosts = net.hosts ?? [];
   if (hosts.length > 0 && isRegistryPreset(hosts)) {
-    wizard.draft.selectedNetwork = 'registries';
-    wizard.draft.hostsByMode = { ...wizard.draft.hostsByMode, registries: [...hosts] };
+    draft.selectedNetwork = 'registries';
+    draft.hostsByMode = { ...draft.hostsByMode, registries: [...hosts] };
   } else if (hosts.length > 0) {
-    wizard.draft.selectedNetwork = 'blocked';
-    wizard.draft.hostsByMode = { ...wizard.draft.hostsByMode, blocked: [...hosts] };
+    draft.selectedNetwork = 'blocked';
+    draft.hostsByMode = { ...draft.hostsByMode, blocked: [...hosts] };
   } else {
-    wizard.draft.selectedNetwork = 'blocked';
-    wizard.draft.hostsByMode = { ...wizard.draft.hostsByMode, blocked: [''] };
+    draft.selectedNetwork = 'blocked';
+    draft.hostsByMode = { ...draft.hostsByMode, blocked: [''] };
   }
 }
 
-export function applyProjectToDraft(project: SandboxTemplateInfo): void {
-  wizard.draft.selectedProjectId = project.id;
-  applyFolderFromTemplate(project.folder);
-  wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(project.name);
-  wizard.draft.nameManuallyEdited = true;
-  wizard.draft.selectedSkillIds = [...project.skills];
-  wizard.draft.selectedMcpIds = [...project.mcpServers];
-  wizard.draft.selectedSecretIds = [...project.secrets];
-  wizard.draft.selectedKnowledgeIds = [...project.knowledges];
-  wizard.draft.selectedHostPresetIds = [];
-  applyFilesystemFromProject(project.filesystem);
-  applyNetworkFromProject(project.network);
+export function applyProjectToDraft(project: SandboxTemplateInfo, draft = wizard.draft): void {
+  draft.selectedProjectId = project.id;
+  applyFolderFromTemplate(draft, project.folder);
+  draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(project.name);
+  draft.nameManuallyEdited = true;
+  draft.selectedSkillIds = [...project.skills];
+  draft.selectedMcpIds = [...project.mcpServers];
+  draft.selectedSecretIds = [...project.secrets];
+  draft.selectedKnowledgeIds = [...project.knowledges];
+  draft.selectedHostPresetIds = [];
+  applyFilesystemFromProject(draft, project.filesystem);
+  applyNetworkFromProject(draft, project.network);
 }
 
 /** Opens the project in the wizard with fresh sandbox details while preserving runtime choices. */
