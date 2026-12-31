@@ -399,6 +399,7 @@ This is a pnpm monorepo with workspaces defined in `pnpm-workspace.yaml`:
 - `extensions/`: Extension packages that add functionality to Kaiden
   - `gemini/`: Google Gemini AI provider integration
   - `goose/`: Goose flow execution provider
+  - `host-presets/`: Default host presets for agent sandboxes
   - `mcp-registries/`: MCP server registries
   - `openai-compatible/`: OpenAI-compatible API support
   - `openshift-ai/`: OpenShift AI platform integration
