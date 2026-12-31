@@ -589,23 +589,38 @@ export class AcpSessionManager {
         break;
       }
       case 'plan': {
+        const steps = update.entries.map(entry => ({
+          title: entry.content,
+          state:
+            entry.status === 'completed'
+              ? ('done' as const)
+              : entry.status === 'in_progress'
+                ? ('running' as const)
+                : ('queued' as const),
+        }));
+        const doneCount = steps.filter(s => s.state === 'done').length;
+        const progress = steps.length > 0 ? Math.round((doneCount / steps.length) * 100) : 0;
+
+        // Per the ACP spec, each plan update replaces the whole plan: update the
+        // current turn's plan (events after the last prompt) in place.
+        const turnStart = session.events.findLastIndex(e => e.kind === 'prompt');
+        const existingPlan = session.events
+          .slice(turnStart + 1)
+          .findLast((e): e is Extract<AcpFlowEvent, { kind: 'plan' }> => e.kind === 'plan');
+        if (existingPlan) {
+          existingPlan.steps = steps;
+          existingPlan.progress = progress;
+          session.info.updatedAt = Date.now();
+          this.emitEvent(sessionId, existingPlan);
+          return;
+        }
+
         flowEvent = {
           kind: 'plan',
-          steps: update.entries.map(entry => ({
-            title: entry.content,
-            state:
-              entry.status === 'completed'
-                ? ('done' as const)
-                : entry.status === 'in_progress'
-                  ? ('running' as const)
-                  : ('queued' as const),
-          })),
-          progress: 0,
+          steps,
+          progress,
           timestamp: Date.now(),
         };
-        const plan = flowEvent as Extract<AcpFlowEvent, { kind: 'plan' }>;
-        const doneCount = plan.steps.filter(s => s.state === 'done').length;
-        plan.progress = plan.steps.length > 0 ? Math.round((doneCount / plan.steps.length) * 100) : 0;
         break;
       }
       case 'usage_update': {
