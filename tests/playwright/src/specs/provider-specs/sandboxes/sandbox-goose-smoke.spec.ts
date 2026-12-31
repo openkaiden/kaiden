@@ -72,8 +72,6 @@ test.describe
 
 test.describe
   .serial('Goose agent sandbox with Ollama model', { tag: '@sandbox-provider' }, () => {
-    test.skip(true, 'Skipped until https://github.com/openkaiden/kaiden/issues/1780 is fixed');
-
     registerSandboxLifecycleTests(test, expect, {
       testIdPrefix: 'SBX-OLLAMA',
       sandboxName: 'goose-ollama',
@@ -91,8 +89,6 @@ test.describe
 
 test.describe
   .serial('Goose agent sandbox with RamaLama model', { tag: '@sandbox-provider' }, () => {
-    test.skip(true, 'Goose with RamaLama is out of scope for the 0.5.0 release');
-
     registerSandboxLifecycleTests(test, expect, {
       testIdPrefix: 'SBX-RAMALAMA',
       sandboxName: 'goose-ramalama',

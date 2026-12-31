@@ -19,7 +19,7 @@ name: sandbox e2e tests (Testing Farm)
 run-name: >-
   ${{ inputs.npm_target == 'test:e2e:sandboxes:opencode' && 'sandbox e2e tests (Testing Farm, opencode agent)'
     || inputs.npm_target == 'test:e2e:sandboxes:goose' && 'sandbox e2e tests (Testing Farm, goose agent)'
-    || inputs.npm_target == 'test:e2e:sandboxes:filesystem-network' && 'sandbox e2e tests (Testing Farm, filesystem/network policies, opencode agent)'
+    || inputs.npm_target == 'test:e2e:sandboxes:filesystem-network' && 'sandbox e2e tests (Testing Farm, filesystem/network policies)'
     || 'sandbox e2e tests (Testing Farm)' }}
 
 on:
@@ -61,13 +61,14 @@ jobs:
         # 'cloud-providers' runs the cloud-provider scenarios; 'ollama' and
         # 'ramalama' run only their scenarios against a local server, each kept
         # apart because a running local runtime changes the models the wizard
-        # offers. goose's local-runtime scenarios are skipped (Ollama:
-        # https://github.com/openkaiden/kaiden/issues/1780; RamaLama: out of
-        # scope for 0.5.0), so it runs the cloud-providers leg only. Every other
-        # target, filesystem-network included, runs all three legs. The whole
-        # matrix is one JSON value because a static include entry would re-add
-        # the local legs for goose.
-        include: ${{ fromJSON(inputs.npm_target == 'test:e2e:sandboxes:goose' && '[{"inference":"cloud-providers"}]' || '[{"inference":"cloud-providers"},{"inference":"ollama","ollama_model":"granite3.2:2b"},{"inference":"ramalama","ramalama_model":"granite3.2:2b"}]') }}
+        # offers. Every target runs all three legs; scenarios for a runtime a
+        # leg does not provide skip via their requiredResource env gate.
+        include:
+          - inference: cloud-providers
+          - inference: ollama
+            ollama_model: qwen2.5:3b
+          - inference: ramalama
+            ramalama_model: qwen2.5:3b
     # Run only on the upstream repo: forks lack TEST_FARM_TOKEN and the
     # openkaiden/* allow-list means a fork dispatch could only test upstream
     # code anyway, so it could only fail.
