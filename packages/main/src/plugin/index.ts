@@ -175,6 +175,7 @@ import type { NotificationCard, NotificationCardOptions } from '/@api/notificati
 import type { OnboardingInfo, OnboardingStatus } from '/@api/onboarding.js';
 import type { V1Route } from '/@api/openshift-types.js';
 import type { PodInfo, PodInspectInfo } from '/@api/pod-info.js';
+import { ProjectValidator } from '/@api/project-validator.js';
 import type {
   PreflightCheckEvent,
   PreflightChecksCallback,
@@ -661,6 +662,7 @@ export class PluginSystem {
     container.bind<SkillManager>(SkillManager).toSelf().inSingletonScope();
     container.bind<SandboxTemplateManager>(SandboxTemplateManager).toSelf().inSingletonScope();
     container.bind<AtomicFileWriterFactory>(AtomicFileWriterFactory).toSelf().inSingletonScope();
+    container.bind<ProjectValidator>(ProjectValidator).toSelf().inSingletonScope();
     container.bind<ProjectManager>(ProjectManager).toSelf().inSingletonScope();
     container.bind<SemanticRouterManager>(SemanticRouterManager).toSelf().inSingletonScope();
     container.bind<TrayMenuRegistry>(TrayMenuRegistry).toSelf().inSingletonScope();

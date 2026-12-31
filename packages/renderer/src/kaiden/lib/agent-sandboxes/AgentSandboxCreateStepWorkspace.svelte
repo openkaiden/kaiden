@@ -1,16 +1,23 @@
 <script lang="ts">
-import { faChevronDown, faFolder, faFolderOpen, faInfoCircle, faRocket } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faFolder, faInfoCircle, faPlus, faRocket } from '@fortawesome/free-solid-svg-icons';
 import { Button, Dropdown, Input } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import SandboxDescriptionField from '/@/kaiden/lib/agent-sandboxes/SandboxDescriptionField.svelte';
+import ProjectAddDialog from '/@/kaiden/lib/projects/ProjectAddDialog.svelte';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import type { GatewayInfo } from '/@api/openshell-gateway-info';
+import type { ProjectInfo } from '/@api/project-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import { agentSandboxValidator } from './agent-sandbox-validator';
 
 interface Props {
+  /** Name of the project the sandbox works on. */
+  projectName?: string;
+  /** Folder of the project, or of the template when it is not the folder of a project. */
   sourcePath: string;
+  onProjectChange: (project: ProjectInfo | undefined) => void;
   sessionName: string;
   gateways?: GatewayInfo[];
   selectedGateway?: string;
@@ -18,11 +25,11 @@ interface Props {
   nameManuallyEdited: boolean;
   descriptionOpen: boolean;
   projectOpen: boolean;
-  onBrowseSource: () => Promise<void>;
   configExists?: boolean;
   configAction?: 'merge' | 'replace';
   onStartAsIs?: () => void;
   startAsIsDisabled?: boolean;
+  /** Saved templates. */
   projects?: SandboxTemplateInfo[];
   selectedProjectId?: string;
   onProjectSelect?: (project: SandboxTemplateInfo | undefined) => void;
@@ -30,7 +37,9 @@ interface Props {
 }
 
 let {
-  sourcePath = $bindable(),
+  projectName,
+  sourcePath,
+  onProjectChange,
   sessionName = $bindable(),
   gateways = [],
   selectedGateway = $bindable(''),
@@ -38,7 +47,6 @@ let {
   nameManuallyEdited = $bindable(),
   descriptionOpen = $bindable(),
   projectOpen = $bindable(),
-  onBrowseSource,
   configExists = false,
   configAction = $bindable('merge'),
   onStartAsIs,
@@ -48,6 +56,22 @@ let {
   onProjectSelect,
   errors = {},
 }: Props = $props();
+
+let addingProject = $state(false);
+
+// a project name is never empty and has no slash, unlike the folder of a template
+let selectedOption = $derived(projectName ?? sourcePath);
+let projectOptions = $derived([
+  { value: '', label: 'No project' },
+  ...(!projectName && sourcePath ? [{ value: sourcePath, label: 'Folder of the template' }] : []),
+  ...$projectInfos.map(project => ({ value: project.name, label: project.displayName })),
+]);
+
+function onOptionChange(option: string): void {
+  if (option !== selectedOption) {
+    onProjectChange($projectInfos.find(project => project.name === option));
+  }
+}
 
 function markNameEdited(): void {
   nameManuallyEdited = true;
@@ -70,7 +94,7 @@ function getEffectiveWorkspaceName(name: string, path: string): string {
   return normalized.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
 }
 
-let effectiveName = $derived(getEffectiveWorkspaceName(sessionName, sourcePath));
+let effectiveName = $derived(getEffectiveWorkspaceName(sessionName, projectName ?? sourcePath));
 let nameToValidate = $derived(nameManuallyEdited ? sessionName.trim() : effectiveName);
 let sessionNameError = $derived(
   nameToValidate || nameManuallyEdited
@@ -82,7 +106,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
 
 <h2 class="text-lg font-semibold text-[var(--pd-modal-text)] mb-1">Sandbox</h2>
 <p class="text-sm text-[var(--pd-content-card-text)] opacity-60 mb-5">
-  Point to a local project folder, or leave it empty for a standalone sandbox.
+  Choose the project to work on, or no project for a standalone sandbox.
 </p>
 
 <div class="space-y-4">
@@ -103,20 +127,22 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
   {/if}
 
   <div>
-    <label for="workspace-source" class="block text-sm font-semibold text-[var(--pd-modal-text)] mb-2">
-      Project folder <span class="text-xs font-normal opacity-50">(optional)</span>
+    <label for="workspace-project" class="block text-sm font-semibold text-[var(--pd-modal-text)] mb-2">
+      Project
     </label>
     <div class="flex gap-2 items-stretch">
-      <Input
-        id="workspace-source"
-        bind:value={sourcePath}
-        placeholder="/path/to/project"
-        class="grow font-mono text-sm"
-      />
-      <Button onclick={onBrowseSource} aria-label="Browse for folder" icon={faFolderOpen} />
+      <Dropdown
+        id="workspace-project"
+        name="workspace-project"
+        class="w-full"
+        bind:value={(): string => selectedOption, onOptionChange}
+        options={projectOptions} />
+      <Button type="secondary" class="shrink-0" icon={faPlus} onclick={(): void => { addingProject = true; }}>
+        Add a project
+      </Button>
     </div>
-    <p class="text-xs text-[var(--pd-content-card-text)] opacity-50 mt-1.5">
-      Select a local directory, or leave empty for a standalone sandbox.
+    <p class="text-xs text-[var(--pd-content-card-text)] opacity-50 mt-1.5 truncate" class:font-mono={!!sourcePath}>
+      {sourcePath || 'A standalone sandbox, without a project folder.'}
     </p>
   </div>
 
@@ -222,7 +248,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
       {#if projectOpen}
         <div class="px-4 pb-4 space-y-3">
           <p class="text-xs text-[var(--pd-content-card-text)] opacity-60">
-            Load defaults from a template — path, skills, MCP, secrets, and access presets.
+            Load defaults from a template — skills, MCP, secrets, and access presets. Its folder is used when no project is selected.
           </p>
           <div role="listbox" aria-label="Template selection" class="space-y-2">
             <button
@@ -280,3 +306,7 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
     </div>
   {/if}
 </div>
+
+{#if addingProject}
+  <ProjectAddDialog onclose={(): void => { addingProject = false; }} onselect={onProjectChange} />
+{/if}

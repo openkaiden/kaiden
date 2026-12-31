@@ -51,8 +51,8 @@ export {
 export class AgentSandboxCreatePage extends BasePage {
   readonly heading: Locator;
   readonly sessionNameInput: Locator;
-  readonly workingDirInput: Locator;
-  readonly browseButton: Locator;
+  readonly projectDropdown: Locator;
+  readonly addProjectButton: Locator;
   readonly descriptionToggle: Locator;
   readonly descriptionInput: Locator;
   readonly agentSelector: Locator;
@@ -76,8 +76,8 @@ export class AgentSandboxCreatePage extends BasePage {
     super(page);
     this.heading = this.page.getByRole('heading', { name: 'Create Coding Agent Sandbox' });
     this.sessionNameInput = this.page.getByPlaceholder('e.g., front-refactor');
-    this.workingDirInput = this.page.getByPlaceholder('/path/to/project');
-    this.browseButton = this.page.getByLabel('Browse for folder');
+    this.projectDropdown = this.page.getByRole('button', { name: 'Project', exact: true });
+    this.addProjectButton = this.page.getByRole('button', { name: 'Add a project', exact: true });
     this.descriptionToggle = this.page.getByRole('button', { name: /Description/ });
     this.descriptionInput = this.page.getByRole('textbox', { name: 'Description' });
     this.agentSelector = this.page.getByRole('listbox', { name: 'Coding agent' });
@@ -105,10 +105,23 @@ export class AgentSandboxCreatePage extends BasePage {
     await expect(this.heading).toBeVisible({ timeout: TIMEOUTS.SHORT });
     // The wizard draft store persists currentStepIndex across mounts, so
     // re-opening the wizard may land on a non-first step. Reset to Sandbox.
-    if (!(await this.workingDirInput.isVisible())) {
+    if (!(await this.projectDropdown.isVisible())) {
       await this.getStepButton(WIZARD_STEP.SANDBOX).click();
     }
-    await expect(this.workingDirInput).toBeVisible({ timeout: TIMEOUTS.SHORT });
+    await expect(this.projectDropdown).toBeVisible({ timeout: TIMEOUTS.SHORT });
+  }
+
+  /** Adds an existing folder as a project, which selects it. */
+  async addProject(folder: string): Promise<void> {
+    // the sidebar may have a button with the same name
+    await this.addProjectButton.last().click();
+    const dialog = this.page.getByRole('dialog', { name: 'Add a project' });
+    await dialog.getByLabel('Folder', { exact: true }).fill(folder);
+    const confirmButton = dialog.getByRole('button', { name: 'Add project', exact: true });
+    await expect(confirmButton).toBeEnabled({ timeout: TIMEOUTS.SHORT });
+    await confirmButton.click();
+    await expect(dialog).not.toBeVisible({ timeout: TIMEOUTS.SHORT });
+    await expect(this.projectDropdown).not.toHaveText('No project');
   }
 
   getStepButton(step: WizardStep): Locator {

@@ -12,6 +12,7 @@ import {
   isSandboxTransitioning,
   startOrStopSandbox,
 } from '/@/kaiden/lib/agent-sandboxes/sandbox-utils';
+import SandboxMenu from '/@/kaiden/lib/agent-sandboxes/SandboxMenu.svelte';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
 import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import DetailsPage from '/@/lib/ui/DetailsPage.svelte';
@@ -142,6 +143,9 @@ function handleRemove(): void {
       title="Remove Sandbox"
       onClick={handleRemove}
       icon={faTrash} />
+    {#if workspaceSummary}
+      <SandboxMenu sandbox={workspaceSummary} />
+    {/if}
   {/snippet}
   {#snippet tabsSnippet()}
     <Tab title="Overview" selected={isTabSelected($router.path, 'overview')} url={getTabUrl($router.path, 'overview')} />

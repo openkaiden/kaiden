@@ -24,17 +24,20 @@ import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IPCHandle } from '/@/plugin/api.js';
 import { LegacyDirectories } from '/@/plugin/directories-legacy.js';
+import { SandboxTemplateManager } from '/@/plugin/sandbox-template/sandbox-template-manager.js';
 import { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import { AtomicFileWriter } from '/@/plugin/util/atomic-file-writer.js';
 import { AtomicFileWriterFactory } from '/@/plugin/util/atomic-file-writer-factory.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import type { ProjectInfo } from '/@api/project-info.js';
+import type { ProjectInfo, ProjectStartShortcutCreateOptions } from '/@api/project-info.js';
+import { ProjectValidator } from '/@api/project-validator.js';
 
 import { ProjectManager } from './project-manager.js';
 
 vi.mock(import('node:fs/promises'));
 vi.mock(import('/@/plugin/directories-legacy.js'));
+vi.mock(import('/@/plugin/sandbox-template/sandbox-template-manager.js'));
 vi.mock(import('/@/plugin/tasks/notification-registry.js'));
 vi.mock(import('/@/plugin/util/atomic-file-writer.js'));
 vi.mock(import('/@/plugin/util/atomic-file-writer-factory.js'));
@@ -48,6 +51,8 @@ const apiSender: ApiSenderType = { send: vi.fn(), receive: vi.fn() };
 const ipcHandle: IPCHandle = vi.fn();
 const directories = new LegacyDirectories();
 const notificationRegistry = new NotificationRegistry(apiSender, {} as TaskManager);
+
+const sandboxTemplateManager: SandboxTemplateManager = Object.create(SandboxTemplateManager.prototype);
 
 const writerFactory = new AtomicFileWriterFactory();
 let writer: AtomicFileWriter;
@@ -65,7 +70,15 @@ async function createManager(content?: string): Promise<ProjectManager> {
   } else {
     vi.mocked(readFile).mockResolvedValue(content);
   }
-  const manager = new ProjectManager(apiSender, ipcHandle, directories, writerFactory, notificationRegistry);
+  const manager = new ProjectManager(
+    apiSender,
+    ipcHandle,
+    directories,
+    writerFactory,
+    notificationRegistry,
+    new ProjectValidator(),
+    sandboxTemplateManager,
+  );
   await manager.init();
   return manager;
 }
@@ -141,7 +154,15 @@ describe('init', () => {
 
   test('keeps a file that cannot be read and refuses changes', async () => {
     vi.mocked(readFile).mockRejectedValue(new Error('too many open files'));
-    const manager = new ProjectManager(apiSender, ipcHandle, directories, writerFactory, notificationRegistry);
+    const manager = new ProjectManager(
+      apiSender,
+      ipcHandle,
+      directories,
+      writerFactory,
+      notificationRegistry,
+      new ProjectValidator(),
+      sandboxTemplateManager,
+    );
 
     await manager.init();
 
@@ -154,7 +175,15 @@ describe('init', () => {
     expectUnchanged(manager, []);
   });
 
-  test.each(['list', 'get', 'create', 'update', 'remove'])('registers the %s IPC handler', async action => {
+  test.each([
+    'list',
+    'get',
+    'analyze-folder',
+    'create',
+    'update',
+    'add-start-shortcut',
+    'remove',
+  ])('registers the %s IPC handler', async action => {
     await createManager();
 
     expect(ipcHandle).toHaveBeenCalledWith(`project-manager:${action}`, expect.any(Function));
@@ -331,6 +360,52 @@ describe('create', () => {
   });
 });
 
+describe('analyzeFolder', () => {
+  const git = { gitRepository: 'https://github.com/acme/api.git', gitBranch: 'main' };
+
+  beforeEach(() => {
+    vi.mocked(sandboxTemplateManager.analyze).mockResolvedValue({ name: 'Unused', folder: 'unused', ...git });
+  });
+
+  test('returns the resolved folder and its git details', async () => {
+    vi.mocked(realpath).mockResolvedValue(WEB_PATH);
+    const manager = await createManager(JSON.stringify([api]));
+
+    const analysis = await manager.analyzeFolder('~/link-to-web');
+
+    expect(realpath).toHaveBeenCalledWith(join(homedir(), 'link-to-web'));
+    expect(sandboxTemplateManager.analyze).toHaveBeenCalledWith(WEB_PATH);
+    expect(analysis).toEqual({ path: WEB_PATH, project: undefined, ...git });
+  });
+
+  test('finds the project that already uses the folder behind a link', async () => {
+    vi.mocked(realpath).mockResolvedValue(API_PATH);
+    const manager = await createManager(JSON.stringify([web, api]));
+
+    const analysis = await manager.analyzeFolder(resolve('/code/link-to-api'));
+
+    expect(analysis.project).toEqual(api);
+  });
+
+  test.each([
+    { path: 'relative/path', message: 'Project path must be absolute' },
+    { path: '//server/share', message: 'Project path cannot be a network path' },
+  ])('rejects $path like create does', async ({ path, message }) => {
+    const manager = await createManager();
+
+    await expect(manager.analyzeFolder(path)).rejects.toThrow(message);
+
+    expect(sandboxTemplateManager.analyze).not.toHaveBeenCalled();
+  });
+
+  test('rejects a file', async () => {
+    vi.mocked(stat, { partial: true }).mockResolvedValue({ isDirectory: () => false });
+    const manager = await createManager();
+
+    await expect(manager.analyzeFolder(API_PATH)).rejects.toThrow('Project path is not a folder');
+  });
+});
+
 describe('malformed IPC payloads', () => {
   async function invoke(action: string, ...args: unknown[]): Promise<unknown> {
     const listener = vi.mocked(ipcHandle).mock.calls.find(([channel]) => channel === `project-manager:${action}`)?.[1];
@@ -362,6 +437,26 @@ describe('malformed IPC payloads', () => {
     await expect(invoke('update', 'api', options)).rejects.toThrow(message);
 
     expectUnchanged(manager, [api]);
+  });
+
+  test.each([
+    { options: undefined, message: 'Invalid start shortcut' },
+    { options: { template: ['t'], agent: 'claude', model: 'm' }, message: 'Shortcut template must be a string' },
+    { options: { template: '', agent: 'claude', model: 'm' }, message: 'Shortcut template cannot be empty' },
+    { options: { template: 't', agent: '', model: 'm' }, message: 'Shortcut agent cannot be empty' },
+    { options: { template: 't', agent: 'claude' }, message: 'Shortcut model must be a string' },
+  ])('add-start-shortcut rejects $options', async ({ options, message }) => {
+    const manager = await createManager(JSON.stringify([api]));
+
+    await expect(invoke('add-start-shortcut', 'api', options)).rejects.toThrow(message);
+
+    expectUnchanged(manager, [api]);
+  });
+
+  test('analyze-folder rejects a path that is not a string', async () => {
+    await createManager();
+
+    await expect(invoke('analyze-folder', [API_PATH])).rejects.toThrow('Project path must be a string');
   });
 
   test.each(['get', 'update', 'remove'])('%s rejects a name that is not a string', async action => {
@@ -438,6 +533,71 @@ describe('update', () => {
   });
 });
 
+describe('addStartShortcut', () => {
+  const claude: ProjectStartShortcutCreateOptions = {
+    template: 'feature',
+    agent: 'claude',
+    model: 'anthropic::sonnet::',
+  };
+  const goose: ProjectStartShortcutCreateOptions = { ...claude, agent: 'goose' };
+
+  test('persists the shortcuts across restarts and notifies', async () => {
+    const manager = await createManager(JSON.stringify([api, web]));
+
+    const updated = await manager.addStartShortcut('api', claude);
+
+    expect(updated).toEqual({ ...api, startShortcuts: [{ ...claude, id: expect.any(String) }] });
+    expect(apiSender.send).toHaveBeenCalledWith('project-update');
+    const restarted = await createManager(persistedContent());
+    expect(restarted.list()).toEqual([updated, web]);
+  });
+
+  test('adds a shortcut after the existing ones, with its own id', async () => {
+    const manager = await createManager(JSON.stringify([api]));
+
+    await manager.addStartShortcut('api', claude);
+    const { startShortcuts } = await manager.addStartShortcut('api', goose);
+
+    expect(startShortcuts).toEqual([expect.objectContaining(claude), expect.objectContaining(goose)]);
+    expect(new Set(startShortcuts?.map(shortcut => shortcut.id)).size).toBe(2);
+  });
+
+  test('does not add the same shortcut twice', async () => {
+    const existing: ProjectInfo = { ...api, startShortcuts: [{ ...claude, id: '1' }] };
+    const manager = await createManager(JSON.stringify([existing]));
+
+    expect(await manager.addStartShortcut('api', claude)).toEqual(existing);
+
+    expectUnchanged(manager, [existing]);
+  });
+
+  test('keeps the shortcuts when the project is updated', async () => {
+    const existing: ProjectInfo = { ...api, startShortcuts: [{ ...claude, id: '1' }] };
+    const manager = await createManager(JSON.stringify([existing]));
+
+    expect(await manager.update('api', { displayName: 'Renamed' })).toEqual({ ...existing, displayName: 'Renamed' });
+  });
+
+  test('rejects an unknown template', async () => {
+    vi.mocked(sandboxTemplateManager.get).mockImplementation(() => {
+      throw new Error('Sandbox template "feature" not found');
+    });
+    const manager = await createManager(JSON.stringify([api]));
+
+    await expect(manager.addStartShortcut('api', claude)).rejects.toThrow('Sandbox template "feature" not found');
+
+    expectUnchanged(manager, [api]);
+  });
+
+  test('rejects an unknown project', async () => {
+    const manager = await createManager(JSON.stringify([api]));
+
+    await expect(manager.addStartShortcut('unknown', claude)).rejects.toThrow('Project "unknown" not found');
+
+    expectUnchanged(manager, [api]);
+  });
+});
+
 test('remove persists across restarts and notifies', async () => {
   const manager = await createManager(JSON.stringify([api, web]));
 
@@ -457,6 +617,11 @@ describe('when the file cannot be written', () => {
     {
       action: 'update',
       change: (manager: ProjectManager): Promise<unknown> => manager.update('api', { displayName: 'Renamed' }),
+    },
+    {
+      action: 'addStartShortcut',
+      change: (manager: ProjectManager): Promise<unknown> =>
+        manager.addStartShortcut('api', { template: 'feature', agent: 'claude', model: 'anthropic::sonnet::' }),
     },
     { action: 'remove', change: (manager: ProjectManager): Promise<unknown> => manager.remove('api') },
   ];

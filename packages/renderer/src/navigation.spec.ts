@@ -332,3 +332,9 @@ test(`Test navigationHandle for ${NavigationPage.SKILL_CREATE}`, () => {
 
   expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/preferences/skills/create');
 });
+
+test(`Test navigationHandle for ${NavigationPage.PROJECT_DETAILS}`, () => {
+  handleNavigation({ page: NavigationPage.PROJECT_DETAILS, parameters: { name: 'my-project' } });
+
+  expect(vi.mocked(router.goto)).toHaveBeenCalledWith('/projects/my-project');
+});

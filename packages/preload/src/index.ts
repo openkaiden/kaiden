@@ -138,7 +138,13 @@ import type {
 } from '/@api/openshell-gateway-info';
 import type { V1Route } from '/@api/openshift-types';
 import type { PodCreateOptions, PodInfo, PodInspectInfo } from '/@api/pod-info';
-import type { ProjectCreateOptions, ProjectInfo, ProjectUpdateOptions } from '/@api/project-info';
+import type {
+  ProjectCreateOptions,
+  ProjectFolderAnalysis,
+  ProjectInfo,
+  ProjectStartShortcutCreateOptions,
+  ProjectUpdateOptions,
+} from '/@api/project-info';
 import type {
   PreflightCheckEvent,
   PreflightChecksCallback,
@@ -644,6 +650,10 @@ export function initExposure(): void {
     return ipcInvoke('project-manager:get', name);
   });
 
+  contextBridge.exposeInMainWorld('analyzeProjectFolder', async (path: string): Promise<ProjectFolderAnalysis> => {
+    return ipcInvoke('project-manager:analyze-folder', path);
+  });
+
   contextBridge.exposeInMainWorld('createProject', async (options: ProjectCreateOptions): Promise<ProjectInfo> => {
     return ipcInvoke('project-manager:create', options);
   });
@@ -652,6 +662,13 @@ export function initExposure(): void {
     'updateProject',
     async (name: string, options: ProjectUpdateOptions): Promise<ProjectInfo> => {
       return ipcInvoke('project-manager:update', name, options);
+    },
+  );
+
+  contextBridge.exposeInMainWorld(
+    'addProjectStartShortcut',
+    async (name: string, options: ProjectStartShortcutCreateOptions): Promise<ProjectInfo> => {
+      return ipcInvoke('project-manager:add-start-shortcut', name, options);
     },
   );
 

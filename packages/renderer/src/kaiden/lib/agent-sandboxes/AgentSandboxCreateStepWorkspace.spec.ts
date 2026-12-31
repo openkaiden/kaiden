@@ -21,7 +21,12 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { projectInfos } from '/@/kaiden/stores/projects';
+import type { ProjectInfo } from '/@api/project-info';
+
 import AgentSandboxCreateStepWorkspace from './AgentSandboxCreateStepWorkspace.svelte';
+
+const api: ProjectInfo = { name: 'api', displayName: 'My API', path: '/code/api' };
 
 const defaultProps = {
   sourcePath: '',
@@ -30,12 +35,13 @@ const defaultProps = {
   nameManuallyEdited: false,
   descriptionOpen: false,
   projectOpen: false,
-  onBrowseSource: vi.fn(),
+  onProjectChange: vi.fn(),
 };
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.resetAllMocks();
+  projectInfos.set([{ name: 'web', displayName: 'Web', path: '/code/web' }, api]);
 });
 
 test('Expect step heading is displayed', () => {
@@ -47,14 +53,7 @@ test('Expect step heading is displayed', () => {
 test('Expect step description is displayed', () => {
   render(AgentSandboxCreateStepWorkspace, defaultProps);
 
-  expect(screen.getByText(/Point to a local project folder/)).toBeInTheDocument();
-});
-
-test('Expect project folder label and input are rendered', () => {
-  render(AgentSandboxCreateStepWorkspace, defaultProps);
-
-  expect(screen.getByText(/Project folder/)).toBeInTheDocument();
-  expect(screen.getByPlaceholderText('/path/to/project')).toBeInTheDocument();
+  expect(screen.getByText(/Choose the project to work on/)).toBeInTheDocument();
 });
 
 test('Expect sandbox name input is rendered', () => {
@@ -110,19 +109,40 @@ test('Expect description hides character counter when empty', () => {
   expect(screen.queryByText(/\/500/)).not.toBeInTheDocument();
 });
 
-test('Expect browse button calls onBrowseSource', async () => {
-  const onBrowseSource = vi.fn();
-  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, onBrowseSource });
+test('lists the projects in the order of the sidebar, after No project', async () => {
+  render(AgentSandboxCreateStepWorkspace, defaultProps);
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Browse for folder' }));
+  const picker = screen.getByRole('button', { name: 'Project' });
+  expect(picker).toHaveTextContent('No project');
+  await fireEvent.click(picker);
 
-  expect(onBrowseSource).toHaveBeenCalledOnce();
+  const options = screen.getAllByRole('button', { name: /^(No project|Folder of the template|Web|My API)$/ });
+  expect(options.map(option => option.textContent?.trim())).toEqual(['No project', 'Web', 'My API']);
 });
 
-test('Expect source input renders initial value', () => {
-  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, sourcePath: '/home/user/project' });
+test('reports the selected project, then no project', async () => {
+  const { rerender } = render(AgentSandboxCreateStepWorkspace, defaultProps);
+  await fireEvent.click(screen.getByRole('button', { name: 'Project' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'My API' }));
+  expect(defaultProps.onProjectChange).toHaveBeenLastCalledWith(api);
 
-  expect((screen.getByPlaceholderText('/path/to/project') as HTMLInputElement).value).toBe('/home/user/project');
+  await rerender({ projectName: api.name, sourcePath: api.path });
+  expect(screen.getByText('/code/api')).toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Project' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'No project' }));
+  expect(defaultProps.onProjectChange).toHaveBeenLastCalledWith(undefined);
+});
+
+test('shows the folder of a template that is not a project', async () => {
+  render(AgentSandboxCreateStepWorkspace, { ...defaultProps, sourcePath: '/code/other' });
+
+  const picker = screen.getByRole('button', { name: 'Project' });
+  expect(picker).toHaveTextContent('Folder of the template');
+  expect(screen.getByText('/code/other')).toBeInTheDocument();
+
+  await fireEvent.click(picker);
+  await fireEvent.click(screen.getByRole('button', { name: 'Folder of the template' }));
+  expect(defaultProps.onProjectChange).not.toHaveBeenCalled();
 });
 
 test('Expect sandbox name input renders initial value', () => {

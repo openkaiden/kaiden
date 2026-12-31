@@ -16,7 +16,9 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, workerTest as test } from '/@/fixtures/electron-app';
@@ -86,14 +88,19 @@ test.describe('Sandboxes page - initial state', { tag: '@smoke' }, () => {
 test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
   const testSandbox = {
     name: 'test-sandbox',
-    workingDir: '/tmp/test-project',
     description: 'A test sandbox',
   };
+  let projectFolder: string;
 
   test.beforeEach(async ({ page, navigationBar }) => {
+    projectFolder = await mkdtemp(join(tmpdir(), 'kdn-e2e-'));
     await waitForNavigationReady(page);
     await navigationBar.ensureExtensionsRunning();
     await navigationBar.navigateToSandboxesPage();
+  });
+
+  test.afterEach(async () => {
+    await rm(projectFolder, { recursive: true, force: true });
   });
 
   test('[SBX-WIZ-01] Opens with form, stepper and Continue disabled', async ({ agentSandboxesPage }) => {
@@ -101,8 +108,8 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
 
     await expect(createPage.heading).toBeVisible();
     await expect(createPage.sessionNameInput).toBeVisible();
-    await expect(createPage.workingDirInput).toBeVisible();
-    await expect(createPage.browseButton).toBeVisible();
+    await expect(createPage.projectDropdown).toHaveText('No project');
+    await expect(createPage.addProjectButton.last()).toBeVisible();
     await expect(createPage.continueButton).toBeDisabled();
     await expect(createPage.cancelButton).toBeEnabled();
     await expect(createPage.backButton).not.toBeVisible();
@@ -118,18 +125,18 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.sessionNameInput.fill(testSandbox.name);
-    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.addProject(projectFolder);
     await createPage.fillDescription(testSandbox.description);
 
     await expect(createPage.sessionNameInput).toHaveValue(testSandbox.name);
-    await expect(createPage.workingDirInput).toHaveValue(testSandbox.workingDir);
+    await expect(createPage.projectDropdown).toContainText('kdn-e2e-');
     await expect(createPage.descriptionInput).toHaveValue(testSandbox.description);
   });
 
   test('[SBX-WIZ-03] Displays all coding agents and allows selection', async ({ agentSandboxesPage }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill('/tmp/test');
+    await createPage.sessionNameInput.fill('test');
     await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
 
     await expect(createPage.agentSelector).toBeVisible();
@@ -142,7 +149,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
   test('[SBX-WIZ-04] Shows summary and collapsed Customize section', async ({ agentSandboxesPage }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill('/tmp/test');
+    await createPage.sessionNameInput.fill('test');
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
 
     await expect(createPage.toolsSummary).toBeVisible();
@@ -152,7 +159,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
   test('[SBX-WIZ-05] Shows custom path inputs only for Custom Paths access level', async ({ agentSandboxesPage }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.sessionNameInput.fill(testSandbox.name);
     await createPage.navigateToStep(WIZARD_STEP.FILE_SYSTEM, completeAgentModelStep);
 
     await expect(createPage.fileAccessHeading).toBeVisible();
@@ -171,7 +178,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
   test('[SBX-WIZ-06] Replaces Continue with Start Sandbox button on last step', async ({ agentSandboxesPage }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.sessionNameInput.fill(testSandbox.name);
     await createPage.navigateToStep(WIZARD_STEP.NETWORKING, completeAgentModelStep);
 
     await expect(createPage.submitButton).toBeVisible();
@@ -183,7 +190,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
   test('[SBX-WIZ-07] Back returns to previous step', async ({ agentSandboxesPage }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill('/tmp/test');
+    await createPage.sessionNameInput.fill('test');
     await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
     await createPage.expectStepActive(WIZARD_STEP.AGENT_MODEL);
 
@@ -197,7 +204,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
     await expect(agentSandboxesPage.heading).toBeVisible();
   });
 
-  test('[SBX-WIZ-09] Use-defaults enables after folder is set and model is available', async ({
+  test('[SBX-WIZ-09] Use-defaults enables after a project is selected and model is available', async ({
     agentSandboxesPage,
   }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
@@ -205,7 +212,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
     await expect(createPage.continueButton).toBeDisabled();
     await expect(createPage.useDefaultsButton).toBeDisabled();
 
-    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.addProject(projectFolder);
 
     await expect(createPage.continueButton).toBeEnabled();
 
@@ -221,7 +228,7 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.sessionNameInput.fill(testSandbox.name);
-    await createPage.workingDirInput.fill(testSandbox.workingDir);
+    await createPage.addProject(projectFolder);
     await createPage.fillDescription(testSandbox.description);
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
     await createPage.continueToStep(WIZARD_STEP.FILE_SYSTEM);
@@ -234,16 +241,14 @@ test.describe('Sandboxes page - create wizard', { tag: '@smoke' }, () => {
   });
 });
 
-test.describe('Sandboxes page - create wizard without project folder', { tag: '@smoke' }, () => {
+test.describe('Sandboxes page - create wizard without project', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ page, navigationBar }) => {
     await waitForNavigationReady(page);
     await navigationBar.ensureExtensionsRunning();
     await navigationBar.navigateToSandboxesPage();
   });
 
-  test('[SBX-NOFOLDER-01] Completes full wizard navigation without a project folder', async ({
-    agentSandboxesPage,
-  }) => {
+  test('[SBX-NOFOLDER-01] Completes full wizard navigation without a project', async ({ agentSandboxesPage }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.sessionNameInput.fill('no-folder-sandbox');
@@ -254,7 +259,7 @@ test.describe('Sandboxes page - create wizard without project folder', { tag: '@
     await expect(createPage.continueButton).not.toBeVisible();
   });
 
-  test('[SBX-NOFOLDER-02] Use-defaults enables with session name and model but no folder', async ({
+  test('[SBX-NOFOLDER-02] Use-defaults enables with session name and model but no project', async ({
     agentSandboxesPage,
   }) => {
     const createPage = await agentSandboxesPage.openCreatePage();
@@ -297,7 +302,7 @@ test.describe('Sandboxes page - skills integration', { tag: '@smoke' }, () => {
     await navigationBar.navigateToSandboxesPage();
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill('/tmp/test');
+    await createPage.sessionNameInput.fill('test');
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
     await createPage.expandCustomize();
 
@@ -335,7 +340,7 @@ test.describe('Sandboxes page - MCP integration', { tag: '@smoke' }, () => {
     await navigationBar.navigateToSandboxesPage();
     const createPage = await agentSandboxesPage.openCreatePage();
 
-    await createPage.workingDirInput.fill('/tmp/test');
+    await createPage.sessionNameInput.fill('test');
     await createPage.navigateToStep(WIZARD_STEP.TOOLS_SECRETS, completeAgentModelStep);
     await createPage.expandCustomize();
 

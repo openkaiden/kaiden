@@ -72,7 +72,7 @@ export interface SandboxLifecycleConfig {
   sandbox?: SandboxPolicyOptions;
   /** When false, caller owns create/delete (sandbox matrix agent scope). Default true. */
   manageResource?: boolean;
-  /** When true, creates the sandbox without a project folder (sourcePath left empty). */
+  /** When true, creates the sandbox without a project. */
   noProjectFolder?: boolean;
 }
 
@@ -218,8 +218,8 @@ export function registerSandboxLifecycleTests(
     const createPage = await agentSandboxesPage.openCreatePage();
 
     await createPage.sessionNameInput.fill(config.sandboxName);
-    if (!config.noProjectFolder) {
-      await createPage.workingDirInput.fill(workingDir!);
+    if (workingDir) {
+      await createPage.addProject(workingDir);
     }
     await createPage.continueToStep(WIZARD_STEP.AGENT_MODEL);
 

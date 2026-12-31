@@ -1,15 +1,17 @@
 <script lang="ts">
 import { faLock } from '@fortawesome/free-solid-svg-icons';
-import { Button } from '@podman-desktop/ui-svelte';
+import { Button, Checkbox } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 import { onMount, untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
+import { getStartShortcutLabel } from '/@/kaiden/lib/projects/start-shortcuts';
 import { addons } from '/@/kaiden/stores/addons';
 import {
   applyProjectToDraft,
   resetDraft,
+  selectProject,
   wizard,
   WORKSPACE_REGISTRY_HOSTS,
 } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
@@ -20,6 +22,7 @@ import { disabledModels, isModelEnabled, modelKey } from '/@/kaiden/stores/model
 import { catalogModels } from '/@/kaiden/stores/models';
 import { openshellGateways } from '/@/kaiden/stores/openshell-gateways';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
@@ -34,6 +37,7 @@ import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
 import type { DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
+import type { ProjectStartShortcutCreateOptions } from '/@api/project-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import { AddonUtils } from './addon-utils';
@@ -66,7 +70,9 @@ const wizardSteps = [
 
 function clearProject(): void {
   wizard.draft.selectedProjectId = undefined;
-  wizard.draft.sourcePath = '';
+  if (wizard.draft.folderFromTemplate) {
+    selectProject(undefined);
+  }
   wizard.draft.sessionName = '';
   wizard.draft.nameManuallyEdited = false;
   wizard.draft.selectedSkillIds = $skillInfos.filter(s => s.enabled).map(s => s.name);
@@ -133,8 +139,9 @@ onMount(async () => {
   defaultSettings = await window.getConfigurationValue<DefaultSandboxSettings>('onboarding.defaultWorkspaceSettings');
 
   if (!wizard.draft.initialized) {
-    const defaultAgent = defaultSettings?.defaultAgent;
-    if (defaultAgent && $agentInfos.some(a => a.id === defaultAgent)) {
+    const isKnownAgent = (id: string | undefined): boolean => $agentInfos.some(a => a.id === id);
+    const defaultAgent = [wizard.draft.preselectedAgent, defaultSettings?.defaultAgent].find(isKnownAgent);
+    if (defaultAgent) {
       wizard.draft.selectedAgent = defaultAgent;
     }
 
@@ -183,19 +190,24 @@ $effect.pre(() => {
   wizard.draft.selectedGateway = activeGateway?.name ?? (gateways.length === 1 ? (gateways[0]?.name ?? '') : '');
 });
 
-function getDefaultSessionName(path: string): string {
-  const normalized = path.trim().replace(/[\\/]+$/, '');
+function getDefaultSessionName(draft: { projectName?: string; sourcePath: string }): string {
+  if (draft.projectName) return draft.projectName;
+  const normalized = draft.sourcePath.trim().replace(/[\\/]+$/, '');
   return normalized.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
 }
 
 function getEffectiveWorkspaceName(): string {
   const trimmed = wizard.draft.sessionName.trim();
   if (wizard.draft.nameManuallyEdited) return trimmed;
-  return trimmed || getDefaultSessionName(wizard.draft.sourcePath);
+  return trimmed || getDefaultSessionName(wizard.draft);
 }
 
-function getEffectiveWorkspaceNameFromSnapshot(draft: { sessionName: string; sourcePath: string }): string {
-  return draft.sessionName.trim() || getDefaultSessionName(draft.sourcePath);
+function getEffectiveWorkspaceNameFromSnapshot(draft: {
+  sessionName: string;
+  projectName?: string;
+  sourcePath: string;
+}): string {
+  return draft.sessionName.trim() || getDefaultSessionName(draft);
 }
 
 function isWorkspaceNameValid(): boolean {
@@ -208,7 +220,7 @@ $effect(() => {
   const pathChanged = currentPath !== previousSourcePath;
   previousSourcePath = currentPath;
   if (wizard.draft.nameManuallyEdited && !(pathChanged && !wizard.draft.sessionName.trim())) return;
-  const last = getDefaultSessionName(currentPath);
+  const last = getDefaultSessionName(wizard.draft);
   if (!last) return;
   wizard.draft.nameManuallyEdited = false;
   wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(last);
@@ -353,24 +365,6 @@ async function handleBrowseCustomPath(index: number): Promise<void> {
   }
 }
 
-async function handleBrowseSource(): Promise<void> {
-  try {
-    const result = await window.openDialog({ title: 'Select a working directory', selectors: ['openDirectory'] });
-    const selected = result?.[0];
-    if (selected) {
-      wizard.draft.sourcePath = selected;
-      if (!wizard.draft.nameManuallyEdited) {
-        const lastSegment = getDefaultSessionName(selected);
-        if (lastSegment) wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(lastSegment);
-      }
-    }
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    error = message;
-    toast.error(`Failed to browse for directory: ${message}`);
-  }
-}
-
 function cancel(): void {
   resetDraft();
   handleNavigation({ page: NavigationPage.AGENT_SANDBOXES });
@@ -426,6 +420,34 @@ function buildMountsFrom(fileAccess: string, mounts: CustomMount[]): AgentSandbo
   return filtered.length > 0 ? filtered : undefined;
 }
 
+// a shortcut is saved on a project and named after its template: it needs both
+let shortcutProject = $derived(
+  wizard.draft.selectedProjectId ? $projectInfos.find(p => p.name === wizard.draft.projectName) : undefined,
+);
+let addToStartButton = $derived(wizard.draft.addToStartButton ?? !shortcutProject?.startShortcuts?.length);
+
+interface StartShortcutToSave {
+  project: string;
+  options: ProjectStartShortcutCreateOptions;
+}
+
+function getStartShortcutToSave(): StartShortcutToSave | undefined {
+  const { selectedProjectId: template, selectedAgent: agent, selectedModel: model } = wizard.draft;
+  if (!addToStartButton || !shortcutProject || !template || !model) return undefined;
+  return { project: shortcutProject.name, options: { template, agent, model: getModelId(model) } };
+}
+
+/** The sandbox is created: a failure is reported but is not the one of the creation. */
+async function saveStartShortcut(shortcut: StartShortcutToSave | undefined): Promise<void> {
+  if (!shortcut) return;
+  try {
+    await window.addProjectStartShortcut(shortcut.project, shortcut.options);
+  } catch (err: unknown) {
+    console.error(`Failed to add a start shortcut to project "${shortcut.project}"`, err);
+    toast.error(`Failed to add to the Start button: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 function startAsIs(): void {
   if (
     !wizard.draft.selectedGateway ||
@@ -437,10 +459,12 @@ function startAsIs(): void {
   }
 
   const draftSnapshot = $state.snapshot(wizard.draft);
+  const startShortcut = getStartShortcutToSave();
 
   window
     .createAgentSandbox({
-      sourcePath: draftSnapshot.sourcePath.trim() || undefined,
+      project: draftSnapshot.projectName,
+      sourcePath: draftSnapshot.projectName ? undefined : draftSnapshot.sourcePath.trim() || undefined,
       agent: draftSnapshot.selectedAgent,
       image: draftSnapshot.customImage.trim() || undefined,
       model: getModelId(draftSnapshot.selectedModel!),
@@ -450,7 +474,10 @@ function startAsIs(): void {
       template: draftSnapshot.selectedProjectId,
       addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
-    .then(() => resetDraft())
+    .then(() => {
+      resetDraft();
+      return saveStartShortcut(startShortcut);
+    })
     .catch((err: unknown) => {
       console.error('Failed to create agent sandbox (as-is)', err);
       window
@@ -477,6 +504,7 @@ function startWorkspace(): void {
   }
 
   const draftSnapshot = $state.snapshot(wizard.draft);
+  const startShortcut = getStartShortcutToSave();
 
   const selectedSkillPaths = $skillInfos.filter(s => draftSnapshot.selectedSkillIds.includes(s.name)).map(s => s.path);
   const network = mapNetworkSelection(
@@ -501,7 +529,8 @@ function startWorkspace(): void {
 
   window
     .createAgentSandbox({
-      sourcePath: draftSnapshot.sourcePath.trim() || undefined,
+      project: draftSnapshot.projectName,
+      sourcePath: draftSnapshot.projectName ? undefined : draftSnapshot.sourcePath.trim() || undefined,
       agent: draftSnapshot.selectedAgent,
       image: draftSnapshot.customImage.trim() || undefined,
       model: getModelId(draftSnapshot.selectedModel!),
@@ -525,7 +554,10 @@ function startWorkspace(): void {
       template: draftSnapshot.selectedProjectId,
       addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
-    .then(() => resetDraft())
+    .then(() => {
+      resetDraft();
+      return saveStartShortcut(startShortcut);
+    })
     .catch((err: unknown) => {
       console.error('Failed to create agent sandbox', err);
       window
@@ -565,7 +597,9 @@ function startWorkspace(): void {
           <div class="rounded-xl border border-[var(--pd-content-card-border)] bg-[var(--pd-content-card-inset-bg)] p-6">
             {#if currentStepId === 'workspace'}
               <AgentSandboxCreateStepWorkspace
-                bind:sourcePath={wizard.draft.sourcePath}
+                projectName={wizard.draft.projectName}
+                sourcePath={wizard.draft.sourcePath}
+                onProjectChange={selectProject}
                 bind:sessionName={wizard.draft.sessionName}
                 gateways={[...reachableGateways]}
                 bind:selectedGateway={wizard.draft.selectedGateway}
@@ -573,7 +607,6 @@ function startWorkspace(): void {
                 bind:nameManuallyEdited={wizard.draft.nameManuallyEdited}
                 bind:descriptionOpen={wizard.draft.descriptionOpen}
                 bind:projectOpen={wizard.draft.projectOpen}
-                onBrowseSource={handleBrowseSource}
                 configExists={wizard.draft.configExists}
                 bind:configAction={wizard.draft.configAction}
                 onStartAsIs={startAsIs}
@@ -617,6 +650,20 @@ function startWorkspace(): void {
 
           {#if error}
             <div class="text-sm text-red-400 bg-red-900/20 rounded-lg p-3">{error}</div>
+          {/if}
+
+          {#if shortcutProject && wizard.draft.selectedProjectId}
+            <div class="flex flex-col gap-1 text-sm text-(--pd-content-card-text)">
+              <Checkbox bind:checked={(): boolean => addToStartButton, (checked): void => { wizard.draft.addToStartButton = checked; }}>
+                <span>Add to the Start button of <strong>{shortcutProject.displayName}</strong></span>
+              </Checkbox>
+              {#if addToStartButton}
+                <p class="pl-5 text-xs opacity-70">
+                  Listed as <strong>{getStartShortcutLabel({ template: wizard.draft.selectedProjectId }, $sandboxTemplateInfos)}</strong>.
+                  Next time: one click, with the settings of the template, this agent and this model.
+                </p>
+              {/if}
+            </div>
           {/if}
 
           <!-- Footer actions -->
