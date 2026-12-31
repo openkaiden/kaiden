@@ -22,25 +22,35 @@ import { agentSandboxValidator } from '/@/kaiden/lib/agent-sandboxes/agent-sandb
 import type { CustomMount } from '/@/kaiden/lib/agent-sandboxes/AgentSandboxCreateStepFileSystem.svelte';
 import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
 import type { NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { ModelInfo } from '/@api/model-registry-info';
+import type { ProjectInfo } from '/@api/project-info';
 import type { FilesystemConfiguration, SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 export const WORKSPACE_REGISTRY_HOSTS = ['registry.npmjs.org', 'pypi.python.org'];
 
-interface WorkspaceCreateDraft {
+export interface WorkspaceCreateDraft {
   currentStepIndex: number;
+  /** Identifier of the template. */
   selectedProjectId: string | undefined;
   selectedGateway: string;
+  /** Name of the project the sandbox works on. */
+  projectName: string | undefined;
+  /** Folder of the project, or of the template when it is not the folder of a project. */
   sourcePath: string;
+  /** Whether the project and the folder come from the template instead of the user. */
+  folderFromTemplate: boolean;
   sessionName: string;
   description: string;
   configExists: boolean;
   configAction: 'merge' | 'replace';
   selectedAgent: string;
+  /** Agent to select instead of the default one when the wizard opens. */
+  preselectedAgent: string | undefined;
   selectedModel: ModelInfo | undefined;
   selectedFileAccess: string;
   selectedNetwork: string;
@@ -57,20 +67,25 @@ interface WorkspaceCreateDraft {
   selectedAddonIds: string[];
   customImage: string;
   customImageFieldOpen: boolean;
+  /** Whether to save the setup as a start shortcut of the project. Undefined until the user decides. */
+  addToStartButton: boolean | undefined;
   initialized: boolean;
 }
 
-function createInitialDraft(): WorkspaceCreateDraft {
+export function createInitialDraft(): WorkspaceCreateDraft {
   return {
     currentStepIndex: 0,
     selectedProjectId: undefined,
     selectedGateway: '',
+    projectName: undefined,
     sourcePath: '',
+    folderFromTemplate: false,
     sessionName: '',
     description: '',
     configExists: false,
     configAction: 'merge',
     selectedAgent: 'opencode',
+    preselectedAgent: undefined,
     selectedModel: undefined,
     selectedFileAccess: 'workspace',
     selectedNetwork: 'registries',
@@ -90,6 +105,7 @@ function createInitialDraft(): WorkspaceCreateDraft {
     selectedAddonIds: [],
     customImage: '',
     customImageFieldOpen: false,
+    addToStartButton: undefined,
     initialized: false,
   };
 }
@@ -107,66 +123,104 @@ export function resetDraft(): void {
     .map(r => r.name);
 }
 
-function applyFilesystemFromProject(fs: FilesystemConfiguration): void {
+export function selectProject(project: ProjectInfo | undefined): void {
+  wizard.draft.projectName = project?.name;
+  wizard.draft.sourcePath = project?.path ?? '';
+  wizard.draft.folderFromTemplate = false;
+  // the suggested name was the one of the previous project
+  if (!project && !wizard.draft.nameManuallyEdited) {
+    wizard.draft.sessionName = '';
+  }
+}
+
+/** Starts a new sandbox for the project, before opening the wizard. */
+export function initializeDraftForProject(project: ProjectInfo): void {
+  resetDraft();
+  selectProject(project);
+}
+
+function applyFolderFromTemplate(draft: WorkspaceCreateDraft, folder: string): void {
+  // the project selected by the user wins
+  if (draft.projectName && !draft.folderFromTemplate) return;
+  draft.projectName = get(projectInfos).find(project => project.path === folder)?.name;
+  draft.sourcePath = folder;
+  draft.folderFromTemplate = true;
+}
+
+function applyFilesystemFromProject(draft: WorkspaceCreateDraft, fs: FilesystemConfiguration): void {
   const hasMounts = fs.mounts.length > 0;
   if (!hasMounts) {
-    wizard.draft.selectedFileAccess = 'workspace';
-    wizard.draft.customMounts = [{ host: '', target: '', ro: false }];
+    draft.selectedFileAccess = 'workspace';
+    draft.customMounts = [{ host: '', target: '', ro: false }];
     return;
   }
-  wizard.draft.selectedFileAccess = 'custom';
-  wizard.draft.customMounts = fs.mounts.map(m => ({ host: m.host, target: m.target, ro: m.ro ?? false }));
+  draft.selectedFileAccess = 'custom';
+  draft.customMounts = fs.mounts.map(m => ({ host: m.host, target: m.target, ro: m.ro ?? false }));
 }
 
 function isRegistryPreset(hosts: string[]): boolean {
   return hosts.length === WORKSPACE_REGISTRY_HOSTS.length && hosts.every((h, i) => h === WORKSPACE_REGISTRY_HOSTS[i]);
 }
 
-function applyNetworkFromProject(net: NetworkConfiguration | undefined): void {
+function applyNetworkFromProject(draft: WorkspaceCreateDraft, net: NetworkConfiguration | undefined): void {
   if (!net) return;
   // mode: allow is no longer offered in the UI; fall back to the recommended preset.
   if (net.mode === 'allow') {
-    wizard.draft.selectedNetwork = 'registries';
-    wizard.draft.hostsByMode = {
-      ...wizard.draft.hostsByMode,
+    draft.selectedNetwork = 'registries';
+    draft.hostsByMode = {
+      ...draft.hostsByMode,
       registries: [...WORKSPACE_REGISTRY_HOSTS],
     };
     return;
   }
   const hosts = net.hosts ?? [];
   if (hosts.length > 0 && isRegistryPreset(hosts)) {
-    wizard.draft.selectedNetwork = 'registries';
-    wizard.draft.hostsByMode = { ...wizard.draft.hostsByMode, registries: [...hosts] };
+    draft.selectedNetwork = 'registries';
+    draft.hostsByMode = { ...draft.hostsByMode, registries: [...hosts] };
   } else if (hosts.length > 0) {
-    wizard.draft.selectedNetwork = 'blocked';
-    wizard.draft.hostsByMode = { ...wizard.draft.hostsByMode, blocked: [...hosts] };
+    draft.selectedNetwork = 'blocked';
+    draft.hostsByMode = { ...draft.hostsByMode, blocked: [...hosts] };
   } else {
-    wizard.draft.selectedNetwork = 'blocked';
-    wizard.draft.hostsByMode = { ...wizard.draft.hostsByMode, blocked: [''] };
+    draft.selectedNetwork = 'blocked';
+    draft.hostsByMode = { ...draft.hostsByMode, blocked: [''] };
   }
 }
 
-export function applyProjectToDraft(project: SandboxTemplateInfo): void {
-  wizard.draft.selectedProjectId = project.id;
-  wizard.draft.sourcePath = project.folder;
-  wizard.draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(project.name);
-  wizard.draft.nameManuallyEdited = true;
-  wizard.draft.selectedSkillIds = [...project.skills];
-  wizard.draft.selectedMcpIds = [...project.mcpServers];
-  wizard.draft.selectedSecretIds = [...project.secrets];
-  wizard.draft.selectedKnowledgeIds = [...project.knowledges];
-  wizard.draft.selectedHostPresetIds = [];
-  applyFilesystemFromProject(project.filesystem);
-  applyNetworkFromProject(project.network);
+export function applyProjectToDraft(project: SandboxTemplateInfo, draft = wizard.draft): void {
+  draft.selectedProjectId = project.id;
+  applyFolderFromTemplate(draft, project.folder);
+  draft.sessionName = agentSandboxValidator.sanitizeDns1123Label(project.name);
+  draft.nameManuallyEdited = true;
+  draft.selectedSkillIds = [...project.skills];
+  draft.selectedMcpIds = [...project.mcpServers];
+  draft.selectedSecretIds = [...project.secrets];
+  draft.selectedKnowledgeIds = [...project.knowledges];
+  draft.selectedHostPresetIds = [];
+  applyFilesystemFromProject(draft, project.filesystem);
+  applyNetworkFromProject(draft, project.network);
 }
 
 /** Opens the project in the wizard with fresh sandbox details while preserving runtime choices. */
 export function initializeDraftFromProject(project: SandboxTemplateInfo): void {
+  selectProject(undefined);
   applyProjectToDraft(project);
   wizard.draft.description = '';
   wizard.draft.configAction = 'merge';
   wizard.draft.currentStepIndex = 0;
   wizard.draft.projectOpen = true;
+}
+
+/** Prepares the wizard to save a start shortcut, before opening it. */
+export function initializeDraftForStartShortcut(
+  project: ProjectInfo,
+  template: SandboxTemplateInfo,
+  agent: string | undefined,
+): void {
+  initializeDraftForProject(project);
+  applyProjectToDraft(template);
+  wizard.draft.projectOpen = true;
+  wizard.draft.preselectedAgent = agent;
+  wizard.draft.addToStartButton = true;
 }
 
 let prevSkills: Set<string> | undefined;
@@ -194,6 +248,16 @@ secretVaultInfos.subscribe(secrets => {
 hostPresets.subscribe(presets => {
   const available = new Set(presets.map(p => p.id));
   wizard.draft.selectedHostPresetIds = wizard.draft.selectedHostPresetIds.filter(id => available.has(id));
+});
+
+projectInfos.subscribe(projects => {
+  if (!wizard.draft.projectName) return;
+  const project = projects.find(p => p.name === wizard.draft.projectName);
+  if (project) {
+    wizard.draft.sourcePath = project.path;
+  } else {
+    selectProject(undefined);
+  }
 });
 
 let prevKnowledge: Set<string> | undefined;

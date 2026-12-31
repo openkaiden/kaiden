@@ -22,10 +22,17 @@ import type { Addon, HostPreset } from '@openkaiden/api';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { toast } from 'svelte-sonner';
+import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import * as addonsStore from '/@/kaiden/stores/addons';
-import { initializeDraftFromProject, resetDraft, wizard } from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
+import {
+  initializeDraftForProject,
+  initializeDraftForStartShortcut,
+  initializeDraftFromProject,
+  resetDraft,
+  wizard,
+} from '/@/kaiden/stores/agent-workspace-create-draft.svelte';
 import * as agentsStore from '/@/kaiden/stores/agents';
 import * as hostPresetsStore from '/@/kaiden/stores/host-presets';
 import * as mcpStore from '/@/kaiden/stores/mcp-remote-servers';
@@ -33,6 +40,7 @@ import * as modelCatalogStore from '/@/kaiden/stores/model-catalog';
 import * as modelsStore from '/@/kaiden/stores/models';
 import * as openshellGatewaysStore from '/@/kaiden/stores/openshell-gateways';
 import * as openshellSandboxesStore from '/@/kaiden/stores/openshell-sandboxes';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import * as ragStore from '/@/kaiden/stores/rag-environments';
 import * as sandboxTemplatesStore from '/@/kaiden/stores/sandbox-templates';
 import * as secretVaultStore from '/@/kaiden/stores/secret-vault';
@@ -43,6 +51,7 @@ import type { AgentInfo } from '/@api/agent-info';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { CatalogModelInfo } from '/@api/model-registry-info';
 import { MIN_GATEWAY_VERSION, type SandboxInfo } from '/@api/openshell-gateway-info';
+import type { ProjectInfo, ProjectStartShortcut } from '/@api/project-info';
 import type { ProviderInfo } from '/@api/provider-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
@@ -51,6 +60,7 @@ import type { SkillInfo } from '/@api/skill/skill-info';
 
 import AgentSandboxCreate from './AgentSandboxCreate.svelte';
 
+vi.mock(import('svelte-sonner'));
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/addons'));
 vi.mock(import('/@/kaiden/stores/agents'));
@@ -129,6 +139,22 @@ const mockOllamaProvider: ProviderInfo = {
   inferenceProviderConnectionCreation: false,
 } as unknown as ProviderInfo;
 
+/** The select of the gateway, displayed before the one of the project. */
+function getGatewaySelector(): HTMLElement {
+  const [gatewaySelector] = screen.getAllByRole('combobox');
+  assert(gatewaySelector);
+  return gatewaySelector;
+}
+
+function getSelectedProject(): string | undefined {
+  return screen.getByRole('button', { name: 'Project' }).textContent?.trim();
+}
+
+async function selectProject(displayName: string): Promise<void> {
+  await fireEvent.click(screen.getByRole('button', { name: 'Project' }));
+  await fireEvent.click(screen.getByRole('button', { name: displayName }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(window.listSecrets).mockResolvedValue([]);
@@ -199,6 +225,11 @@ beforeEach(() => {
   vi.mocked(window.checkAgentSandboxGlobalConfigExists).mockResolvedValue(false);
   vi.mocked(window.createAgentSandbox).mockResolvedValue({ id: 'ws-1' });
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
+  projectInfos.set([
+    { name: 'my-repo', displayName: 'My repo', path: '/home/user/my-repo' },
+    { name: 'existing-project', displayName: 'Existing project', path: '/home/user/existing-project' },
+    { name: 'a'.repeat(20), displayName: 'Long name', path: '/home/user/long-name' },
+  ]);
   resetDraft();
 });
 
@@ -223,13 +254,72 @@ test('Expect sandbox step content shown on initial render', () => {
   render(AgentSandboxCreate);
 
   expect(screen.getByRole('heading', { name: 'Sandbox' })).toBeInTheDocument();
-  expect(screen.getByText(/Point to a local project folder/)).toBeInTheDocument();
+  expect(screen.getByText(/Choose the project to work on/)).toBeInTheDocument();
 });
 
-test('Expect source input rendered with correct placeholder', () => {
+test('Expect no project selected by default', async () => {
   render(AgentSandboxCreate);
+  expect(screen.getByRole('button', { name: 'Project' })).toBeInTheDocument();
+  expect(getSelectedProject()).toBe('No project');
 
-  expect(screen.getByPlaceholderText('/path/to/project')).toBeInTheDocument();
+  await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), { target: { value: 'scratch' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'scratch', project: undefined, sourcePath: undefined }),
+  );
+});
+
+test('creates the sandbox in the project selected before opening the wizard', async () => {
+  initializeDraftForProject({ name: 'my-repo', displayName: 'My repo', path: '/home/user/my-repo' });
+  render(AgentSandboxCreate);
+  expect(getSelectedProject()).toBe('My repo');
+  expect(screen.getByText('/home/user/my-repo')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByPlaceholderText('e.g., front-refactor')).toHaveValue('my-repo'));
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+  expect(window.createAgentSandbox).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'my-repo', project: 'my-repo', sourcePath: undefined }),
+  );
+});
+
+test('suggests the sandbox name of the selected project until it is edited', async () => {
+  render(AgentSandboxCreate);
+  const nameInput = screen.getByPlaceholderText('e.g., front-refactor');
+
+  await selectProject('My repo');
+  expect(nameInput).toHaveValue('my-repo');
+  await selectProject('No project');
+  expect(nameInput).toHaveValue('');
+
+  await fireEvent.input(nameInput, { target: { value: 'edited' } });
+  await selectProject('My repo');
+  expect(nameInput).toHaveValue('edited');
+});
+
+test.each<[string, string | undefined]>([
+  ['with no project yet', undefined],
+  ['instead of the selected one', 'My repo'],
+])('selects the project added from the wizard, %s', async (_, previous) => {
+  if (!previous) projectInfos.set([]);
+  const added: ProjectInfo = { name: 'web', displayName: 'web', path: '/home/user/web' };
+  vi.mocked(window.analyzeProjectFolder).mockResolvedValue({ path: added.path });
+  vi.mocked(window.createProject).mockImplementation(async () => {
+    projectInfos.update(projects => [...projects, added]);
+    return added;
+  });
+  render(AgentSandboxCreate);
+  if (previous) await selectProject(previous);
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Add a project' }));
+  await fireEvent.input(screen.getByLabelText('Folder'), { target: { value: added.path } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add project' })).toBeEnabled());
+  await fireEvent.click(screen.getByRole('button', { name: 'Add project' }));
+
+  await waitFor(() => expect(getSelectedProject()).toBe('web'));
+  expect(screen.queryByLabelText('Folder')).not.toBeInTheDocument();
+  expect(handleNavigation).not.toHaveBeenCalled();
 });
 
 test('Expect sandbox name input rendered', () => {
@@ -252,20 +342,10 @@ test('Expect description section expands when toggle clicked', async () => {
   expect(screen.getByRole('textbox', { name: 'Description' })).toBeInTheDocument();
 });
 
-test('Expect sandbox name auto-suggested from source path', async () => {
-  render(AgentSandboxCreate);
-
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-project' },
-  });
-
-  expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('my-project');
-});
-
 test('Expect gateway selector hidden when only one gateway is available', () => {
   render(AgentSandboxCreate);
 
-  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Gateway' })).not.toBeInTheDocument();
 });
 
 test('Expect gateway selector defaults to the active OpenShell gateway when multiple gateways are available', async () => {
@@ -289,11 +369,9 @@ test('Expect gateway selector defaults to the active OpenShell gateway when mult
   ]);
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
-  const gatewaySelector = screen.getByRole('combobox');
+  const gatewaySelector = getGatewaySelector();
   expect(gatewaySelector).toHaveValue('remote');
   expect(screen.queryByRole('option', { name: 'Select a gateway' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
@@ -325,10 +403,8 @@ test('Expect selected gateway included when creating a sandbox', async () => {
   ]);
   render(AgentSandboxCreate);
 
-  await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'remote' } });
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await fireEvent.change(getGatewaySelector(), { target: { value: 'remote' } });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(expect.objectContaining({ gateway: 'remote' }));
@@ -449,7 +525,7 @@ test('user-selected gateway is preserved across store updates', async () => {
   ]);
   render(AgentSandboxCreate);
 
-  const gatewaySelector = screen.getByRole('combobox');
+  const gatewaySelector = getGatewaySelector();
   expect(gatewaySelector).toHaveValue('local');
 
   await fireEvent.change(gatewaySelector, { target: { value: 'remote' } });
@@ -508,8 +584,8 @@ test('falls back to active gateway when selected gateway becomes unreachable', a
   ]);
   render(AgentSandboxCreate);
 
-  await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'remote' } });
-  expect(screen.getByRole('combobox')).toHaveValue('remote');
+  await fireEvent.change(getGatewaySelector(), { target: { value: 'remote' } });
+  expect(getGatewaySelector()).toHaveValue('remote');
 
   vi.mocked(openshellGatewaysStore).openshellGateways.set([
     {
@@ -589,9 +665,7 @@ test('Expect Continue button disabled when source is empty', () => {
 test('Expect Continue button enabled when name and source are filled', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
 });
@@ -606,32 +680,10 @@ test('Expect Continue button enabled when sourcePath is empty but sandbox name i
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
 });
 
-test('Expect whitespace-only sourcePath sent as undefined to createAgentSandbox', async () => {
-  render(AgentSandboxCreate);
-
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '   ' },
-  });
-  await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), {
-    target: { value: 'my-sandbox' },
-  });
-
-  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
-
-  expect(window.createAgentSandbox).toHaveBeenCalledWith(
-    expect.objectContaining({
-      sourcePath: undefined,
-      name: 'my-sandbox',
-    }),
-  );
-});
-
 test('Expect Continue button disabled when sandbox name exceeds hostname limit', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), {
     target: { value: 'a'.repeat(20) },
   });
@@ -640,12 +692,10 @@ test('Expect Continue button disabled when sandbox name exceeds hostname limit',
   expect(screen.getByText(/must not exceed 19 characters/)).toBeInTheDocument();
 });
 
-test('Expect basename-derived name sanitized to fit hostname limit', async () => {
+test('Expect project-derived name sanitized to fit hostname limit', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: `/home/user/${'a'.repeat(20)}` },
-  });
+  await selectProject('Long name');
 
   expect((screen.getByPlaceholderText('e.g., front-refactor') as HTMLInputElement).value).toBe('a'.repeat(19));
   expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
@@ -654,9 +704,7 @@ test('Expect basename-derived name sanitized to fit hostname limit', async () =>
 test('Expect use-all-defaults button on step 1', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   expect(screen.getByRole('button', { name: 'Use all defaults and create sandbox' })).not.toBeDisabled();
 });
@@ -688,9 +736,7 @@ test('Expect sandbox security message displayed with step counter', () => {
 test('Expect navigating to agent & model step shows coding agent options', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   expect(screen.getAllByText('Coding Agent').length).toBeGreaterThanOrEqual(1);
@@ -703,9 +749,7 @@ test('Expect navigating to agent & model step shows coding agent options', async
 test('Expect Start Workspace button visible on last step', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   for (let i = 0; i < wizardStepCount - 1; i++) {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -718,9 +762,7 @@ test('Expect Start Workspace button visible on last step', async () => {
 test('Expect custom mounts section shown when Custom Paths selected on filesystem step', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   // Workspace → Agent & Model → Tools & Secrets → File System
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -740,9 +782,7 @@ test('Expect custom mounts section shown when Custom Paths selected on filesyste
 });
 
 async function navigateToToolsSecretsStep(): Promise<void> {
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   // Workspace → Agent & Model → Tools & Secrets
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -830,7 +870,7 @@ test('Expect secrets listed from the selected gateway', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'remote' } });
+  await fireEvent.change(getGatewaySelector(), { target: { value: 'remote' } });
   await navigateToToolsSecretsStep();
   await expandCustomize();
 
@@ -995,9 +1035,7 @@ test('Expect createAgentSandbox excludes disabled skill paths', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1038,9 +1076,7 @@ test('Expect createAgentSandbox called with skill paths', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1053,9 +1089,7 @@ test('Expect createAgentSandbox called with skill paths', async () => {
 test('Expect createAgentSandbox called without skills when none available', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1086,9 +1120,7 @@ test('Expect createAgentSandbox called with secret ids when vault has entries', 
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1101,9 +1133,7 @@ test('Expect createAgentSandbox called with secret ids when vault has entries', 
 test('Expect createAgentSandbox called without secrets when vault is empty', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1169,9 +1199,7 @@ test('Expect Manage Knowledges button navigates to rag environments page', async
 });
 
 async function navigateToNetworkingStep(): Promise<void> {
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   // Workspace → Agent & Model → Tools & Secrets → File System → Networking
   for (let i = 0; i < 4; i++) {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -1236,9 +1264,7 @@ test('Expect default agent from onboarding.defaultWorkspaceSettings when valid',
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.getConfigurationValue).toHaveBeenCalledWith('onboarding.defaultWorkspaceSettings');
@@ -1254,9 +1280,7 @@ test('Expect default agent falls back to opencode when setting is empty', async 
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1275,9 +1299,7 @@ test('Expect default agent falls back to opencode when setting is unknown value'
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1328,9 +1350,7 @@ test('Expect default model from onboarding.defaultWorkspaceSettings when valid',
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.getConfigurationValue).toHaveBeenCalledWith('onboarding.defaultWorkspaceSettings');
@@ -1347,9 +1367,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings has no mo
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1364,9 +1382,7 @@ test('Expect use-all-defaults button disabled when no model available', async ()
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   expect(screen.getByRole('button', { name: 'Use all defaults and create sandbox' })).toBeDisabled();
 });
@@ -1376,9 +1392,7 @@ test('Expect Continue button disabled on agent & model step when no model availa
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
@@ -1387,9 +1401,7 @@ test('Expect Continue button disabled on agent & model step when no model availa
 test('Expect Start Workspace button disabled when no model available', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   for (let i = 0; i < wizardStepCount - 1; i++) {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -1409,9 +1421,7 @@ test('Expect first compatible model used when defaultWorkspaceSettings is undefi
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1486,9 +1496,7 @@ test('Expect createAgentSandbox splits MCP servers into remote and command entri
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1658,9 +1666,7 @@ test('Expect createAgentSandbox called with sandboxConfiguration from settings f
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1696,9 +1702,7 @@ test('Expect sandboxConfiguration undefined when no settings for selected agent'
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1724,9 +1728,7 @@ test('Expect sandboxConfiguration looked up by agent id directly', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1760,9 +1762,7 @@ test('Expect tilde mount paths normalized to $HOME in sandboxConfiguration', asy
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1781,9 +1781,7 @@ test('Expect tilde mount paths normalized to $HOME in sandboxConfiguration', asy
 });
 
 async function navigateToFileSystemStep(): Promise<void> {
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   // Workspace → Agent & Model → Tools & Secrets → File System
   for (let i = 0; i < 3; i++) {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -1793,9 +1791,7 @@ async function navigateToFileSystemStep(): Promise<void> {
 test('Expect createAgentSandbox called without mounts when workspace (default) file access selected', async () => {
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -1909,14 +1905,12 @@ test('Expect custom mount derives correct basename from Windows backslash host p
   );
 });
 
-test('Expect checkAgentSandboxConfigExists called when source path is entered', async () => {
+test('Expect checkAgentSandboxConfigExists called with the folder of the selected project', async () => {
   vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(false);
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   await vi.waitFor(() => {
     expect(window.checkAgentSandboxConfigExists).toHaveBeenCalledWith('/home/user/my-repo');
@@ -1928,9 +1922,7 @@ test('Expect config-exists notification shown when existing config detected', as
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByText(/existing sandbox configuration was found/)).toBeInTheDocument();
@@ -1943,9 +1935,7 @@ test('Expect config-exists notification not shown when no existing config', asyn
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/new-project' },
-  });
+  await selectProject('My repo');
 
   await vi.waitFor(() => {
     expect(window.checkAgentSandboxConfigExists).toHaveBeenCalled();
@@ -1958,9 +1948,7 @@ test('Expect Start sandbox as-is calls createAgentSandbox with model', async () 
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
@@ -1970,7 +1958,8 @@ test('Expect Start sandbox as-is calls createAgentSandbox with model', async () 
 
   expect(window.createAgentSandbox).toHaveBeenCalledWith(
     expect.objectContaining({
-      sourcePath: '/home/user/existing-project',
+      project: 'existing-project',
+      sourcePath: undefined,
       agent: 'opencode',
       model: 'anthropic::claude-sonnet-4::',
       name: 'existing-project',
@@ -1989,9 +1978,7 @@ test('Expect Start sandbox as-is button disabled when no model available', async
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
@@ -2005,9 +1992,7 @@ test('Expect startWorkspace passes replaceConfig when configAction is replace an
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByLabelText('Replace existing')).toBeInTheDocument();
@@ -2028,9 +2013,7 @@ test('Expect startWorkspace does not pass replaceConfig when configAction is mer
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByLabelText('Merge with existing')).toBeInTheDocument();
@@ -2051,9 +2034,7 @@ test('Expect draft preserved when startAsIs fails', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
@@ -2062,7 +2043,7 @@ test('Expect draft preserved when startAsIs fails', async () => {
   wizard.draft.currentStepIndex = 0;
   await fireEvent.click(screen.getByRole('button', { name: 'Start sandbox as-is' }));
 
-  expect(wizard.draft.sourcePath).toBe('/home/user/existing-project');
+  expect(wizard.draft.projectName).toBe('existing-project');
 });
 
 test('Expect draft preserved when startWorkspace fails', async () => {
@@ -2071,9 +2052,7 @@ test('Expect draft preserved when startWorkspace fails', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
   await vi.waitFor(() => {
@@ -2086,7 +2065,7 @@ test('Expect draft preserved when startWorkspace fails', async () => {
     );
   });
 
-  expect(wizard.draft.sourcePath).toBe('/home/user/my-repo');
+  expect(wizard.draft.projectName).toBe('my-repo');
   expect(wizard.draft.sessionName).toBe('my-repo');
 });
 
@@ -2096,9 +2075,7 @@ test('Expect error dialog shown when createAgentSandbox fails from Start Workspa
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   for (let i = 0; i < wizardStepCount - 1; i++) {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -2123,9 +2100,7 @@ test('Expect navigation still called when startAsIs fails', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/existing-project' },
-  });
+  await selectProject('Existing project');
 
   await vi.waitFor(() => {
     expect(screen.getByRole('button', { name: 'Start sandbox as-is' })).toBeInTheDocument();
@@ -2144,9 +2119,7 @@ test('Expect navigation still called when startWorkspace fails', async () => {
 
   render(AgentSandboxCreate);
 
-  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-    target: { value: '/home/user/my-repo' },
-  });
+  await selectProject('My repo');
 
   await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
@@ -2190,13 +2163,15 @@ describe('when projects exist', () => {
     render(AgentSandboxCreate);
 
     expect(screen.getByRole('option', { name: /My App/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByPlaceholderText('/path/to/project')).toHaveValue(sampleProject.folder);
+    expect(getSelectedProject()).toBe('Folder of the template');
+    expect(screen.getAllByText(sampleProject.folder)[0]).toBeInTheDocument();
     await fireEvent.input(screen.getByPlaceholderText('e.g., front-refactor'), { target: { value: 'edited-name' } });
     sandboxTemplatesStore.sandboxTemplateInfos.set([{ ...sampleProject, name: 'Updated project', folder: '/updated' }]);
 
     await waitFor(() => expect(screen.getByRole('option', { name: /Updated project/ })).toBeVisible());
     expect(screen.getByPlaceholderText('e.g., front-refactor')).toHaveValue('edited-name');
-    expect(screen.getByPlaceholderText('/path/to/project')).toHaveValue(sampleProject.folder);
+    expect(getSelectedProject()).toBe('Folder of the template');
+    expect(screen.getAllByText(sampleProject.folder)[0]).toBeInTheDocument();
     expect(wizard.draft.selectedProjectId).toBe(sampleProject.id);
   });
 
@@ -2215,13 +2190,14 @@ describe('when projects exist', () => {
     expect(screen.getByRole('option', { name: /My App/ })).toBeInTheDocument();
   });
 
-  test('Expect selecting a project pre-fills source path', async () => {
+  test('selecting a template uses its folder without a project', async () => {
     render(AgentSandboxCreate);
 
     await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
 
-    expect((screen.getByPlaceholderText('/path/to/project') as HTMLInputElement).value).toBe('/home/user/my-app');
+    expect(getSelectedProject()).toBe('Folder of the template');
+    expect(wizard.draft.sourcePath).toBe('/home/user/my-app');
   });
 
   test('Expect selecting a project pre-fills session name', async () => {
@@ -2243,9 +2219,34 @@ describe('when projects exist', () => {
     expect(window.createAgentSandbox).toHaveBeenCalledWith(
       expect.objectContaining({
         template: 'my-app',
+        project: undefined,
         sourcePath: '/home/user/my-app',
       }),
     );
+  });
+
+  test('shows the folder of the template after a project was selected, then unselected', async () => {
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectProject('No project');
+
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
+    await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
+
+    expect(getSelectedProject()).toBe('Folder of the template');
+  });
+
+  test('keeps the selected project when a template is selected, then cleared', async () => {
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
+    await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
+    expect(getSelectedProject()).toBe('My repo');
+
+    await fireEvent.click(screen.getByRole('option', { name: /None/ }));
+    expect(getSelectedProject()).toBe('My repo');
+    expect(screen.getByPlaceholderText('e.g., front-refactor')).toHaveValue('my-repo');
   });
 
   test('Expect createAgentSandbox called without template when None selected', async () => {
@@ -2255,9 +2256,7 @@ describe('when projects exist', () => {
     await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
     await fireEvent.click(screen.getByRole('option', { name: /None/ }));
 
-    await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-      target: { value: '/home/user/other-repo' },
-    });
+    await selectProject('My repo');
     await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
 
     expect(window.createAgentSandbox).toHaveBeenCalledWith(
@@ -2338,6 +2337,147 @@ describe('when projects exist', () => {
 
     expect(wizard.draft.selectedSkillIds).toEqual(['kubernetes', 'docker']);
     expect(wizard.draft.selectedMcpIds).toEqual(['mcp-1']);
+  });
+});
+
+describe('start shortcut', () => {
+  const myRepo: ProjectInfo = { name: 'my-repo', displayName: 'My repo', path: '/home/user/my-repo' };
+  const existing: ProjectStartShortcut = { id: '1', template: 'my-app', agent: 'goose', model: 'openai::gpt::' };
+  const saved = { template: 'my-app', agent: 'opencode', model: 'anthropic::claude-sonnet-4::' };
+
+  function getOption(): HTMLElement {
+    return screen.getByRole('checkbox', { name: 'Add to the Start button of My repo' });
+  }
+
+  async function selectTemplate(): Promise<void> {
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
+    await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
+  }
+
+  beforeEach(() => {
+    setProjects([sampleProject]);
+    projectInfos.set([myRepo]);
+  });
+
+  test('is only offered with a project and a template', async () => {
+    render(AgentSandboxCreate);
+    expect(screen.queryByText(/Add to the Start button/)).not.toBeInTheDocument();
+
+    await selectTemplate();
+    expect(screen.queryByText(/Add to the Start button/)).not.toBeInTheDocument();
+
+    await selectProject('My repo');
+    expect(getOption()).toBeInTheDocument();
+    expect(screen.getByText(/Listed as/)).toHaveTextContent('Listed as My App.');
+
+    await fireEvent.click(screen.getByRole('option', { name: /None/ }));
+    expect(screen.queryByText(/Add to the Start button/)).not.toBeInTheDocument();
+  });
+
+  test('is saved by default for the first shortcut of the project, once the sandbox is created', async () => {
+    let finishCreation: (() => void) | undefined;
+    vi.mocked(window.createAgentSandbox).mockReturnValue(
+      new Promise(resolve => {
+        finishCreation = (): void => resolve({ id: 'ws-1' });
+      }),
+    );
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+    expect(getOption()).toBeChecked();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+    expect(window.createAgentSandbox).toHaveBeenCalled();
+    expect(window.addProjectStartShortcut).not.toHaveBeenCalled();
+    finishCreation?.();
+
+    await waitFor(() => expect(window.addProjectStartShortcut).toHaveBeenCalledWith('my-repo', saved));
+  });
+
+  test('is not saved by default when the project already has a shortcut', async () => {
+    projectInfos.set([{ ...myRepo, startShortcuts: [existing] }]);
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+    expect(getOption()).not.toBeChecked();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(wizard.draft.projectName).toBeUndefined());
+    expect(window.addProjectStartShortcut).not.toHaveBeenCalled();
+  });
+
+  test('keeps the choice of the user', async () => {
+    projectInfos.set([{ ...myRepo, startShortcuts: [existing] }]);
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(getOption());
+    expect(getOption()).toBeChecked();
+    await fireEvent.click(getOption());
+    expect(getOption()).not.toBeChecked();
+    await fireEvent.click(getOption());
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(window.addProjectStartShortcut).toHaveBeenCalledWith('my-repo', saved));
+  });
+
+  test('is saved when the sandbox is started as-is', async () => {
+    vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /as-is/ }));
+
+    await waitFor(() => expect(window.addProjectStartShortcut).toHaveBeenCalledWith('my-repo', saved));
+  });
+
+  test('is not saved when the sandbox cannot be created', async () => {
+    vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('creation failed'));
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(window.showMessageBox).toHaveBeenCalled());
+    expect(window.addProjectStartShortcut).not.toHaveBeenCalled();
+  });
+
+  test('reports a shortcut that cannot be saved without failing the creation', async () => {
+    console.error = vi.fn();
+    vi.mocked(window.addProjectStartShortcut).mockRejectedValue(new Error('disk full'));
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to add to the Start button: disk full'));
+    expect(window.showMessageBox).not.toHaveBeenCalled();
+    expect(wizard.draft.projectName).toBeUndefined();
+  });
+
+  test('opens ticked with the agent of the sandbox instead of the default one', async () => {
+    vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'claude' });
+    projectInfos.set([{ ...myRepo, startShortcuts: [existing] }]);
+    initializeDraftForStartShortcut(myRepo, sampleProject, 'goose');
+
+    render(AgentSandboxCreate);
+
+    await waitFor(() => expect(wizard.draft.selectedAgent).toBe('goose'));
+    expect(getOption()).toBeChecked();
+  });
+
+  test('uses the default agent when the one of the sandbox is not available', async () => {
+    vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'claude' });
+    initializeDraftForStartShortcut(myRepo, sampleProject, 'uninstalled');
+
+    render(AgentSandboxCreate);
+
+    await waitFor(() => expect(wizard.draft.selectedAgent).toBe('claude'));
   });
 });
 
@@ -2567,9 +2707,7 @@ describe('addons', () => {
   });
 
   async function openAddons(): Promise<void> {
-    await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
-      target: { value: '/home/user/my-repo' },
-    });
+    await selectProject('My repo');
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await fireEvent.click(screen.getByRole('button', { name: /Addons \(\d+ selected\)/ }));
   }

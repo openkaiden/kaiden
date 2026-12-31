@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, rename, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 
@@ -24,26 +25,32 @@ import { z } from 'zod';
 
 import { IPCHandle } from '/@/plugin/api.js';
 import { Directories } from '/@/plugin/directories.js';
+import { SandboxTemplateManager } from '/@/plugin/sandbox-template/sandbox-template-manager.js';
 import { NotificationRegistry } from '/@/plugin/tasks/notification-registry.js';
 import type { AtomicFileWriter } from '/@/plugin/util/atomic-file-writer.js';
 import { AtomicFileWriterFactory } from '/@/plugin/util/atomic-file-writer-factory.js';
 import { resolveHomePath } from '/@/plugin/util/resolve-home-path.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import {
-  PROJECT_NAME_PATTERN,
-  type ProjectCreateOptions,
-  type ProjectInfo,
-  type ProjectUpdateOptions,
+import type {
+  ProjectCreateOptions,
+  ProjectFolderAnalysis,
+  ProjectInfo,
+  ProjectStartShortcutCreateOptions,
+  ProjectUpdateOptions,
 } from '/@api/project-info.js';
+import { ProjectValidator } from '/@api/project-validator.js';
 
 @injectable()
 export class ProjectManager {
   private readonly fileName = 'projects.json';
   private readonly maxPathLength = 4096;
 
-  private readonly nameSchema = z
-    .string('Project name must be a string')
-    .regex(PROJECT_NAME_PATTERN, 'Invalid project name: use lowercase letters and digits, separated by single hyphens');
+  private readonly nameSchema = z.string('Project name must be a string').superRefine((name, context) => {
+    const message = this.projectValidator.getNameValidationError(name);
+    if (message) {
+      context.addIssue({ code: 'custom', message });
+    }
+  });
   private readonly displayNameSchema = z
     .string('Project display name must be a string')
     .trim()
@@ -64,7 +71,22 @@ export class ProjectManager {
     { displayName: this.displayNameSchema.optional(), path: this.pathSchema.optional() },
     'Invalid project options',
   );
-  private readonly fileSchema = z.array(z.object({ name: this.nameSchema, displayName: z.string(), path: z.string() }));
+  private readonly startShortcutOptionsSchema = z.object(
+    {
+      template: z.string('Shortcut template must be a string').min(1, 'Shortcut template cannot be empty'),
+      agent: z.string('Shortcut agent must be a string').min(1, 'Shortcut agent cannot be empty'),
+      model: z.string('Shortcut model must be a string').min(1, 'Shortcut model cannot be empty'),
+    },
+    'Invalid start shortcut',
+  );
+  private readonly fileSchema = z.array(
+    z.object({
+      name: this.nameSchema,
+      displayName: z.string(),
+      path: z.string(),
+      startShortcuts: z.array(this.startShortcutOptionsSchema.extend({ id: z.string() })).optional(),
+    }),
+  );
 
   private projects: Map<string, ProjectInfo> = new Map();
   /** Undefined when saving could destroy a file that was neither loaded nor backed up. */
@@ -77,6 +99,8 @@ export class ProjectManager {
     @inject(Directories) private readonly directories: Directories,
     @inject(AtomicFileWriterFactory) private readonly writerFactory: AtomicFileWriterFactory,
     @inject(NotificationRegistry) private readonly notificationRegistry: NotificationRegistry,
+    @inject(ProjectValidator) private readonly projectValidator: ProjectValidator,
+    @inject(SandboxTemplateManager) private readonly sandboxTemplateManager: SandboxTemplateManager,
   ) {}
 
   async init(): Promise<void> {
@@ -108,6 +132,20 @@ export class ProjectManager {
       },
     );
 
+    this.ipcHandle(
+      'project-manager:analyze-folder',
+      async (_listener: unknown, path: string): Promise<ProjectFolderAnalysis> => {
+        return this.analyzeFolder(path);
+      },
+    );
+
+    this.ipcHandle(
+      'project-manager:add-start-shortcut',
+      async (_listener: unknown, name: string, options: ProjectStartShortcutCreateOptions): Promise<ProjectInfo> => {
+        return this.addStartShortcut(name, options);
+      },
+    );
+
     this.ipcHandle('project-manager:remove', async (_listener: unknown, name: string): Promise<void> => {
       return this.remove(name);
     });
@@ -125,13 +163,22 @@ export class ProjectManager {
     return project;
   }
 
+  /** Checks a folder with the same rules as `create`, before the project is created. */
+  async analyzeFolder(inputPath: string): Promise<ProjectFolderAnalysis> {
+    const path = await this.resolveProjectPath(this.validate(this.pathSchema, inputPath));
+    const { gitRepository, gitBranch } = await this.sandboxTemplateManager.analyze(path);
+    const project = this.list().find(candidate => candidate.path === path);
+    return { path, project, gitRepository, gitBranch };
+  }
+
   async create(options: ProjectCreateOptions): Promise<ProjectInfo> {
     const { name, displayName = name, path: inputPath } = this.validate(this.createOptionsSchema, options);
     const path = await this.resolveProjectPath(inputPath);
 
     return this.runExclusive(async () => {
-      if (this.projects.has(name)) {
-        throw new Error(`Project "${name}" already exists`);
+      const nameError = this.projectValidator.getNameValidationError(name, Array.from(this.projects.keys()));
+      if (nameError) {
+        throw new Error(nameError);
       }
       this.checkPathIsUnique(path, name);
       const project: ProjectInfo = { name, displayName, path };
@@ -152,9 +199,29 @@ export class ProjectManager {
         this.checkPathIsUnique(path, name);
       }
       const updated: ProjectInfo = {
-        name,
+        ...existing,
         displayName: displayName ?? existing.displayName,
         path: path ?? existing.path,
+      };
+      await this.save(new Map(this.projects).set(name, updated));
+      return updated;
+    });
+  }
+
+  /** Adds a start shortcut, unless the project already has the same one. */
+  async addStartShortcut(name: string, options: ProjectStartShortcutCreateOptions): Promise<ProjectInfo> {
+    const { template, agent, model } = this.validate(this.startShortcutOptionsSchema, options);
+    this.sandboxTemplateManager.get(template);
+
+    return this.runExclusive(async () => {
+      const existing = this.get(name);
+      const shortcuts = existing.startShortcuts ?? [];
+      if (shortcuts.some(other => other.template === template && other.agent === agent && other.model === model)) {
+        return existing;
+      }
+      const updated: ProjectInfo = {
+        ...existing,
+        startShortcuts: [...shortcuts, { id: randomUUID(), template, agent, model }],
       };
       await this.save(new Map(this.projects).set(name, updated));
       return updated;

@@ -103,7 +103,7 @@ test.describe('Guided setup smoke', { tag: '@smoke' }, () => {
         const agentSandboxesPage = new AgentSandboxesPage(session.page!);
         await navigationBar.navigateToSandboxesPage();
         const createPage = await agentSandboxesPage.openCreatePage();
-        await createPage.workingDirInput.fill('/tmp/guide-skip-test');
+        await createPage.sessionNameInput.fill('guide-skip-test');
         await createPage.navigateToStep(WIZARD_STEP.AGENT_MODEL);
         await createPage.expectAgentSelected(CODING_AGENT.OPENCODE);
         expect(await createPage.getSelectedModelLabel()).toBe(modelLabels[0]);

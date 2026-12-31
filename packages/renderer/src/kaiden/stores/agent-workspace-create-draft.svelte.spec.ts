@@ -20,24 +20,31 @@ import { assert, beforeEach, describe, expect, test } from 'vitest';
 
 import { hostPresets } from '/@/kaiden/stores/host-presets';
 import { mcpRemoteServerInfos } from '/@/kaiden/stores/mcp-remote-servers';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
 import { skillInfos } from '/@/kaiden/stores/skills';
 import type { NetworkConfiguration } from '/@api/agent-sandbox-info';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { ModelInfo } from '/@api/model-registry-info';
+import type { ProjectInfo } from '/@api/project-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 
 import {
   applyProjectToDraft,
+  initializeDraftForProject,
+  initializeDraftForStartShortcut,
   initializeDraftFromProject,
   resetDraft,
+  selectProject,
   wizard,
   WORKSPACE_REGISTRY_HOSTS,
 } from './agent-workspace-create-draft.svelte';
 
+const app: ProjectInfo = { name: 'app', displayName: 'App', path: '/projects/app' };
+const web: ProjectInfo = { name: 'web', displayName: 'Web', path: '/projects/web' };
 let project: SandboxTemplateInfo;
 
 beforeEach(() => {
@@ -57,7 +64,27 @@ beforeEach(() => {
   secretVaultInfos.set([]);
   ragEnvironments.set([]);
   hostPresets.set([]);
+  projectInfos.set([]);
   resetDraft();
+});
+
+test('initializeDraftForStartShortcut selects the project, the template and the agent of a new draft', () => {
+  wizard.draft.description = 'previous draft';
+  // the folder of the template is the one of another project
+  projectInfos.set([app, web]);
+
+  initializeDraftForStartShortcut(web, project, 'claude');
+
+  expect(wizard.draft).toMatchObject({
+    projectName: 'web',
+    sourcePath: web.path,
+    selectedProjectId: 'project',
+    selectedSkillIds: ['skill'],
+    preselectedAgent: 'claude',
+    addToStartButton: true,
+    description: '',
+    initialized: false,
+  });
 });
 
 describe('wizard.draft initial state', () => {
@@ -180,6 +207,60 @@ describe('applyProjectToDraft', () => {
     applyProjectToDraft({ ...project, network });
     expect(wizard.draft.selectedNetwork).toBe(mode);
     expect(wizard.draft.hostsByMode[mode]).toEqual(hosts);
+  });
+});
+
+describe('project of the sandbox', () => {
+  beforeEach(() => {
+    projectInfos.set([app, web]);
+  });
+
+  test('initializeDraftForProject starts a new draft with the project', () => {
+    wizard.draft.currentStepIndex = 3;
+    wizard.draft.sessionName = 'previous';
+    wizard.draft.nameManuallyEdited = true;
+
+    initializeDraftForProject(web);
+
+    expect(wizard.draft).toMatchObject({
+      currentStepIndex: 0,
+      sessionName: '',
+      nameManuallyEdited: false,
+      projectName: 'web',
+      sourcePath: '/projects/web',
+    });
+  });
+
+  test('a template selects the project of its folder, until another template is applied', () => {
+    applyProjectToDraft(project);
+    expect(wizard.draft).toMatchObject({ projectName: 'app', sourcePath: '/projects/app' });
+
+    applyProjectToDraft({ ...project, folder: '/other' });
+    expect(wizard.draft).toMatchObject({ projectName: undefined, sourcePath: '/other' });
+  });
+
+  test('a template keeps the project selected by the user', () => {
+    selectProject(web);
+    applyProjectToDraft(project);
+    expect(wizard.draft).toMatchObject({ projectName: 'web', sourcePath: '/projects/web' });
+  });
+
+  test('initializeDraftFromProject uses the folder of the template instead of the previous project', () => {
+    selectProject(web);
+    initializeDraftFromProject(project);
+    expect(wizard.draft).toMatchObject({ projectName: 'app', sourcePath: '/projects/app' });
+  });
+
+  test('a removed project is unselected', () => {
+    selectProject(web);
+    projectInfos.set([app]);
+    expect(wizard.draft).toMatchObject({ projectName: undefined, sourcePath: '' });
+  });
+
+  test('follows the folder of an updated project', () => {
+    selectProject(web);
+    projectInfos.set([app, { ...web, path: '/moved/web' }]);
+    expect(wizard.draft).toMatchObject({ projectName: 'web', sourcePath: '/moved/web' });
   });
 });
 
