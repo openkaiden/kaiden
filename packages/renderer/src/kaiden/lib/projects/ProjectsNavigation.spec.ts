@@ -42,6 +42,13 @@ test('links to each project and marks the open one', () => {
   expect(screen.getByRole('link', { name: 'Other API' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('each project has its own start menu', () => {
+  render(ProjectsNavigation, { url: '/' });
+
+  expect(screen.getByRole('button', { name: 'Start a sandbox in My API' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start a sandbox in Other API' })).toBeInTheDocument();
+});
+
 test('opens and closes the dialog to add a project, even without any project', async () => {
   projectInfos.set([]);
   render(ProjectsNavigation, { url: '/' });

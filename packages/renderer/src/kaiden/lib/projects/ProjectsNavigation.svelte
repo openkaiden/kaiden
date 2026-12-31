@@ -7,6 +7,7 @@ import { projectInfos } from '/@/kaiden/stores/projects';
 
 import { isProjectUrl } from './project-utils';
 import ProjectAddDialog from './ProjectAddDialog.svelte';
+import ProjectStartMenu from './ProjectStartMenu.svelte';
 
 interface Props {
   /** Current URL, to highlight the open project. */
@@ -35,20 +36,22 @@ let adding = $state(false);
   <ul class="overflow-y-auto min-h-0">
     {#each $projectInfos as project (project.name)}
       {@const selected = isProjectUrl(url, project.name)}
-      <li>
+      <li
+        class={[
+          'group/project flex items-center',
+          selected
+            ? 'text-(--pd-global-nav-icon-selected) bg-(--pd-global-nav-icon-selected-bg)'
+            : 'hover:text-(--pd-global-nav-icon-hover) hover:bg-(--pd-global-nav-icon-hover-bg)',
+        ]}>
         <a
           href="/projects/{encodeURIComponent(project.name)}"
           title={project.path}
           aria-current={selected ? 'page' : undefined}
-          class={[
-            'flex items-center gap-2 pl-4 pr-2 py-1.5',
-            selected
-              ? 'text-(--pd-global-nav-icon-selected) bg-(--pd-global-nav-icon-selected-bg)'
-              : 'hover:text-(--pd-global-nav-icon-hover) hover:bg-(--pd-global-nav-icon-hover-bg)',
-          ]}>
+          class="flex items-center gap-2 grow min-w-0 pl-4 pr-2 py-1.5">
           <Icon icon={faFolder} size="sm" />
           <span class="truncate">{project.displayName}</span>
         </a>
+        <ProjectStartMenu {project} />
       </li>
     {/each}
   </ul>
