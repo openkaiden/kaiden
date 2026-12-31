@@ -16,12 +16,14 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { isFontAwesomeIcon } from '@podman-desktop/ui-svelte';
 import { ContainerIcon } from '@podman-desktop/ui-svelte/icons';
 import { get } from 'svelte/store';
 
 import ImageIcon from '/@/lib/images/ImageIcon.svelte';
 import PodIcon from '/@/lib/images/PodIcon.svelte';
 import VolumeIcon from '/@/lib/images/VolumeIcon.svelte';
+import type { SettingsNavItemConfig } from '/@/PreferencesNavigation';
 import { isDark } from '/@/stores/appearance';
 import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-registry';
 import type { ContainerInfo } from '/@api/container-info';
@@ -122,6 +124,38 @@ function extractNavigationPaths(entries: NavigationRegistryEntry[]): Array<Navig
   return items;
 }
 
+// Helper function to convert a settings navigation icon to a GoToIcon
+function toGoToIcon(icon: SettingsNavItemConfig['icon']): GoToIcon {
+  if (icon === undefined) {
+    return {};
+  }
+  if (typeof icon === 'string') {
+    return { iconImage: icon };
+  }
+  if (isFontAwesomeIcon(icon)) {
+    return { faIcon: icon };
+  }
+  return { iconComponent: icon };
+}
+
+// Helper function to extract the pages listed in the settings navigation.
+// Sections with children are only headers, so only their visible children are pages.
+function extractSettingsPaths(entries: SettingsNavItemConfig[]): Array<NavigationInfo & { icon: GoToIcon }> {
+  const items: Array<NavigationInfo & { icon: GoToIcon }> = [];
+
+  entries.forEach(entry => {
+    if (!entry.visible) {
+      return;
+    }
+    const pages = entry.children?.length ? entry.children.filter(child => child.visible) : [entry];
+    pages.forEach(page => {
+      items.push({ icon: toGoToIcon(page.icon), name: page.title, link: page.href });
+    });
+  });
+
+  return items;
+}
+
 // Helper function to create GoToInfo items from resources
 export function createGoToItems(
   images: ImageInfo[],
@@ -129,6 +163,7 @@ export function createGoToItems(
   pods: PodInfo[],
   volumes: VolumeInfo[],
   navigationEntries: NavigationRegistryEntry[] = [],
+  settingsEntries: SettingsNavItemConfig[] = [],
 ): GoToInfo[] {
   const items: GoToInfo[] = [];
 
@@ -159,6 +194,15 @@ export function createGoToItems(
       items.push({ type: 'Navigation', ...navigationInfo });
     });
   }
+
+  // Add settings pages not already provided by the navigation registry
+  const navigationLinks = new Set(items.flatMap(item => (item.type === 'Navigation' ? [item.link] : [])));
+  extractSettingsPaths(settingsEntries).forEach(settingsInfo => {
+    if (!navigationLinks.has(settingsInfo.link)) {
+      navigationLinks.add(settingsInfo.link);
+      items.push({ type: 'Navigation', ...settingsInfo });
+    }
+  });
 
   return items;
 }

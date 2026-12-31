@@ -19,6 +19,7 @@ import EnterIcon from '/@/lib/images/EnterIcon.svelte';
 import NotFoundIcon from '/@/lib/images/NotFoundIcon.svelte';
 import { isPropertyValidInContext } from '/@/lib/preferences/Util';
 import { handleNavigation } from '/@/navigation';
+import { settingsNavigationEntries } from '/@/PreferencesNavigation';
 import { commandsInfos } from '/@/stores/commands';
 import { containersInfos } from '/@/stores/containers';
 import { context } from '/@/stores/context';
@@ -90,7 +91,7 @@ let volumInfos: VolumeInfo[] = $derived($volumeListInfos.map(info => info.Volume
 let imageInfos: ImageInfo[] = $derived($imagesInfos);
 let navigationItems: NavigationRegistryEntry[] = $derived($navigationRegistry);
 let goToItems: GoToInfo[] = $derived(
-  createGoToItems(imageInfos, containerInfos, podInfos, volumInfos, navigationItems),
+  createGoToItems(imageInfos, containerInfos, podInfos, volumInfos, navigationItems, settingsNavigationEntries),
 );
 let helperText = $derived(searchOptions[searchOptionsSelectedIndex].helperText);
 
