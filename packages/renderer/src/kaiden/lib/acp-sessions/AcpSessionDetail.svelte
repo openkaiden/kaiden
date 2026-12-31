@@ -762,7 +762,7 @@ function handleKeyDown(e: KeyboardEvent): void {
 <div class="flex items-center justify-between px-4 py-2 border-b border-[var(--pd-content-divider)]">
   <div class="flex items-center gap-2 min-w-0">
     <span class="w-2 h-2 rounded-full shrink-0 {headerDotClass}"></span>
-    <span class="text-sm font-medium text-[var(--pd-content-header-text)] truncate">
+    <span data-testid="acp-session-title" class="text-sm font-medium text-[var(--pd-content-header-text)] truncate">
       {#if isDraft}
         New Session
       {:else}
@@ -784,7 +784,7 @@ function handleKeyDown(e: KeyboardEvent): void {
 </div>
 
 <!-- Events flow -->
-<div class="flex-1 min-h-0 overflow-auto p-4 {isDraft && readySandboxes.length > 0 ? 'flex flex-col justify-end' : ''}" bind:this={flowContainer}>
+<div class="flex-1 min-h-0 overflow-auto p-4 {isDraft && readySandboxes.length > 0 ? 'flex flex-col justify-end' : ''}" data-testid="acp-session-flow" bind:this={flowContainer}>
   <div class="flex flex-col gap-3 max-w-4xl mx-auto">
     {#each events as event, i (i)}
       {#if event.kind === 'prompt'}
@@ -939,6 +939,7 @@ function handleKeyDown(e: KeyboardEvent): void {
           {/if}
           <textarea
             bind:this={textareaEl}
+            aria-label="Follow-up message"
             bind:value={followUpText}
             rows={3}
             placeholder={isWaitingInput ? 'Respond to the pending request above to continue…' : isDraft ? 'Describe your goal to start a new session…' : 'Describe your goal...'}

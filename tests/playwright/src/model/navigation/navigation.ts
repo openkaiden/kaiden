@@ -20,6 +20,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { builtInExtensions, ExtensionStatus } from '/@/model/core/types';
 import { AgentSandboxesPage } from '/@/model/pages/agent-sandboxes-page';
+import { AgentSessionsPage } from '/@/model/pages/agent-sessions-page';
 import type { BasePage } from '/@/model/pages/base-page';
 import { ExtensionsPage } from '/@/model/pages/extensions-page';
 import { KnowledgePage } from '/@/model/pages/knowledge-page';
@@ -32,6 +33,7 @@ export class NavigationBar {
   readonly extensionsLink: Locator;
   readonly sandboxesLink: Locator;
   readonly settingsLink: Locator;
+  readonly agentsLink: Locator;
   private readonly links: Locator[];
 
   constructor(page: Page) {
@@ -41,8 +43,9 @@ export class NavigationBar {
     this.extensionsLink = this.navigationLocator.getByRole('link', { name: 'Extensions', exact: true });
     this.sandboxesLink = this.navigationLocator.getByRole('link', { name: 'Sandboxes', exact: true });
     this.settingsLink = this.navigationLocator.getByRole('link', { name: 'Settings', exact: true });
-    // Knowledges link is conditionally hidden when no RAG/chunk providers exist,
-    // so it is excluded from the always-visible links list.
+    this.agentsLink = this.navigationLocator.getByRole('link', { name: 'Agents', exact: true });
+    // Knowledges and Agents links are conditionally hidden when their providers
+    // are unavailable, so they are excluded from the always-visible links list.
     this.links = [this.extensionsLink, this.sandboxesLink, this.settingsLink];
   }
 
@@ -89,6 +92,10 @@ export class NavigationBar {
 
   async navigateToSandboxesPage(): Promise<AgentSandboxesPage> {
     return this.navigateTo(this.sandboxesLink, AgentSandboxesPage);
+  }
+
+  async navigateToAgentsPage(): Promise<AgentSessionsPage> {
+    return this.navigateTo(this.agentsLink, AgentSessionsPage);
   }
 
   async navigateToSettingsPage(): Promise<SettingsPage> {
