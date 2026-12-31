@@ -139,11 +139,32 @@ export interface AcpFlowThinkingEvent {
   timestamp: number;
 }
 
+/** Category of an ACP tool call, as sent in the standard ACP `kind` field. */
+export type AcpToolKind =
+  | 'read'
+  | 'edit'
+  | 'delete'
+  | 'move'
+  | 'search'
+  | 'execute'
+  | 'think'
+  | 'fetch'
+  | 'switch_mode'
+  | 'other';
+
+/** A file accessed or modified by an ACP tool call. */
+export interface AcpToolCallLocation {
+  path: string;
+  line?: number;
+}
+
 export interface AcpFlowToolCallEvent {
   kind: 'tool_call';
   toolCallId: string;
   title: string;
   toolName?: string;
+  toolKind?: AcpToolKind;
+  locations?: AcpToolCallLocation[];
   command?: string;
   description?: string;
   status: 'running' | 'completed' | 'error';
