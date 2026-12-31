@@ -8,6 +8,7 @@ import {
   isSandboxTransitioning,
   startOrStopSandbox,
 } from '/@/kaiden/lib/agent-sandboxes/sandbox-utils';
+import SandboxMenu from '/@/kaiden/lib/agent-sandboxes/SandboxMenu.svelte';
 import {
   clearSandboxActionError,
   type SandboxInfoWithGateway,
@@ -62,3 +63,4 @@ function handleRemove(): void {
   inProgress={busy}
   enabled={isSandboxRunActionEnabled(object.phase)} />
 <ListItemButtonIcon title="Remove sandbox" icon={faTrash} onClick={handleRemove} enabled={!isDeleting} />
+<SandboxMenu sandbox={object} />

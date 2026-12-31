@@ -27,7 +27,22 @@ export interface ProjectInfo {
   displayName: string;
   /** Absolute path of the folder, with symbolic links resolved. Unique across projects. */
   path: string;
+  /** Setups that start a sandbox in one click, in the order they were added. Undefined when there is none. */
+  startShortcuts?: ProjectStartShortcut[];
 }
+
+/** Has no name of its own: it is shown with the name of its template. */
+export interface ProjectStartShortcut {
+  id: string;
+  /** Id of a sandbox template. The template may no longer exist. */
+  template: string;
+  /** Id of the agent. */
+  agent: string;
+  /** Model, in the format of `AgentSandboxCreateOptions.model`. */
+  model: string;
+}
+
+export type ProjectStartShortcutCreateOptions = Omit<ProjectStartShortcut, 'id'>;
 
 export interface ProjectCreateOptions {
   name: string;
@@ -49,4 +64,4 @@ export interface ProjectFolderAnalysis {
   gitBranch?: string;
 }
 
-export type ProjectUpdateOptions = Partial<Omit<ProjectInfo, 'name'>>;
+export type ProjectUpdateOptions = Partial<Omit<ProjectInfo, 'name' | 'startShortcuts'>>;

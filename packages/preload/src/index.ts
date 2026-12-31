@@ -142,6 +142,7 @@ import type {
   ProjectCreateOptions,
   ProjectFolderAnalysis,
   ProjectInfo,
+  ProjectStartShortcutCreateOptions,
   ProjectUpdateOptions,
 } from '/@api/project-info';
 import type {
@@ -661,6 +662,13 @@ export function initExposure(): void {
     'updateProject',
     async (name: string, options: ProjectUpdateOptions): Promise<ProjectInfo> => {
       return ipcInvoke('project-manager:update', name, options);
+    },
+  );
+
+  contextBridge.exposeInMainWorld(
+    'addProjectStartShortcut',
+    async (name: string, options: ProjectStartShortcutCreateOptions): Promise<ProjectInfo> => {
+      return ipcInvoke('project-manager:add-start-shortcut', name, options);
     },
   );
 

@@ -49,6 +49,8 @@ interface WorkspaceCreateDraft {
   configExists: boolean;
   configAction: 'merge' | 'replace';
   selectedAgent: string;
+  /** Agent to select instead of the default one when the wizard opens. */
+  preselectedAgent: string | undefined;
   selectedModel: ModelInfo | undefined;
   selectedFileAccess: string;
   selectedNetwork: string;
@@ -65,6 +67,8 @@ interface WorkspaceCreateDraft {
   selectedAddonIds: string[];
   customImage: string;
   customImageFieldOpen: boolean;
+  /** Whether to save the setup as a start shortcut of the project. Undefined until the user decides. */
+  addToStartButton: boolean | undefined;
   initialized: boolean;
 }
 
@@ -81,6 +85,7 @@ function createInitialDraft(): WorkspaceCreateDraft {
     configExists: false,
     configAction: 'merge',
     selectedAgent: 'opencode',
+    preselectedAgent: undefined,
     selectedModel: undefined,
     selectedFileAccess: 'workspace',
     selectedNetwork: 'registries',
@@ -100,6 +105,7 @@ function createInitialDraft(): WorkspaceCreateDraft {
     selectedAddonIds: [],
     customImage: '',
     customImageFieldOpen: false,
+    addToStartButton: undefined,
     initialized: false,
   };
 }
@@ -202,6 +208,19 @@ export function initializeDraftFromProject(project: SandboxTemplateInfo): void {
   wizard.draft.configAction = 'merge';
   wizard.draft.currentStepIndex = 0;
   wizard.draft.projectOpen = true;
+}
+
+/** Prepares the wizard to save a start shortcut, before opening it. */
+export function initializeDraftForStartShortcut(
+  project: ProjectInfo,
+  template: SandboxTemplateInfo,
+  agent: string | undefined,
+): void {
+  initializeDraftForProject(project);
+  applyProjectToDraft(template);
+  wizard.draft.projectOpen = true;
+  wizard.draft.preselectedAgent = agent;
+  wizard.draft.addToStartButton = true;
 }
 
 let prevSkills: Set<string> | undefined;

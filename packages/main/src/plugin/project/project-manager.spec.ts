@@ -30,7 +30,7 @@ import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import { AtomicFileWriter } from '/@/plugin/util/atomic-file-writer.js';
 import { AtomicFileWriterFactory } from '/@/plugin/util/atomic-file-writer-factory.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import type { ProjectInfo } from '/@api/project-info.js';
+import type { ProjectInfo, ProjectStartShortcutCreateOptions } from '/@api/project-info.js';
 import { ProjectValidator } from '/@api/project-validator.js';
 
 import { ProjectManager } from './project-manager.js';
@@ -181,6 +181,7 @@ describe('init', () => {
     'analyze-folder',
     'create',
     'update',
+    'add-start-shortcut',
     'remove',
   ])('registers the %s IPC handler', async action => {
     await createManager();
@@ -438,6 +439,20 @@ describe('malformed IPC payloads', () => {
     expectUnchanged(manager, [api]);
   });
 
+  test.each([
+    { options: undefined, message: 'Invalid start shortcut' },
+    { options: { template: ['t'], agent: 'claude', model: 'm' }, message: 'Shortcut template must be a string' },
+    { options: { template: '', agent: 'claude', model: 'm' }, message: 'Shortcut template cannot be empty' },
+    { options: { template: 't', agent: '', model: 'm' }, message: 'Shortcut agent cannot be empty' },
+    { options: { template: 't', agent: 'claude' }, message: 'Shortcut model must be a string' },
+  ])('add-start-shortcut rejects $options', async ({ options, message }) => {
+    const manager = await createManager(JSON.stringify([api]));
+
+    await expect(invoke('add-start-shortcut', 'api', options)).rejects.toThrow(message);
+
+    expectUnchanged(manager, [api]);
+  });
+
   test('analyze-folder rejects a path that is not a string', async () => {
     await createManager();
 
@@ -518,6 +533,71 @@ describe('update', () => {
   });
 });
 
+describe('addStartShortcut', () => {
+  const claude: ProjectStartShortcutCreateOptions = {
+    template: 'feature',
+    agent: 'claude',
+    model: 'anthropic::sonnet::',
+  };
+  const goose: ProjectStartShortcutCreateOptions = { ...claude, agent: 'goose' };
+
+  test('persists the shortcuts across restarts and notifies', async () => {
+    const manager = await createManager(JSON.stringify([api, web]));
+
+    const updated = await manager.addStartShortcut('api', claude);
+
+    expect(updated).toEqual({ ...api, startShortcuts: [{ ...claude, id: expect.any(String) }] });
+    expect(apiSender.send).toHaveBeenCalledWith('project-update');
+    const restarted = await createManager(persistedContent());
+    expect(restarted.list()).toEqual([updated, web]);
+  });
+
+  test('adds a shortcut after the existing ones, with its own id', async () => {
+    const manager = await createManager(JSON.stringify([api]));
+
+    await manager.addStartShortcut('api', claude);
+    const { startShortcuts } = await manager.addStartShortcut('api', goose);
+
+    expect(startShortcuts).toEqual([expect.objectContaining(claude), expect.objectContaining(goose)]);
+    expect(new Set(startShortcuts?.map(shortcut => shortcut.id)).size).toBe(2);
+  });
+
+  test('does not add the same shortcut twice', async () => {
+    const existing: ProjectInfo = { ...api, startShortcuts: [{ ...claude, id: '1' }] };
+    const manager = await createManager(JSON.stringify([existing]));
+
+    expect(await manager.addStartShortcut('api', claude)).toEqual(existing);
+
+    expectUnchanged(manager, [existing]);
+  });
+
+  test('keeps the shortcuts when the project is updated', async () => {
+    const existing: ProjectInfo = { ...api, startShortcuts: [{ ...claude, id: '1' }] };
+    const manager = await createManager(JSON.stringify([existing]));
+
+    expect(await manager.update('api', { displayName: 'Renamed' })).toEqual({ ...existing, displayName: 'Renamed' });
+  });
+
+  test('rejects an unknown template', async () => {
+    vi.mocked(sandboxTemplateManager.get).mockImplementation(() => {
+      throw new Error('Sandbox template "feature" not found');
+    });
+    const manager = await createManager(JSON.stringify([api]));
+
+    await expect(manager.addStartShortcut('api', claude)).rejects.toThrow('Sandbox template "feature" not found');
+
+    expectUnchanged(manager, [api]);
+  });
+
+  test('rejects an unknown project', async () => {
+    const manager = await createManager(JSON.stringify([api]));
+
+    await expect(manager.addStartShortcut('unknown', claude)).rejects.toThrow('Project "unknown" not found');
+
+    expectUnchanged(manager, [api]);
+  });
+});
+
 test('remove persists across restarts and notifies', async () => {
   const manager = await createManager(JSON.stringify([api, web]));
 
@@ -537,6 +617,11 @@ describe('when the file cannot be written', () => {
     {
       action: 'update',
       change: (manager: ProjectManager): Promise<unknown> => manager.update('api', { displayName: 'Renamed' }),
+    },
+    {
+      action: 'addStartShortcut',
+      change: (manager: ProjectManager): Promise<unknown> =>
+        manager.addStartShortcut('api', { template: 'feature', agent: 'claude', model: 'anthropic::sonnet::' }),
     },
     { action: 'remove', change: (manager: ProjectManager): Promise<unknown> => manager.remove('api') },
   ];

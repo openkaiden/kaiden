@@ -35,6 +35,7 @@ import type { SecretVaultInfo } from '/@api/secret-vault/secret-vault-info';
 import {
   applyProjectToDraft,
   initializeDraftForProject,
+  initializeDraftForStartShortcut,
   initializeDraftFromProject,
   resetDraft,
   selectProject,
@@ -65,6 +66,25 @@ beforeEach(() => {
   hostPresets.set([]);
   projectInfos.set([]);
   resetDraft();
+});
+
+test('initializeDraftForStartShortcut selects the project, the template and the agent of a new draft', () => {
+  wizard.draft.description = 'previous draft';
+  // the folder of the template is the one of another project
+  projectInfos.set([app, web]);
+
+  initializeDraftForStartShortcut(web, project, 'claude');
+
+  expect(wizard.draft).toMatchObject({
+    projectName: 'web',
+    sourcePath: web.path,
+    selectedProjectId: 'project',
+    selectedSkillIds: ['skill'],
+    preselectedAgent: 'claude',
+    addToStartButton: true,
+    description: '',
+    initialized: false,
+  });
 });
 
 describe('wizard.draft initial state', () => {

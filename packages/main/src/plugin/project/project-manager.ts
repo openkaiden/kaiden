@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, rename, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 
@@ -34,6 +35,7 @@ import type {
   ProjectCreateOptions,
   ProjectFolderAnalysis,
   ProjectInfo,
+  ProjectStartShortcutCreateOptions,
   ProjectUpdateOptions,
 } from '/@api/project-info.js';
 import { ProjectValidator } from '/@api/project-validator.js';
@@ -69,7 +71,22 @@ export class ProjectManager {
     { displayName: this.displayNameSchema.optional(), path: this.pathSchema.optional() },
     'Invalid project options',
   );
-  private readonly fileSchema = z.array(z.object({ name: this.nameSchema, displayName: z.string(), path: z.string() }));
+  private readonly startShortcutOptionsSchema = z.object(
+    {
+      template: z.string('Shortcut template must be a string').min(1, 'Shortcut template cannot be empty'),
+      agent: z.string('Shortcut agent must be a string').min(1, 'Shortcut agent cannot be empty'),
+      model: z.string('Shortcut model must be a string').min(1, 'Shortcut model cannot be empty'),
+    },
+    'Invalid start shortcut',
+  );
+  private readonly fileSchema = z.array(
+    z.object({
+      name: this.nameSchema,
+      displayName: z.string(),
+      path: z.string(),
+      startShortcuts: z.array(this.startShortcutOptionsSchema.extend({ id: z.string() })).optional(),
+    }),
+  );
 
   private projects: Map<string, ProjectInfo> = new Map();
   /** Undefined when saving could destroy a file that was neither loaded nor backed up. */
@@ -119,6 +136,13 @@ export class ProjectManager {
       'project-manager:analyze-folder',
       async (_listener: unknown, path: string): Promise<ProjectFolderAnalysis> => {
         return this.analyzeFolder(path);
+      },
+    );
+
+    this.ipcHandle(
+      'project-manager:add-start-shortcut',
+      async (_listener: unknown, name: string, options: ProjectStartShortcutCreateOptions): Promise<ProjectInfo> => {
+        return this.addStartShortcut(name, options);
       },
     );
 
@@ -175,9 +199,29 @@ export class ProjectManager {
         this.checkPathIsUnique(path, name);
       }
       const updated: ProjectInfo = {
-        name,
+        ...existing,
         displayName: displayName ?? existing.displayName,
         path: path ?? existing.path,
+      };
+      await this.save(new Map(this.projects).set(name, updated));
+      return updated;
+    });
+  }
+
+  /** Adds a start shortcut, unless the project already has the same one. */
+  async addStartShortcut(name: string, options: ProjectStartShortcutCreateOptions): Promise<ProjectInfo> {
+    const { template, agent, model } = this.validate(this.startShortcutOptionsSchema, options);
+    this.sandboxTemplateManager.get(template);
+
+    return this.runExclusive(async () => {
+      const existing = this.get(name);
+      const shortcuts = existing.startShortcuts ?? [];
+      if (shortcuts.some(other => other.template === template && other.agent === agent && other.model === model)) {
+        return existing;
+      }
+      const updated: ProjectInfo = {
+        ...existing,
+        startShortcuts: [...shortcuts, { id: randomUUID(), template, agent, model }],
       };
       await this.save(new Map(this.projects).set(name, updated));
       return updated;

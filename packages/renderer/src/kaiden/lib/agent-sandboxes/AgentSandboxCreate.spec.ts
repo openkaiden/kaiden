@@ -22,11 +22,13 @@ import type { Addon, HostPreset } from '@openkaiden/api';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
+import { toast } from 'svelte-sonner';
 import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import * as addonsStore from '/@/kaiden/stores/addons';
 import {
   initializeDraftForProject,
+  initializeDraftForStartShortcut,
   initializeDraftFromProject,
   resetDraft,
   wizard,
@@ -49,7 +51,7 @@ import type { AgentInfo } from '/@api/agent-info';
 import type { MCPRemoteServerInfo } from '/@api/mcp/mcp-server-info';
 import type { CatalogModelInfo } from '/@api/model-registry-info';
 import { MIN_GATEWAY_VERSION, type SandboxInfo } from '/@api/openshell-gateway-info';
-import type { ProjectInfo } from '/@api/project-info';
+import type { ProjectInfo, ProjectStartShortcut } from '/@api/project-info';
 import type { ProviderInfo } from '/@api/provider-info';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
@@ -58,6 +60,7 @@ import type { SkillInfo } from '/@api/skill/skill-info';
 
 import AgentSandboxCreate from './AgentSandboxCreate.svelte';
 
+vi.mock(import('svelte-sonner'));
 vi.mock(import('/@/navigation'));
 vi.mock(import('/@/kaiden/stores/addons'));
 vi.mock(import('/@/kaiden/stores/agents'));
@@ -2334,6 +2337,147 @@ describe('when projects exist', () => {
 
     expect(wizard.draft.selectedSkillIds).toEqual(['kubernetes', 'docker']);
     expect(wizard.draft.selectedMcpIds).toEqual(['mcp-1']);
+  });
+});
+
+describe('start shortcut', () => {
+  const myRepo: ProjectInfo = { name: 'my-repo', displayName: 'My repo', path: '/home/user/my-repo' };
+  const existing: ProjectStartShortcut = { id: '1', template: 'my-app', agent: 'goose', model: 'openai::gpt::' };
+  const saved = { template: 'my-app', agent: 'opencode', model: 'anthropic::claude-sonnet-4::' };
+
+  function getOption(): HTMLElement {
+    return screen.getByRole('checkbox', { name: 'Add to the Start button of My repo' });
+  }
+
+  async function selectTemplate(): Promise<void> {
+    await fireEvent.click(screen.getByRole('button', { name: /Saved template/ }));
+    await fireEvent.click(screen.getByRole('option', { name: /My App/ }));
+  }
+
+  beforeEach(() => {
+    setProjects([sampleProject]);
+    projectInfos.set([myRepo]);
+  });
+
+  test('is only offered with a project and a template', async () => {
+    render(AgentSandboxCreate);
+    expect(screen.queryByText(/Add to the Start button/)).not.toBeInTheDocument();
+
+    await selectTemplate();
+    expect(screen.queryByText(/Add to the Start button/)).not.toBeInTheDocument();
+
+    await selectProject('My repo');
+    expect(getOption()).toBeInTheDocument();
+    expect(screen.getByText(/Listed as/)).toHaveTextContent('Listed as My App.');
+
+    await fireEvent.click(screen.getByRole('option', { name: /None/ }));
+    expect(screen.queryByText(/Add to the Start button/)).not.toBeInTheDocument();
+  });
+
+  test('is saved by default for the first shortcut of the project, once the sandbox is created', async () => {
+    let finishCreation: (() => void) | undefined;
+    vi.mocked(window.createAgentSandbox).mockReturnValue(
+      new Promise(resolve => {
+        finishCreation = (): void => resolve({ id: 'ws-1' });
+      }),
+    );
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+    expect(getOption()).toBeChecked();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+    expect(window.createAgentSandbox).toHaveBeenCalled();
+    expect(window.addProjectStartShortcut).not.toHaveBeenCalled();
+    finishCreation?.();
+
+    await waitFor(() => expect(window.addProjectStartShortcut).toHaveBeenCalledWith('my-repo', saved));
+  });
+
+  test('is not saved by default when the project already has a shortcut', async () => {
+    projectInfos.set([{ ...myRepo, startShortcuts: [existing] }]);
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+    expect(getOption()).not.toBeChecked();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(wizard.draft.projectName).toBeUndefined());
+    expect(window.addProjectStartShortcut).not.toHaveBeenCalled();
+  });
+
+  test('keeps the choice of the user', async () => {
+    projectInfos.set([{ ...myRepo, startShortcuts: [existing] }]);
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(getOption());
+    expect(getOption()).toBeChecked();
+    await fireEvent.click(getOption());
+    expect(getOption()).not.toBeChecked();
+    await fireEvent.click(getOption());
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(window.addProjectStartShortcut).toHaveBeenCalledWith('my-repo', saved));
+  });
+
+  test('is saved when the sandbox is started as-is', async () => {
+    vi.mocked(window.checkAgentSandboxConfigExists).mockResolvedValue(true);
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(await screen.findByRole('button', { name: /as-is/ }));
+
+    await waitFor(() => expect(window.addProjectStartShortcut).toHaveBeenCalledWith('my-repo', saved));
+  });
+
+  test('is not saved when the sandbox cannot be created', async () => {
+    vi.mocked(window.createAgentSandbox).mockRejectedValue(new Error('creation failed'));
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(window.showMessageBox).toHaveBeenCalled());
+    expect(window.addProjectStartShortcut).not.toHaveBeenCalled();
+  });
+
+  test('reports a shortcut that cannot be saved without failing the creation', async () => {
+    console.error = vi.fn();
+    vi.mocked(window.addProjectStartShortcut).mockRejectedValue(new Error('disk full'));
+    render(AgentSandboxCreate);
+    await selectProject('My repo');
+    await selectTemplate();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to add to the Start button: disk full'));
+    expect(window.showMessageBox).not.toHaveBeenCalled();
+    expect(wizard.draft.projectName).toBeUndefined();
+  });
+
+  test('opens ticked with the agent of the sandbox instead of the default one', async () => {
+    vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'claude' });
+    projectInfos.set([{ ...myRepo, startShortcuts: [existing] }]);
+    initializeDraftForStartShortcut(myRepo, sampleProject, 'goose');
+
+    render(AgentSandboxCreate);
+
+    await waitFor(() => expect(wizard.draft.selectedAgent).toBe('goose'));
+    expect(getOption()).toBeChecked();
+  });
+
+  test('uses the default agent when the one of the sandbox is not available', async () => {
+    vi.mocked(window.getConfigurationValue).mockResolvedValue({ defaultAgent: 'claude' });
+    initializeDraftForStartShortcut(myRepo, sampleProject, 'uninstalled');
+
+    render(AgentSandboxCreate);
+
+    await waitFor(() => expect(wizard.draft.selectedAgent).toBe('claude'));
   });
 });
 

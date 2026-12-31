@@ -1,11 +1,12 @@
 <script lang="ts">
 import { faLock } from '@fortawesome/free-solid-svg-icons';
-import { Button } from '@podman-desktop/ui-svelte';
+import { Button, Checkbox } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 import { onMount, untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
+import { getStartShortcutLabel } from '/@/kaiden/lib/projects/start-shortcuts';
 import { addons } from '/@/kaiden/stores/addons';
 import {
   applyProjectToDraft,
@@ -21,6 +22,7 @@ import { disabledModels, isModelEnabled, modelKey } from '/@/kaiden/stores/model
 import { catalogModels } from '/@/kaiden/stores/models';
 import { openshellGateways } from '/@/kaiden/stores/openshell-gateways';
 import { allOpenshellSandboxes } from '/@/kaiden/stores/openshell-sandboxes';
+import { projectInfos } from '/@/kaiden/stores/projects';
 import { ragEnvironments } from '/@/kaiden/stores/rag-environments';
 import { sandboxTemplateInfos } from '/@/kaiden/stores/sandbox-templates';
 import { secretVaultInfos } from '/@/kaiden/stores/secret-vault';
@@ -35,6 +37,7 @@ import type { ModelInfo } from '/@api/model-registry-info';
 import { NavigationPage } from '/@api/navigation-page';
 import type { DefaultSandboxSettings } from '/@api/onboarding-settings-info';
 import { isUsableGateway } from '/@api/openshell-gateway-info';
+import type { ProjectStartShortcutCreateOptions } from '/@api/project-info';
 import type { SandboxTemplateInfo } from '/@api/sandbox-template-info';
 
 import { AddonUtils } from './addon-utils';
@@ -136,8 +139,9 @@ onMount(async () => {
   defaultSettings = await window.getConfigurationValue<DefaultSandboxSettings>('onboarding.defaultWorkspaceSettings');
 
   if (!wizard.draft.initialized) {
-    const defaultAgent = defaultSettings?.defaultAgent;
-    if (defaultAgent && $agentInfos.some(a => a.id === defaultAgent)) {
+    const isKnownAgent = (id: string | undefined): boolean => $agentInfos.some(a => a.id === id);
+    const defaultAgent = [wizard.draft.preselectedAgent, defaultSettings?.defaultAgent].find(isKnownAgent);
+    if (defaultAgent) {
       wizard.draft.selectedAgent = defaultAgent;
     }
 
@@ -416,6 +420,34 @@ function buildMountsFrom(fileAccess: string, mounts: CustomMount[]): AgentSandbo
   return filtered.length > 0 ? filtered : undefined;
 }
 
+// a shortcut is saved on a project and named after its template: it needs both
+let shortcutProject = $derived(
+  wizard.draft.selectedProjectId ? $projectInfos.find(p => p.name === wizard.draft.projectName) : undefined,
+);
+let addToStartButton = $derived(wizard.draft.addToStartButton ?? !shortcutProject?.startShortcuts?.length);
+
+interface StartShortcutToSave {
+  project: string;
+  options: ProjectStartShortcutCreateOptions;
+}
+
+function getStartShortcutToSave(): StartShortcutToSave | undefined {
+  const { selectedProjectId: template, selectedAgent: agent, selectedModel: model } = wizard.draft;
+  if (!addToStartButton || !shortcutProject || !template || !model) return undefined;
+  return { project: shortcutProject.name, options: { template, agent, model: getModelId(model) } };
+}
+
+/** The sandbox is created: a failure is reported but is not the one of the creation. */
+async function saveStartShortcut(shortcut: StartShortcutToSave | undefined): Promise<void> {
+  if (!shortcut) return;
+  try {
+    await window.addProjectStartShortcut(shortcut.project, shortcut.options);
+  } catch (err: unknown) {
+    console.error(`Failed to add a start shortcut to project "${shortcut.project}"`, err);
+    toast.error(`Failed to add to the Start button: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 function startAsIs(): void {
   if (
     !wizard.draft.selectedGateway ||
@@ -427,6 +459,7 @@ function startAsIs(): void {
   }
 
   const draftSnapshot = $state.snapshot(wizard.draft);
+  const startShortcut = getStartShortcutToSave();
 
   window
     .createAgentSandbox({
@@ -441,7 +474,10 @@ function startAsIs(): void {
       template: draftSnapshot.selectedProjectId,
       addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
-    .then(() => resetDraft())
+    .then(() => {
+      resetDraft();
+      return saveStartShortcut(startShortcut);
+    })
     .catch((err: unknown) => {
       console.error('Failed to create agent sandbox (as-is)', err);
       window
@@ -468,6 +504,7 @@ function startWorkspace(): void {
   }
 
   const draftSnapshot = $state.snapshot(wizard.draft);
+  const startShortcut = getStartShortcutToSave();
 
   const selectedSkillPaths = $skillInfos.filter(s => draftSnapshot.selectedSkillIds.includes(s.name)).map(s => s.path);
   const network = mapNetworkSelection(
@@ -517,7 +554,10 @@ function startWorkspace(): void {
       template: draftSnapshot.selectedProjectId,
       addonImages: new AddonUtils().getSelectedAddonImages($addons, draftSnapshot.selectedAddonIds),
     })
-    .then(() => resetDraft())
+    .then(() => {
+      resetDraft();
+      return saveStartShortcut(startShortcut);
+    })
     .catch((err: unknown) => {
       console.error('Failed to create agent sandbox', err);
       window
@@ -610,6 +650,20 @@ function startWorkspace(): void {
 
           {#if error}
             <div class="text-sm text-red-400 bg-red-900/20 rounded-lg p-3">{error}</div>
+          {/if}
+
+          {#if shortcutProject && wizard.draft.selectedProjectId}
+            <div class="flex flex-col gap-1 text-sm text-(--pd-content-card-text)">
+              <Checkbox bind:checked={(): boolean => addToStartButton, (checked): void => { wizard.draft.addToStartButton = checked; }}>
+                <span>Add to the Start button of <strong>{shortcutProject.displayName}</strong></span>
+              </Checkbox>
+              {#if addToStartButton}
+                <p class="pl-5 text-xs opacity-70">
+                  Listed as <strong>{getStartShortcutLabel({ template: wizard.draft.selectedProjectId }, $sandboxTemplateInfos)}</strong>.
+                  Next time: one click, with the settings of the template, this agent and this model.
+                </p>
+              {/if}
+            </div>
           {/if}
 
           <!-- Footer actions -->
