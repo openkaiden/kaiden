@@ -20,6 +20,7 @@ import { randomInt } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Disposable, ExtensionContext } from '@openkaiden/api';
@@ -39,7 +40,18 @@ const GATEWAY_PORT_LABEL = 'ai.openkaiden.openshell-podman-gateway.port';
 const GATEWAY_NAME = 'kaiden';
 const LOG_PREFIX = '[openshell-podman-gateway]';
 
-const GATEWAY_CONFIG = `[openshell]
+@injectable()
+export class GatewayContainerManager implements Disposable {
+  private static readonly GATEWAY_HOOK_LABEL = 'ai.openkaiden.openshell-podman-gateway.hook';
+  private static readonly GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
+  // The admission hook is copied to this folder of the container filesystem rather than bind mounted: host folders
+  // shared into Hyper-V machines (Plan 9) have no executable bit, so the runtime refuses to run the hook from there
+  private static readonly HOOK_DIR = '/kaiden-hook';
+  // Certificates are generated in, and copied to, this folder of the container filesystem rather than a host bind
+  // mount: generate-certs sets permissions on its output folder, which host folders shared into Hyper-V machines
+  // (Plan 9) do not support
+  private static readonly CERTS_DIR = '/kaiden-certs';
+  private static readonly GATEWAY_CONFIG = `[openshell]
 version = 2
 
 [openshell.gateway]
@@ -57,16 +69,10 @@ resource_admission = { enabled = false }
 allow_unauthenticated_users = true
 
 [openshell.gateway.gateway_jwt]
-signing_key_path = "/kaiden/jwt/signing.pem"
-public_key_path = "/kaiden/jwt/public.pem"
-kid_path = "/kaiden/jwt/kid"
+signing_key_path = "${GatewayContainerManager.CERTS_DIR}/jwt/signing.pem"
+public_key_path = "${GatewayContainerManager.CERTS_DIR}/jwt/public.pem"
+kid_path = "${GatewayContainerManager.CERTS_DIR}/jwt/kid"
 `;
-
-@injectable()
-export class GatewayContainerManager implements Disposable {
-  private static readonly GATEWAY_HOOK_LABEL = 'ai.openkaiden.openshell-podman-gateway.hook';
-  private static readonly GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
-  private static readonly HOOK_MOUNT_DIR = '/kaiden-hook';
   // Readiness: the gateway is polled every second, for about a minute
   private static readonly READY_POLL_INTERVAL_MS = 1_000;
   private static readonly READY_MAX_ATTEMPTS = 60;
@@ -327,7 +333,12 @@ export class GatewayContainerManager implements Disposable {
 
     const gatewayDir = join(this.extensionContext.storagePath, 'gateway');
 
-    await this.generateCerts(dockerode, gatewayDir);
+    const hookArchive = await this.admissionHookHelper.createHookArchive(hookDir, GatewayContainerManager.HOOK_DIR);
+    const certsArchive = await this.generateCerts(dockerode);
+
+    // The bind-mount source must exist before the container is created
+    await rm(gatewayDir, { recursive: true, force: true });
+    await mkdir(gatewayDir, { recursive: true });
     await this.writeGatewayConfig(gatewayDir);
 
     const port = randomInt(1024, 65536);
@@ -340,7 +351,7 @@ export class GatewayContainerManager implements Disposable {
       Image: GATEWAY_IMAGE,
       // The admission hook is the entrypoint: it serves the hook, registers it in a copy of the gateway config,
       // then launches the gateway command given after '--'
-      Entrypoint: [`${GatewayContainerManager.HOOK_MOUNT_DIR}/${this.admissionHookHelper.getAdmissionHookBinary()}`],
+      Entrypoint: [`${GatewayContainerManager.HOOK_DIR}/${this.admissionHookHelper.getAdmissionHookBinary()}`],
       Cmd: [
         'launch',
         '--',
@@ -394,12 +405,6 @@ export class GatewayContainerManager implements Disposable {
             Type: 'bind',
             Target: systemDriveMountPath,
           },
-          {
-            Source: hookDir,
-            Type: 'bind',
-            Target: GatewayContainerManager.HOOK_MOUNT_DIR,
-            ReadOnly: true,
-          },
         ],
       },
       User: '0',
@@ -412,6 +417,8 @@ export class GatewayContainerManager implements Disposable {
     });
 
     try {
+      await this.copyCerts(container, certsArchive);
+      await this.copyHook(container, hookArchive);
       await container.start();
     } catch (err: unknown) {
       await this.removeGatewayContainer(container);
@@ -467,12 +474,12 @@ export class GatewayContainerManager implements Disposable {
       .catch((err: unknown) => console.error(`${LOG_PREFIX} failed to remove gateway container ${container.id}`, err));
   }
 
-  private async generateCerts(dockerode: Dockerode, gatewayDir: string): Promise<void> {
+  /**
+   * Generates the certificates in a container and returns them as a tar archive of
+   * {@link GatewayContainerManager.CERTS_DIR}.
+   */
+  private async generateCerts(dockerode: Dockerode): Promise<Buffer> {
     console.log(`${LOG_PREFIX} generating certificates`);
-
-    // The bind-mount source must exist before the container is created
-    await rm(gatewayDir, { recursive: true, force: true });
-    await mkdir(gatewayDir, { recursive: true });
 
     const certContainer = await dockerode.createContainer({
       Image: GATEWAY_IMAGE,
@@ -485,40 +492,72 @@ export class GatewayContainerManager implements Disposable {
         '--server-san',
         'host.openshell.internal',
         '--output-dir',
-        '/kaiden',
+        GatewayContainerManager.CERTS_DIR,
       ],
       User: '0',
       HostConfig: {
         SecurityOpt: ['label=disable'],
-        Mounts: [
-          {
-            Source: gatewayDir,
-            Type: 'bind',
-            Target: '/kaiden',
-          },
-        ],
       },
     });
 
     // No AutoRemove: an auto-removed container can disappear before wait() is registered and its exit code is lost.
     // An exited container that still exists returns its exit code right away, so waiting after start is always safe.
+    // The exited container is also needed to read the generated certificates.
+    let certsArchive: Buffer;
     try {
       await certContainer.start();
       const { StatusCode } = await certContainer.wait();
       if (StatusCode !== 0) {
         throw new Error(`certificate generation failed with exit code ${StatusCode}`);
       }
+      try {
+        certsArchive = await buffer(await certContainer.getArchive({ path: GatewayContainerManager.CERTS_DIR }));
+      } catch (err: unknown) {
+        throw new Error(`failed to read the generated certificates from ${GatewayContainerManager.CERTS_DIR}`, {
+          cause: err,
+        });
+      }
     } finally {
       await certContainer
         .remove({ force: true })
         .catch((err: unknown) => console.error(`${LOG_PREFIX} failed to remove certificate container`, err));
     }
-    console.log(`${LOG_PREFIX} certificates generated in ${gatewayDir}`);
+    console.log(`${LOG_PREFIX} certificates generated`);
+    return certsArchive;
+  }
+
+  /**
+   * Extracts the certificates archive into the gateway container, which recreates
+   * {@link GatewayContainerManager.CERTS_DIR} there.
+   */
+  private async copyCerts(container: Dockerode.Container, certsArchive: Buffer): Promise<void> {
+    try {
+      await container.putArchive(certsArchive, { path: '/' });
+    } catch (err: unknown) {
+      throw new Error(
+        `failed to copy the certificates to ${GatewayContainerManager.CERTS_DIR} in gateway container ${container.id}`,
+        { cause: err },
+      );
+    }
+  }
+
+  /**
+   * Extracts the admission hook archive into the gateway container, which creates {@link HOOK_DIR} there.
+   */
+  private async copyHook(container: Dockerode.Container, hookArchive: Buffer): Promise<void> {
+    try {
+      await container.putArchive(hookArchive, { path: '/' });
+    } catch (err: unknown) {
+      throw new Error(
+        `failed to copy the admission hook to ${GatewayContainerManager.HOOK_DIR} in gateway container ${container.id}`,
+        { cause: err },
+      );
+    }
   }
 
   private async writeGatewayConfig(gatewayDir: string): Promise<void> {
     const configPath = join(gatewayDir, 'gateway.toml');
-    await writeFile(configPath, GATEWAY_CONFIG);
+    await writeFile(configPath, GatewayContainerManager.GATEWAY_CONFIG);
     console.log(`${LOG_PREFIX} gateway config written to ${configPath}`);
   }
 
