@@ -18,7 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -67,6 +67,7 @@ const ACP_AGENT: AgentInfo = {
 };
 
 beforeEach(() => {
+  vi.useRealTimers();
   vi.resetAllMocks();
   vi.mocked(window.getAcpSessionEvents).mockResolvedValue([]);
   vi.mocked(window.createAcpSession).mockReturnValue(new Promise(() => {}));
@@ -852,5 +853,95 @@ describe('sandbox unavailable indicators', () => {
 
     expect(screen.getByText(`(${COMPLETED_SESSION.sandboxName})`)).toBeInTheDocument();
     expect(screen.queryByText(/unavailable/)).not.toBeInTheDocument();
+  });
+});
+
+describe('agent activity indicator', () => {
+  const RUNNING_SESSION: AcpSessionInfo = { ...COMPLETED_SESSION, status: 'running' };
+
+  test('shows the latest activity and advances elapsed times', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(10_000);
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([RUNNING_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
+      { kind: 'prompt', text: 'hello', timestamp: 5_000 },
+      {
+        kind: 'tool_call',
+        toolCallId: 'tc-1',
+        title: 'Read src/index.ts',
+        status: 'running',
+        timestamp: 8_000,
+      },
+    ]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+
+    const indicator = screen.getByLabelText('Agent activity');
+    await vi.waitFor(() => expect(within(indicator).getByText('Read src/index.ts…')).toBeInTheDocument());
+    expect(within(indicator).getByLabelText('Activity elapsed time')).toHaveTextContent('2s');
+    expect(within(indicator).getByLabelText('Turn elapsed time')).toHaveTextContent('· turn 5s');
+
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(within(indicator).getByLabelText('Activity elapsed time')).toHaveTextContent('5s');
+    expect(within(indicator).getByLabelText('Turn elapsed time')).toHaveTextContent('· turn 8s');
+  });
+
+  test('follows the latest session update', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(20_000);
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([RUNNING_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
+      { kind: 'prompt', text: 'hello', timestamp: 5_000 },
+      {
+        kind: 'tool_call',
+        toolCallId: 'tc-1',
+        title: 'Run npm test',
+        status: 'running',
+        timestamp: 8_000,
+      },
+    ]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+
+    const indicator = screen.getByLabelText('Agent activity');
+    await vi.waitFor(() => expect(within(indicator).getByText('Run npm test…')).toBeInTheDocument());
+
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([
+      { kind: 'prompt', text: 'hello', timestamp: 5_000 },
+      {
+        kind: 'tool_call',
+        toolCallId: 'tc-1',
+        title: 'Run npm test',
+        status: 'completed',
+        timestamp: 8_000,
+      },
+      { kind: 'thinking', text: 'tests pass', timestamp: 18_000 },
+    ]);
+    const store = vi.mocked(acpSessionsStore).acpSessions as ReturnType<typeof writable<AcpSessionInfo[]>>;
+    store.set([{ ...RUNNING_SESSION, updatedAt: 18_000 }]);
+
+    await vi.waitFor(() => expect(within(indicator).getByText('Thinking…')).toBeInTheDocument());
+    expect(within(indicator).queryByText('Run npm test…')).not.toBeInTheDocument();
+  });
+
+  test('falls back to a generic label when no structured activity is available', async () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([RUNNING_SESSION]);
+    vi.mocked(window.getAcpSessionEvents).mockResolvedValue([]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+
+    const indicator = screen.getByLabelText('Agent activity');
+    expect(within(indicator).getByText('Working…')).toBeInTheDocument();
+    expect(within(indicator).queryByLabelText('Activity elapsed time')).not.toBeInTheDocument();
+    expect(within(indicator).queryByLabelText('Turn elapsed time')).not.toBeInTheDocument();
+  });
+
+  test('is hidden when the session is not running', () => {
+    vi.mocked(acpSessionsStore).acpSessions = writable<AcpSessionInfo[]>([COMPLETED_SESSION]);
+
+    render(AcpSessionDetail, { sessionId: 'session-1' });
+
+    expect(screen.queryByLabelText('Agent activity')).not.toBeInTheDocument();
   });
 });

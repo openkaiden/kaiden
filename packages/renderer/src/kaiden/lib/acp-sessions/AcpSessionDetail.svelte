@@ -20,6 +20,7 @@ import type {
 import { AcpSettings } from '/@api/acp-settings';
 import { AGENT_LABEL } from '/@api/openshell-gateway-info';
 
+import { formatElapsed, getAcpSessionActivity } from './acp-session-activity';
 import { ACP_SESSION_STATUS_COLORS, getStatusDotClass, isWorkspaceUnavailable } from './acp-session-status';
 import AcpAtMentionCompletion from './AcpAtMentionCompletion.svelte';
 import AcpSlashCommandCompletion from './AcpSlashCommandCompletion.svelte';
@@ -250,119 +251,15 @@ function formatTokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
 }
 
-const WORKING_VERBS = [
-  'Thinking',
-  'Pondering',
-  'Contemplating',
-  'Deliberating',
-  'Cogitating',
-  'Musing',
-  'Ruminating',
-  'Mulling',
-  'Considering',
-  'Philosophising',
-  'Synthesizing',
-  'Orchestrating',
-  'Choreographing',
-  'Composing',
-  'Crafting',
-  'Architecting',
-  'Forging',
-  'Hatching',
-  'Concocting',
-  'Brewing',
-  'Computing',
-  'Processing',
-  'Calculating',
-  'Crunching',
-  'Inferring',
-  'Imagining',
-  'Envisioning',
-  'Ideating',
-  'Noodling',
-  'Sketching',
-  'Crystallizing',
-  'Coalescing',
-  'Harmonizing',
-  'Cultivating',
-  'Germinating',
-  'Percolating',
-  'Simmering',
-  'Fermenting',
-  'Incubating',
-  'Sprouting',
-  'Channeling',
-  'Manifesting',
-  'Conjuring',
-  'Transmuting',
-  'Transfiguring',
-  'Deciphering',
-  'Unravelling',
-  'Puzzling',
-  'Elucidating',
-  'Reticulating',
-  'Tinkering',
-  'Puttering',
-  'Fiddling',
-  'Improvising',
-  'Doodling',
-  'Cascading',
-  'Swirling',
-  'Whirring',
-  'Undulating',
-  'Flowing',
-  'Churning',
-  'Spinning',
-  'Warping',
-  'Orbiting',
-  'Nebulizing',
-  'Grooving',
-  'Vibing',
-  'Moonwalking',
-  'Boogieing',
-  'Gallivanting',
-  'Meandering',
-  'Moseying',
-  'Perambulating',
-  'Wandering',
-  'Kneading',
-  'Seasoning',
-  'Garnishing',
-  'Marinating',
-  'Whisking',
-  'Flambéing',
-  'Sautéing',
-  'Caramelizing',
-  'Tempering',
-  'Zesting',
-  'Combobulating',
-  'Recombobulating',
-  'Discombobulating',
-  'Flummoxing',
-  'Befuddling',
-  'Shenaniganing',
-  'Razzle-dazzling',
-  'Lollygagging',
-  'Dilly-dallying',
-  'Tomfoolering',
-];
-// eslint-disable-next-line sonarjs/pseudo-random
-let workingVerbIndex = $state(Math.floor(Math.random() * WORKING_VERBS.length));
-let workingInterval: ReturnType<typeof setInterval> | undefined;
+const activity = $derived(getAcpSessionActivity(events));
+let now = $state(Date.now());
 
 $effect(() => {
-  if (isRunning) {
-    workingVerbIndex = Math.floor(Math.random() * WORKING_VERBS.length); // eslint-disable-line sonarjs/pseudo-random
-    workingInterval = setInterval(() => {
-      workingVerbIndex = (workingVerbIndex + 1) % WORKING_VERBS.length;
-    }, 4000);
-  } else {
-    if (workingInterval) clearInterval(workingInterval);
-    workingInterval = undefined;
-  }
-  return (): void => {
-    if (workingInterval) clearInterval(workingInterval);
-  };
+  if (!isRunning) return;
+  const clockInterval = setInterval(() => {
+    now = Date.now();
+  }, 1000);
+  return (): void => clearInterval(clockInterval);
 });
 
 const SCROLL_BOTTOM_THRESHOLD = 10;
@@ -810,9 +707,15 @@ function handleKeyDown(e: KeyboardEvent): void {
     {/if}
 
     {#if session?.status === 'running'}
-      <div class="flex items-center gap-2 text-sm text-[var(--pd-content-text)] opacity-60 py-2">
-        <div class="w-2 h-2 rounded-full bg-[var(--pd-status-running)] animate-pulse"></div>
-        {WORKING_VERBS[workingVerbIndex]}…
+      <div class="flex items-center gap-2 text-sm text-[var(--pd-content-text)] opacity-60 py-2" aria-label="Agent activity">
+        <div class="w-2 h-2 rounded-full shrink-0 bg-[var(--pd-status-running)] animate-pulse"></div>
+        <span class="truncate">{activity.label}…</span>
+        {#if activity.activityStartedAt !== undefined}
+          <span class="shrink-0 tabular-nums" aria-label="Activity elapsed time">{formatElapsed(now - activity.activityStartedAt)}</span>
+        {/if}
+        {#if activity.turnStartedAt !== undefined}
+          <span class="shrink-0 tabular-nums opacity-70" aria-label="Turn elapsed time">· turn {formatElapsed(now - activity.turnStartedAt)}</span>
+        {/if}
       </div>
     {/if}
 
