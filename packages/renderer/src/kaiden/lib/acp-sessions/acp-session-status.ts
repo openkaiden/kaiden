@@ -54,3 +54,17 @@ export function getStatusDotClass(session: Pick<AcpSessionInfo, 'sandboxId' | 's
   }
   return ACP_SESSION_STATUS_COLORS[session.status];
 }
+
+/**
+ * Formats the time elapsed since the last agent activity (e.g. "5s ago", "2m 3s ago"),
+ * or returns undefined when no activity timestamp is known.
+ */
+export function formatTimeSinceLastActivity(lastActivityAt: number | undefined, now: number): string | undefined {
+  if (lastActivityAt === undefined) {
+    return undefined;
+  }
+  const totalSeconds = Math.max(0, Math.floor((now - lastActivityAt) / 1_000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes > 0 ? `${minutes}m ${seconds}s ago` : `${seconds}s ago`;
+}

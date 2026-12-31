@@ -22,6 +22,7 @@ import type { AcpSessionStatus } from '/@api/acp-session-info';
 
 import {
   ACP_SESSION_STATUS_COLORS,
+  formatTimeSinceLastActivity,
   getStatusDotClass,
   isTerminalStatus,
   isWorkspaceUnavailable,
@@ -91,4 +92,19 @@ test('waiting_input status includes pulse animation', () => {
 test('completed status uses connected green, not terminated red', () => {
   expect(ACP_SESSION_STATUS_COLORS.completed).toContain('status-connected');
   expect(ACP_SESSION_STATUS_COLORS.completed).not.toContain('status-terminated');
+});
+
+test('formatTimeSinceLastActivity returns undefined without an activity timestamp', () => {
+  expect(formatTimeSinceLastActivity(undefined, 10_000)).toBeUndefined();
+});
+
+test.each([
+  { elapsedMs: 0, expected: '0s ago' },
+  { elapsedMs: 5_400, expected: '5s ago' },
+  { elapsedMs: 59_999, expected: '59s ago' },
+  { elapsedMs: 60_000, expected: '1m 0s ago' },
+  { elapsedMs: 123_000, expected: '2m 3s ago' },
+  { elapsedMs: -2_000, expected: '0s ago' },
+])('formatTimeSinceLastActivity formats $elapsedMs ms as $expected', ({ elapsedMs, expected }) => {
+  expect(formatTimeSinceLastActivity(1_000_000, 1_000_000 + elapsedMs)).toBe(expected);
 });
